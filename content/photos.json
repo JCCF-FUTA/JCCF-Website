@@ -1,0 +1,71 @@
+{
+  "site": {
+    "find-a-fellowship": {
+      "url": "/photos/find-a-fellowship.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1600,
+      "lqip": "data:image/webp;base64,UklGRsQAAABXRUJQVlA4ILgAAACwBACdASoUABAAPu1iqU2ppaOiMAgBMB2JbACdH8GJ/i2DlZ1tbQXt4ZLqGB6AAOAYEPBSNePOG5zlwDiAO1af2UEunzJpRTgrFB5lhBOX6veAh6ngAyLHzt5gel+54XLgGfgc8D+ae3U9RVL5NR/60mmVi+M0mXo5LJ2kcooXofZm0echd7rBCB69/iGZT3VinIROzZt8vGJZcGf6b1H77Y7XUs0/mw7s27+Ts1gFnPq/K/wAAAAA"
+    },
+    "give": {
+      "url": "/photos/give.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1325,
+      "lqip": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAADwAwCdASoUAA0APu1kqU2ppaQiMAgBMB2JYwCdAB6CSgRmOTogiG0AAPcJzKPAmlMiw1WmBnuDEeJlo4/nvwqnwNBN0iEN84DACGStOoeeKnsqYbAbHqEq5kQhFxVvozkkh7EnFrAIiAURPEYFiC5Vy5mTAcgA"
+    },
+    "hero-image": {
+      "url": "/photos/hero-image.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1600,
+      "lqip": "data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAAAwBACdASoUABAAPu1iqU2ppaOiMAgBMB2JagCdMoBOAB9EElxR3Hal6AAA/dZlY5toJfxgcY7cNmCGSQyB0VHKr1fqzYgwLovJ9tTsvHbHlUiPPd8EYJhT+0vyuJJ0IEwdEC1/gpWagsFNG2/bu2Ham7PyEMJwyePAQmbmNScg+gjJzpS13s3UNM4v9oJLnyOhz+dV0AA="
+    },
+    "history": {
+      "url": "/photos/history.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1600,
+      "lqip": "data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAACwAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaQAAP/WSg62iVmsj4AD978Fccr0YSZxXzUFyAcAG/Hsl35OFvPQPfPab5xPsPJTB7JyGw//3O3UU0l1lUSWsOAs/SDTwWcwuZGNUgxmrNyo5HmU+Rimd0acKX/u1R3sUYfAA"
+    },
+    "jccf-2": {
+      "url": "/photos/jccf-2.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1429,
+      "lqip": "data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAADwAwCdASoUAA4APu1iqU2ppaOiMAgBMB2JZwAAUgeWhEleYXf6FAvAAP692PrT9hYsNvTndznAiMDm1z7AOhNod/orUBQfG+9UUY9QNZUp5WbG7hhgbVi9Jp178kKg9BRLQX9O2rIG2Rhsms25NJtRisyRB2aXmz7gHyCgHqL9KV72fswnyXgAAAA="
+    },
+    "watch-sermons": {
+      "url": "/photos/watch-sermons.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1600,
+      "lqip": "data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAACQBACdASoUABAAPu1iqU2ppaOiMAgBMB2JbACdMoR3ACIbOb0j0/Zpusr1gAAA/oz3M3Stn8aOV2dlOMNAkEPPsuYVcrSEBD51yk6tt/oHza9eY+ULTt/CGuwEit9hi8WK0FsxsgonfT0BXpMfzZZHwz47E536lJ5WJ5N2rSNMhTFMqr5vP+KFiIjTa3TgN4KpwFb5U5q22jvlwqAAAA=="
+    },
+    "dsc-1576": {
+      "url": "/photos/dsc-1576.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1428,
+      "lqip": "data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAADQAwCdASoUAA4APu1iqU2ppaOiMAgBMB2JZgC06B49AA3KwZzaEUAA/nkVsg6qCuDcPuJ5r9lKTjSqwIGNIQT/b6NfUp4ChGP0aXjJ1zlBdO+mCpYpnlxZajeEDOh5osD6IiAMppaSm4XZafAXaETZrEBSaGxTHSWj9tLivzKO7wBjvFbAIAhzQrVThKwlEobdUQAA"
+    },
+    "dsc-2068": {
+      "url": "/photos/dsc-2068.webp",
+      "alt": "",
+      "width": 2000,
+      "height": 1600,
+      "lqip": "data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAADQAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaQAD5mGfyDNMFEtGtKAA/j7fsT8CNoPZtdPaRJy5nl/H6JyN0ZgZWYk7Iw4PPFs9OU6oyWfacy5AmaUxkMP+3DH1nbs8GFsCYsl1W0jN01scAvDfy7KAp8U3a1om0AAAAA=="
+    }
+  },
+  "fellowships": {
+    "cyf": [
+      {
+        "url": "/fellowships/photos/cyf.webp",
+        "alt": "Chapel Youth Fellowship (CYF)",
+        "width": 1080,
+        "height": 810,
+        "lqip": "data:image/webp;base64,UklGRoQAAABXRUJQVlA4IHgAAABQAwCdASoUAA8APu1iqU2ppaOiMAgBMB2JaQAAHwlDRvpWQAD579Xp6RPap7b/MDMo3SOUca64dEZ6uuZtEVXavS7CNWeAC8Ev4tDn5Tlmx1syelDtsTTpavImcU2dEeB9ohybhsNXo6bOD7Dw1OfxLMFGnw/6AAA="
+      }
+    ]
+  }
+}

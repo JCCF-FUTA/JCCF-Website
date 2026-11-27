@@ -5,7 +5,7 @@ import type { SiteSettings } from '@/lib/types';
 import { Brand, type BrandName } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 
-const SOCIAL_LABEL: Record<BrandName, string> = {
+const SOCIAL_LABEL: Partial<Record<BrandName, string>> = {
   instagram: 'Instagram',
   facebook: 'Facebook',
   telegram: 'Telegram',
@@ -30,9 +30,9 @@ function LinkColumn({ title, links }: { title: string; links: NavItem[] }) {
 
 /** Site footer on stage (DESIGN §C23). The newsletter lives in the band above it, on every page. */
 export function Footer({ settings, programmeLinks }: { settings: SiteSettings; programmeLinks: NavItem[] }) {
-  const socials = (['instagram', 'facebook', 'telegram', 'youtube', 'whatsapp'] as BrandName[])
+  const socials = (['instagram', 'facebook', 'telegram', 'youtube', 'whatsapp'] as const)
     .map((k) => ({ key: k, href: k === 'whatsapp' ? settings.socials.whatsapp ?? settings.whatsappChannel : settings.socials[k] }))
-    .filter((s): s is { key: BrandName; href: string } => Boolean(s.href));
+    .filter((s): s is typeof s & { href: string } => Boolean(s.href));
   const [explore, ...rest] = FOOTER_NAV;
 
   return (

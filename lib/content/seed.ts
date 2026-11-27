@@ -13,8 +13,10 @@
 import type {
   Day, Fellowship, GalleryAlbum, GiveSettings, Leader, Post, Programme, SiteSettings, Unit, Video,
 } from '../types';
+import type { Img } from '../types';
 import { slugify } from '../format';
 import { paragraphs } from './blocks';
+import photoManifest from '../../content/photos.json';
 
 const yt = (id: string, alt: string) => ({
   url: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
@@ -23,10 +25,25 @@ const yt = (id: string, alt: string) => ({
   height: 720,
 });
 
-/** Real event photos from the channel — the only two thumbnails that are photographs, not flyers. */
+/**
+ * Site photos: "Fellowship info/pictures", converted by `npm run photos` into content/photos.json.
+ * Keys are the file names, slugified ("Hero image.jpg" → hero-image). A missing file falls back to
+ * the two channel thumbnails that are photographs, not flyers.
+ */
+const sitePhotos: Record<string, Img> = photoManifest.site;
+const photo = (key: string, fallback: Img): Img => sitePhotos[key] ?? fallback;
+const stage = photo('hero-image', yt('CjPmVAGTxa0', ''));
+const hall = photo('dsc-1576', yt('CsK_tJUPe2s', ''));
+
 export const PHOTOS = {
-  stage: yt('CjPmVAGTxa0', ''),
-  hall: yt('CsK_tJUPe2s', ''),
+  /** The JCCF stage: home hero and the default page hero */
+  stage,
+  /** The congregation */
+  hall,
+  findFellowship: photo('find-a-fellowship', hall),
+  sermons: photo('watch-sermons', stage),
+  history: photo('history', hall),
+  give: photo('give', stage),
 };
 
 /* ─────────────────────────── About (constitution) ─────────────────────────── */
@@ -157,8 +174,11 @@ export const FELLOWSHIPS: Fellowship[] = REGISTERED.map(([name, shortName], i) =
   shortName,
   type: 'fellowship',
   description: `${name} (${shortName}) is a registered constituent fellowship of the JCCF FUTA Household.`,
+  meetings: [
+    { day: 'Sunday', time: i % 2 ? '9:00 AM' : '8:00 AM', label: 'Service' },
+    { day: WEEKDAYS[i % WEEKDAYS.length], time: '6:00 PM', label: 'Bible Study' },
+  ],
   meetingDays: ['Sunday', WEEKDAYS[i % WEEKDAYS.length]],
-  meetingTime: i % 3 === 0 ? '8:00 AM' : i % 3 === 1 ? '9:00 AM' : '4:00 PM',
   venue: VENUES[i % VENUES.length],
   status: 'active',
   placeholder: true,

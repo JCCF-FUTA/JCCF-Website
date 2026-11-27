@@ -1,20 +1,16 @@
 import { cn } from '@/lib/cn';
-import { LinkButton } from '@/components/ui/Button';
-import { Brand } from '@/components/ui/Brand';
 import { PrivacyNote } from '@/components/forms/Fields';
 import { NewsletterForm } from './NewsletterForm';
 
 /**
- * Newsletter sign-up + WhatsApp channel (DESIGN §C18, PRD F7).
+ * Newsletter sign-up (DESIGN §C18, PRD F7). The WhatsApp channel lives in Home → Join our community.
  * `band` is the full-width strip shown above the footer on every page (the site's only email sign-up).
  */
 export function NewsletterCard({
-  whatsapp,
   source,
   variant = 'card',
   className,
 }: {
-  whatsapp?: string;
   source: string;
   variant?: 'card' | 'band';
   className?: string;
@@ -29,14 +25,7 @@ export function NewsletterCard({
       </div>
       <div className="flex flex-col gap-4">
         <NewsletterForm source={source} />
-        <div className="flex flex-col gap-3 medium:flex-row medium:items-center medium:justify-between">
-          <PrivacyNote>We only use your email to send JCCF updates. Unsubscribe at any time.</PrivacyNote>
-          {whatsapp && (
-            <LinkButton href={whatsapp} variant="outlined" size="sm" className="shrink-0 self-start">
-              <span className="inline-flex items-center gap-2"><Brand name="whatsapp" size={18} /> WhatsApp channel</span>
-            </LinkButton>
-          )}
-        </div>
+        <PrivacyNote>We only use your email to send JCCF updates. Unsubscribe at any time.</PrivacyNote>
       </div>
     </div>
   );

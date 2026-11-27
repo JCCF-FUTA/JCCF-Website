@@ -4,12 +4,12 @@ import { Title } from '@/components/ui/Title';
 
 /**
  * Vision & 7-point mission (DESIGN §C10, constitution Article 2).
- * Expanded+: pinned horizontal track (M6). Smaller screens: swipe carousel.
+ * Auto-scrolling swipe carousel on every screen size (replaces the pinned M6 track, which fought auto-play).
  */
 export function Pillars({ headingLevel = 'h2' }: { headingLevel?: 'h2' | 'h3' }) {
   return (
-    <section data-pin aria-labelledby="vision-title" className="theme-stage relative overflow-hidden">
-      <div className="container-page section flex flex-col justify-center expanded:min-h-[100svh] gap-12 expanded:gap-14">
+    <section aria-labelledby="vision-title" className="theme-stage relative overflow-hidden">
+      <div className="container-page section flex flex-col justify-center gap-12 expanded:gap-14">
         <div className="grid gap-6 expanded:grid-cols-12 expanded:items-end">
           <div className="expanded:col-span-8">
             <Title
@@ -30,7 +30,7 @@ export function Pillars({ headingLevel = 'h2' }: { headingLevel?: 'h2' | 'h3' })
 
         <div>
           <h3 className="mb-5 text-title-lg font-semibold">Our mission</h3>
-          <Carousel label="Our mission" tone="stage" pinTrack trackClassName="auto-cols-[78%] medium:auto-cols-[42%] expanded:auto-cols-[280px]">
+          <Carousel label="Our mission" tone="stage" autoPlay={5000} trackClassName="auto-cols-[78%] medium:auto-cols-[42%] expanded:auto-cols-[280px]">
             {MISSION.map((m, i) => (
               <li key={m.title} className="relative min-h-60 overflow-hidden rounded-xl bg-stage-container expanded:min-h-80">
                 <div className="relative flex h-full flex-col justify-between gap-8 p-5 medium:p-6">

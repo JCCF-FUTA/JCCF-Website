@@ -7,7 +7,13 @@ import { SmartImage } from '@/components/ui/SmartImage';
  * "Start here" for new students. One large card for the page's main job (find a fellowship),
  * two smaller ones for the next jobs (watch, give). Not three equal boxes (ANTI-SLOP Part B).
  */
-export function StartHere({ fellowshipCount, photo, sermon }: { fellowshipCount: number; photo: Img | null; sermon: { thumb: string; title: string } | null }) {
+export function StartHere({ fellowshipCount, photo, sermonPhoto, sermon }: {
+  fellowshipCount: number;
+  photo: Img | null;
+  /** Our own photo for the sermons card; the latest video's thumbnail when there is none */
+  sermonPhoto?: Img | null;
+  sermon: { thumb: string; title: string } | null;
+}) {
   return (
     <div className="grid gap-4 expanded:grid-cols-12 expanded:gap-6">
       <Link
@@ -31,7 +37,7 @@ export function StartHere({ fellowshipCount, photo, sermon }: { fellowshipCount:
       <div className="grid gap-4 expanded:col-span-5 expanded:grid-rows-2 expanded:gap-6">
         <Link href="/media" className="group grid grid-cols-[2fr_3fr] overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest transition-colors hover:bg-surface-container-low">
           <div className="relative min-h-36">
-            <SmartImage image={sermon ? { url: sermon.thumb, alt: '' } : null} sizes="(min-width: 840px) 18vw, 40vw" decorative />
+            <SmartImage image={sermonPhoto ?? (sermon ? { url: sermon.thumb, alt: '' } : null)} sizes="(min-width: 840px) 18vw, 40vw" decorative />
           </div>
           <div className="flex flex-col justify-center gap-2 p-5">
             <h3 className="text-title-lg font-semibold">Watch sermons</h3>

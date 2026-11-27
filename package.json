@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "theme": "node generate-theme.mjs",
-    "icons": "node scripts/build-icons.mjs"
+    "icons": "node scripts/build-icons.mjs",
+    "photos": "node scripts/build-photos.mjs"
   },
   "devDependencies": {
     "@material-symbols/svg-400": "^0.49.0",

@@ -1,20 +1,28 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Fellowship } from '@/lib/types';
+import { splitPhones } from '@/lib/content/fellowship-sheet';
 import { SHOW_SAMPLES } from '@/lib/site';
 import { Brand } from '@/components/ui/Brand';
 import { StatusChip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { SmartImage } from '@/components/ui/SmartImage';
 
+/** "Sundays & Tuesdays · 6:00 PM", or "Sun, Tue & Sat" when the times differ. */
 export function meetingSummary(f: Fellowship) {
-  const days = f.meetingDays.map((d) => `${d}s`).join(' & ');
-  return [days, f.meetingTime].filter(Boolean).join(' · ');
+  const days = f.meetingDays;
+  if (!days.length) return '';
+  const names = days.length > 2 ? days.map((d) => d.slice(0, 3)) : days.map((d) => `${d}s`);
+  const dayText = names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0];
+  const times = new Set(f.meetings.map((m) => m.time));
+  const time = times.size === 1 ? [...times][0] : undefined;
+  return [dayText, time].filter(Boolean).join(' · ');
 }
 
 export function whatsappHref(f: Fellowship) {
   if (f.whatsapp) return f.whatsapp;
-  if (f.phone) return `https://wa.me/${f.phone.replace(/[^\d]/g, '').replace(/^0/, '234')}`;
+  const first = f.phone ? splitPhones(f.phone)[0] : undefined;
+  if (first) return `https://wa.me/${first.replace(/[^\d]/g, '').replace(/^0/, '234')}`;
   return undefined;
 }
 
@@ -40,8 +48,7 @@ export function FellowshipPhotoCard({ f }: { f: Fellowship }) {
 export function FellowshipListingCard({ f }: { f: Fellowship }) {
   const wa = whatsappHref(f);
   const rows = [
-    f.meetingDays.length ? { icon: 'calendar_month', text: f.meetingDays.join(', ') } : null,
-    f.meetingTime ? { icon: 'schedule', text: f.meetingTime } : null,
+    f.meetingDays.length ? { icon: 'calendar_month', text: meetingSummary(f) } : null,
     f.venue ? { icon: 'location_on', text: f.venue } : null,
   ].filter(Boolean) as { icon: string; text: string }[];
 

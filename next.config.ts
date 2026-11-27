@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // The local fellowship sheet is read at request time on revalidation, so ship it with every route.
+  outputFileTracingIncludes: { '/**': ['./content/fellowships.csv'] },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

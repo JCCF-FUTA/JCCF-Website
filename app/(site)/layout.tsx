@@ -24,7 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main" tabIndex={-1} className="outline-none">
         {children}
       </main>
-      <NewsletterCard source="site-wide" whatsapp={settings.whatsappChannel} variant="band" />
+      <NewsletterCard source="site-wide" variant="band" />
       <Footer settings={settings} programmeLinks={programmeLinks} />
       <SnackbarHost />
       <MotionProvider />

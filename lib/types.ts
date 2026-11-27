@@ -13,23 +13,40 @@ export type Img = {
 export type Day = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 export const DAYS: Day[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** One regular meeting, e.g. { day: 'Tuesday', time: '6:00 PM', label: 'Bible Study' } */
+export type Meeting = { day: Day; time?: string; label?: string };
+
 export type Fellowship = {
   slug: string;
   name: string;
   shortName?: string;
   type: 'fellowship' | 'group';
   description?: string;
+  /** Optional longer story, shown under "Brief history". Blank lines separate paragraphs. */
+  history?: string;
+  /** Every regular meeting, in week order. Source of truth for the schedule. */
+  meetings: Meeting[];
+  /** Derived from `meetings` (unique days, week order) for the day finder */
   meetingDays: Day[];
-  meetingTime?: string;
   venue?: string;
   mapUrl?: string;
   presidentName?: string;
+  /** One or more numbers, separated by " / " */
   phone?: string;
+  email?: string;
+  website?: string;
   whatsapp?: string;
   instagram?: string;
   facebook?: string;
+  youtube?: string;
+  tiktok?: string;
+  x?: string;
+  telegram?: string;
   logo?: Img;
+  /** Main photo: cards and the profile hero */
   image?: Img;
+  /** Every photo, main one first (Studio, or `npm run photos` from "Fellowship info/Fellowship images") */
+  photos?: Img[];
   status: 'active' | 'inactive';
   /** Seed data whose schedule has not been confirmed by the fellowship yet */
   placeholder?: boolean;

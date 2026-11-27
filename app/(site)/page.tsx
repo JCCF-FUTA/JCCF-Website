@@ -10,6 +10,7 @@ import { SITE } from '@/lib/site';
 import { formatLongDate } from '@/lib/format';
 import { Hero } from '@/components/home/Hero';
 import { GiveCta } from '@/components/home/GiveCta';
+import { JoinCommunity } from '@/components/home/JoinCommunity';
 import { Stats } from '@/components/home/Stats';
 import { StartHere } from '@/components/home/StartHere';
 import { Pillars } from '@/components/about/Pillars';
@@ -88,7 +89,8 @@ export default async function HomePage() {
           <SectionHeader id="start-title" title="New to FUTA? Start here" />
           <StartHere
             fellowshipCount={fellowships.length}
-            photo={{ ...PHOTOS.hall, alt: '' }}
+            photo={{ ...PHOTOS.findFellowship, alt: '' }}
+            sermonPhoto={{ ...PHOTOS.sermons, alt: '' }}
             sermon={videos[0] ? { thumb: videos[0].thumbnail, title: videos[0].title } : null}
           />
         </div>
@@ -118,7 +120,7 @@ export default async function HomePage() {
       )}
 
       <PhotoBand
-        image={{ ...PHOTOS.hall, alt: '' }}
+        image={{ ...PHOTOS.history, alt: '' }}
         title="One Lord, one faith, one baptism"
         cite="Ephesians 4:5"
         body="At combined programmes every constituent fellowship sets aside its own meeting, and the whole Household worships together."
@@ -137,7 +139,7 @@ export default async function HomePage() {
               lead={<>From the JCCF FUTA YouTube channel. A video loads only when you tap play, to save data. <a href={youtubeUrls.subscribe} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">Subscribe on YouTube</a> to know when we go live.</>}
               action={<LinkButton href="/media" variant="outlined" trailingIcon="arrow_forward">All sermons</LinkButton>}
             />
-            <Carousel label="Latest sermons" trackClassName="auto-cols-[85%] medium:auto-cols-[calc((100%-24px)/2)] expanded:auto-cols-[calc((100%-48px)/3)]">
+            <Carousel label="Latest sermons" autoPlay={6000} trackClassName="auto-cols-[85%] medium:auto-cols-[calc((100%-24px)/2)] expanded:auto-cols-[calc((100%-48px)/3)]">
               {videos.slice(0, 6).map((v) => <li key={v.id}><SermonCard v={v} /></li>)}
             </Carousel>
           </div>
@@ -152,7 +154,9 @@ export default async function HomePage() {
         </section>
       )}
 
-      <GiveCta image={{ ...PHOTOS.stage, alt: '' }} />
+      <JoinCommunity settings={settings} />
+
+      <GiveCta image={{ ...PHOTOS.give, alt: '' }} />
     </>
   );
 }

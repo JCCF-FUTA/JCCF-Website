@@ -3,11 +3,16 @@ import { cache } from 'react';
 import { sanityFetch } from './sanity/client';
 import * as Q from './sanity/queries';
 import * as seed from './content/seed';
+import { localFellowships } from './content/fellowships-local';
 import { isPast } from './format';
 import { integrations, SHOW_SAMPLES } from './site';
+import { DAYS } from './types';
 import type {
-  Fellowship, GalleryAlbum, GiveSettings, Leader, Post, Programme, SiteSettings, Unit,
+  Fellowship, GalleryAlbum, GiveSettings, Img, Leader, Post, Programme, SiteSettings, Unit,
 } from './types';
+import photoManifest from '../content/photos.json';
+
+const FELLOWSHIP_PHOTOS: Record<string, Img[]> = photoManifest.fellowships;
 
 /**
  * One place every page reads content from.
@@ -23,10 +28,18 @@ async function fromCms<T>(query: string, fallback: T, params?: Record<string, st
 /** Drop unconfirmed sample items in production (ANTI-SLOP: never ship invented content). */
 const real = <T extends { placeholder?: boolean }>(items: T[]) => (SHOW_SAMPLES ? items : items.filter((i) => !i.placeholder));
 
-/** A fellowship's name is real (constitution); an unconfirmed schedule is not shown in production. */
+/**
+ * Every fellowship goes through here, from Sanity or the local sheet. `meetingDays` is always
+ * derived from `meetings`, so the two never disagree. A fellowship's name is real (constitution);
+ * an unconfirmed schedule is not shown in production.
+ */
 function fellowshipForDisplay(f: Fellowship): Fellowship {
-  if (SHOW_SAMPLES || !f.placeholder) return f;
-  return { ...f, meetingDays: [], meetingTime: undefined, venue: undefined };
+  const meetings = SHOW_SAMPLES || !f.placeholder ? (f.meetings ?? []).filter((m) => DAYS.includes(m.day)) : [];
+  const meetingDays = DAYS.filter((d) => meetings.some((m) => m.day === d));
+  // Photos: the Studio's, else the ones `npm run photos` made from "Fellowship info/Fellowship images"
+  const local = FELLOWSHIP_PHOTOS[f.slug] ?? [];
+  const photos = f.photos?.length ? f.photos : local.length ? local : f.image ? [f.image] : [];
+  return { ...f, meetings, meetingDays, venue: meetings.length || !f.placeholder ? f.venue : undefined, photos, image: f.image ?? photos[0] };
 }
 
 const clean = <T extends object>(o: T): T =>
@@ -54,14 +67,14 @@ export const getGiveSettings = cache(async (): Promise<GiveSettings> => {
 });
 
 export const getFellowships = cache(async (): Promise<Fellowship[]> =>
-  (await fromCms(Q.FELLOWSHIPS_QUERY, seed.FELLOWSHIPS)).filter((f) => f.status !== 'inactive').map(fellowshipForDisplay));
+  (await fromCms(Q.FELLOWSHIPS_QUERY, localFellowships())).filter((f) => f.status !== 'inactive').map(fellowshipForDisplay));
 
 export const getFellowship = cache(async (slug: string): Promise<Fellowship | null> => {
   if (integrations.sanity) {
     const f = await sanityFetch<Fellowship>(Q.FELLOWSHIP_QUERY, { slug });
-    if (f) return f;
+    if (f) return fellowshipForDisplay(f);
   }
-  const f = seed.FELLOWSHIPS.find((x) => x.slug === slug);
+  const f = localFellowships().find((x) => x.slug === slug && x.status !== 'inactive');
   return f ? fellowshipForDisplay(f) : null;
 });
 

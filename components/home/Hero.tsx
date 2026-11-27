@@ -4,7 +4,6 @@ import { PHOTOS } from '@/lib/content/seed';
 import { formatDate, relativeDays } from '@/lib/format';
 import type { LiveStatus, Programme } from '@/lib/types';
 import { LinkButton } from '@/components/ui/Button';
-import { Eyebrow } from '@/components/ui/Eyebrow';
 import { Icon } from '@/components/ui/Icon';
 import { SmartImage } from '@/components/ui/SmartImage';
 import { Title } from '@/components/ui/Title';
@@ -41,21 +40,18 @@ export function Hero({ programme, live, now, fellowshipCount }: { programme: Pro
 
         <div className="container-page grid flex-1 items-end gap-8 pt-24 pb-6 medium:pt-28 expanded:grid-cols-12 expanded:items-center expanded:gap-12 expanded:pt-28 expanded:pb-16">
           <div className="flex flex-col items-start gap-5 expanded:col-span-7">
-            <div data-hero-item style={d(0)}>
-              <Eyebrow tone="stage">Ephesians 4:13</Eyebrow>
-            </div>
             <Title
               as="h1"
               size="hero"
               tone="stage"
               text={'Till we all come\nin the unity\n*of the faith*'}
-              heroItem={1}
+              heroItem={0}
               className="text-[clamp(2.75rem,12vw,6rem)] expanded:text-[clamp(3.5rem,6.2vw,6rem)]"
             />
-            <p data-hero-item style={d(2)} className="max-w-[46ch] text-body-lg text-white/90 medium:text-[1.125rem] medium:leading-7">
+            <p data-hero-item style={d(1)} className="max-w-[46ch] text-body-lg text-white/90 medium:text-[1.125rem] medium:leading-7">
               Every Protestant fellowship and Christian group at FUTA belongs to one Household, the Joint Christian Campus Fellowship. Find yours and visit this week.
             </p>
-            <div data-hero-item style={d(3)} className="flex flex-wrap gap-3">
+            <div data-hero-item style={d(2)} className="flex flex-wrap gap-3">
               <LinkButton href="/fellowships" size="lg" tone="stage" icon="search">Find a fellowship</LinkButton>
               {live.live ? (
                 <LinkButton href="/media#live" size="lg" tone="stage" variant="filled-inverse">
@@ -66,11 +62,11 @@ export function Hero({ programme, live, now, fellowshipCount }: { programme: Pro
                 <LinkButton href="/media" size="lg" tone="stage" variant="outlined" icon="play_arrow">Watch sermons</LinkButton>
               )}
             </div>
-            <div data-hero-item style={d(4)} className="hidden w-full expanded:block">{nextLine}</div>
+            <div data-hero-item style={d(3)} className="hidden w-full expanded:block">{nextLine}</div>
           </div>
 
           {/* Expanded+: live teaser, or the name search in a light card */}
-          <div data-hero-item style={d(4)} className="hidden w-full expanded:col-span-5 expanded:block expanded:justify-self-end expanded:max-w-[440px]">
+          <div data-hero-item style={d(3)} className="hidden w-full expanded:col-span-5 expanded:block expanded:justify-self-end expanded:max-w-[440px]">
             {live.live ? (
               <LiveTeaser live={live} />
             ) : (
@@ -84,7 +80,7 @@ export function Hero({ programme, live, now, fellowshipCount }: { programme: Pro
         </div>
 
         {/* Compact/medium: name search + next programme under the buttons */}
-        <div className="container-page flex flex-col gap-2 pb-6 expanded:hidden" data-hero-item style={d(4)}>
+        <div className="container-page flex flex-col gap-2 pb-6 expanded:hidden" data-hero-item style={d(3)}>
           <FinderBar />
           {nextLine}
         </div>

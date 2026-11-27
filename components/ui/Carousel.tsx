@@ -8,6 +8,9 @@ import { IconButton } from './Button';
 /**
  * Native scroll-snap carousel with prev/next buttons and a progress bar (DESIGN §C21).
  * Buttons scroll by one card; disabled at the ends; arrow keys scroll when focused.
+ * `autoPlay` (ms) advances one card at a time and loops. It has a visible pause button (WCAG 2.2.2),
+ * holds while a mouse is over it or a key has focus inside it, restarts its timer after any swipe or tap,
+ * stops off-screen, and starts paused when the visitor prefers reduced motion.
  */
 export function Carousel({
   label,
@@ -16,6 +19,7 @@ export function Carousel({
   tone = 'light',
   controlsClassName,
   pinTrack,
+  autoPlay,
 }: {
   label: string;
   children: React.ReactNode;
@@ -24,9 +28,16 @@ export function Carousel({
   controlsClassName?: string;
   /** Also mark the track for the pinned horizontal scroll (M6) on expanded+ */
   pinTrack?: boolean;
+  /** Milliseconds between automatic steps. Omit for a manual carousel. */
+  autoPlay?: number;
 }) {
   const ref = useRef<HTMLUListElement>(null);
   const [state, setState] = useState({ start: true, end: false, progress: 0 });
+  const [playing, setPlaying] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [restart, setRestart] = useState(0);
+  const touched = useCallback(() => setRestart((n) => n + 1), []);
 
   const update = useCallback(() => {
     const el = ref.current;
@@ -53,6 +64,35 @@ export function Carousel({
     };
   }, [update]);
 
+  // Auto-play starts on mount unless the visitor asked for less motion.
+  useEffect(() => {
+    if (!autoPlay) return;
+    setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, [autoPlay]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!autoPlay || !el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.4 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [autoPlay]);
+
+  useEffect(() => {
+    if (!autoPlay || !playing || held || !visible) return;
+    const id = window.setInterval(() => {
+      const el = ref.current;
+      if (!el || document.hidden || el.closest('.is-pinned')) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      if (el.scrollLeft >= max - 4) el.scrollTo({ left: 0, behavior: 'smooth' });
+      else by(1);
+    }, autoPlay);
+    return () => window.clearInterval(id);
+    // `restart` resets the timer after the visitor moves the carousel themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPlay, playing, held, visible, restart]);
+
   const by = (dir: 1 | -1) => {
     const el = ref.current;
     if (!el) return;
@@ -68,13 +108,20 @@ export function Carousel({
   };
 
   return (
-    <div>
+    <div
+      onPointerEnter={autoPlay ? (e) => { if (e.pointerType === 'mouse') setHeld(true); } : undefined}
+      onPointerLeave={autoPlay ? (e) => { if (e.pointerType === 'mouse') setHeld(false); } : undefined}
+      onFocus={autoPlay ? (e) => { if (e.target.matches(':focus-visible:not([data-autoplay-toggle])')) setHeld(true); } : undefined}
+      onBlur={autoPlay ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false); } : undefined}
+    >
       <ul
         ref={ref}
         tabIndex={0}
         role="list"
         aria-label={label}
         data-pin-track={pinTrack ? '' : undefined}
+        onPointerDown={autoPlay ? touched : undefined}
+        onWheel={autoPlay ? touched : undefined}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); by(1); }
           if (e.key === 'ArrowLeft') { e.preventDefault(); by(-1); }
@@ -96,8 +143,18 @@ export function Carousel({
           />
         </div>
         <div className="flex gap-2" data-carousel-arrows>
-          <IconButton icon="arrow_back" label="Previous" variant="outlined" tone={tone} onClick={() => by(-1)} disabled={state.start} />
-          <IconButton icon="arrow_forward" label="Next" variant="outlined" tone={tone} onClick={() => by(1)} disabled={state.end} />
+          {autoPlay && (
+            <IconButton
+              icon={playing ? 'pause' : 'play_arrow'}
+              label={playing ? `Pause ${label}` : `Play ${label}`}
+              variant="standard"
+              tone={tone}
+              onClick={() => setPlaying((p) => !p)}
+              data-autoplay-toggle=""
+            />
+          )}
+          <IconButton icon="arrow_back" label="Previous" variant="outlined" tone={tone} onClick={() => { touched(); by(-1); }} disabled={state.start} />
+          <IconButton icon="arrow_forward" label="Next" variant="outlined" tone={tone} onClick={() => { touched(); by(1); }} disabled={state.end} />
         </div>
       </div>
     </div>

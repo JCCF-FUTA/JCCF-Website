@@ -5,8 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { GalleryAlbum } from '@/lib/types';
 import { Icon } from '@/components/ui/Icon';
 
-/** Album grid + lightbox (DESIGN §C29): swipe, keyboard arrows, Esc, captions. */
-export function AlbumGallery({ album }: { album: GalleryAlbum }) {
+/** Album grid + lightbox (DESIGN §C29): swipe, keyboard arrows, Esc, captions. Also used for a fellowship's photos. */
+export function AlbumGallery({ album, columnsClassName = 'columns-2 medium:columns-3 expanded:columns-4', sizes = '(min-width: 840px) 25vw, 50vw' }: {
+  album: Pick<GalleryAlbum, 'title' | 'images'>;
+  /** Masonry column count, e.g. "columns-1 medium:columns-2" */
+  columnsClassName?: string;
+  sizes?: string;
+}) {
   const [index, setIndex] = useState<number | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const touch = useRef<number | null>(null);
@@ -23,11 +28,11 @@ export function AlbumGallery({ album }: { album: GalleryAlbum }) {
   const img = index !== null ? album.images[index] : null;
   return (
     <>
-      <ul className="columns-2 gap-3 medium:columns-3 expanded:columns-4">
+      <ul className={`gap-3 ${columnsClassName}`}>
         {album.images.map((im, i) => (
           <li key={`${im.url}-${i}`} className="mb-3 break-inside-avoid">
             <button type="button" onClick={() => setIndex(i)} className="group relative block w-full overflow-hidden rounded-lg" aria-label={`Open photo: ${im.alt || `${album.title} ${i + 1}`}`}>
-              <Image src={im.url} alt={im.alt} width={im.width ?? 1280} height={im.height ?? 720} sizes="(min-width: 840px) 25vw, 50vw" loading="lazy"
+              <Image src={im.url} alt={im.alt} width={im.width ?? 1280} height={im.height ?? 720} sizes={sizes} loading="lazy"
                 placeholder={im.lqip ? 'blur' : 'empty'} blurDataURL={im.lqip} className="h-auto w-full transition-transform duration-500 group-hover:scale-105" />
             </button>
           </li>

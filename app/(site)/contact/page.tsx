@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getSiteSettings } from '@/lib/data';
 import { ContactForm } from '@/components/forms/ContactForm';
-import { Brand, type BrandName } from '@/components/ui/Brand';
+import { Brand } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { PageHero } from '@/components/ui/PageHero';
 
@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const s = await getSiteSettings();
-  const socials = (['instagram', 'facebook', 'youtube', 'whatsapp'] as BrandName[])
+  const socials = (['instagram', 'facebook', 'youtube', 'whatsapp'] as const)
     .map((k) => ({ key: k, href: k === 'whatsapp' ? s.socials.whatsapp ?? s.whatsappChannel : s.socials[k] }))
-    .filter((x): x is { key: BrandName; href: string } => Boolean(x.href));
+    .filter((x): x is typeof x & { href: string } => Boolean(x.href));
   const rows = [
     s.address ? { icon: 'location_on', label: 'Secretariat', value: s.address, href: s.mapUrl, cta: 'Open in Maps' } : null,
     s.email ? { icon: 'mail', label: 'Email', value: s.email, href: `mailto:${s.email}` } : null,

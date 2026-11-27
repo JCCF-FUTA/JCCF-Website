@@ -10,64 +10,27 @@
 import { Badge, Box, Button, Card, Flex, Heading, Stack, Text } from '@sanity/ui';
 import { useMemo, useState } from 'react';
 import { useClient } from 'sanity';
-
-const COLUMNS = [
-  'name', 'short_name', 'description', 'meeting_days', 'meeting_time', 'venue', 'president_name',
-  'contact_phone', 'whatsapp_link', 'instagram', 'facebook', 'logo_url', 'status',
-] as const;
-type Col = (typeof COLUMNS)[number];
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import { COLUMNS, parseCsv, slugify, tableToRows, validateRow, type SheetMeeting, type SheetRow } from '../../lib/content/fellowship-sheet';
 
 type Existing = { _id: string; name: string };
 type Parsed = {
   row: number;
-  values: Partial<Record<Col, string>>;
+  values: SheetRow;
   errors: string[];
   action: 'add' | 'update' | 'error';
   existingId?: string;
   doc?: Record<string, unknown>;
 };
 
-const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s);
-
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell); rows.push(row); row = []; cell = '';
-    } else cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((x) => x.trim()));
-}
-
-function normaliseDays(raw: string): { days: string[]; bad: string[] } {
-  const parts = raw.split(/[,;/&]|\band\b/i).map((p) => p.trim()).filter(Boolean);
-  const days: string[] = [];
-  const bad: string[] = [];
-  for (const p of parts) {
-    const d = DAYS.find((x) => x.toLowerCase().startsWith(p.toLowerCase().replace(/s$/, '').slice(0, 3)));
-    if (d && p.length >= 3) { if (!days.includes(d)) days.push(d); } else bad.push(p);
-  }
-  return { days, bad };
-}
-
 function templateCsv() {
-  const example = ['Scripture Union Campus Fellowship', 'SUCF', 'A short description of the fellowship.', 'Sunday, Wednesday', '8:00 AM', 'Lecture Theatre A', 'Full Name', '08012345678', 'https://chat.whatsapp.com/…', 'https://instagram.com/…', 'https://facebook.com/…', '', 'active'];
+  const example: Record<string, string> = {
+    name: 'Scripture Union Campus Fellowship', short_name: 'SUCF', description: 'A short description of the fellowship.',
+    meetings: 'Sunday 8:00 AM Service; Thursday 6:00 PM Bible Study', venue: 'Chapel of Faith Mini Auditorium',
+    president_name: 'Full Name', contact_phone: '+234 801 234 5678', email: 'name@gmail.com',
+    whatsapp_link: 'https://chat.whatsapp.com/…', instagram: 'https://instagram.com/…', status: 'active',
+  };
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  return `${COLUMNS.join(',')}\n${example.map(esc).join(',')}\n`;
+  return `${COLUMNS.join(',')}\n${COLUMNS.map((c) => esc(example[c] ?? '')).join(',')}\n`;
 }
 
 export function FellowshipImport() {
@@ -101,7 +64,7 @@ export function FellowshipImport() {
       }
       if (table.length < 2) { setMessage({ tone: 'critical', text: 'The sheet has no data rows.' }); return; }
 
-      const header = table[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
+      const { header, rows: dataRows } = tableToRows(table);
       const missing = ['name'].filter((c) => !header.includes(c));
       if (missing.length) { setMessage({ tone: 'critical', text: `Missing column: ${missing.join(', ')}. Use the template.` }); return; }
 
@@ -109,40 +72,13 @@ export function FellowshipImport() {
       const byName = new Map(existing.map((e) => [e.name.trim().toLowerCase(), e._id]));
       const seen = new Set<string>();
 
-      const parsed: Parsed[] = table.slice(1).map((cells, i) => {
-        const values: Partial<Record<Col, string>> = {};
-        header.forEach((h, j) => { if ((COLUMNS as readonly string[]).includes(h)) values[h as Col] = (cells[j] ?? '').trim(); });
-        const errors: string[] = [];
-        const name = values.name ?? '';
-        if (!name) errors.push('Name is empty.');
-        if (name && seen.has(name.toLowerCase())) errors.push('Duplicate name in this sheet.');
-        seen.add(name.toLowerCase());
-        const { days, bad } = normaliseDays(values.meeting_days ?? '');
-        if (bad.length) errors.push(`Unknown meeting day: ${bad.join(', ')}.`);
-        for (const k of ['whatsapp_link', 'instagram', 'facebook', 'logo_url'] as const) {
-          if (values[k] && !isUrl(values[k]!)) errors.push(`${k} must be a full link starting with https://`);
-        }
-        const status = (values.status || 'active').toLowerCase();
-        if (!['active', 'inactive'].includes(status)) errors.push('status must be active or inactive.');
-        if (values.contact_phone && !/^\+?[\d\s()-]{7,20}$/.test(values.contact_phone)) errors.push('contact_phone looks wrong.');
-
-        const doc: Record<string, unknown> = {
-          name,
-          shortName: values.short_name || undefined,
-          description: values.description || undefined,
-          meetingDays: days,
-          meetingTime: values.meeting_time || undefined,
-          venue: values.venue || undefined,
-          presidentName: values.president_name || undefined,
-          phone: values.contact_phone || undefined,
-          whatsapp: values.whatsapp_link || undefined,
-          instagram: values.instagram || undefined,
-          facebook: values.facebook || undefined,
-          status,
-        };
-        Object.keys(doc).forEach((k) => doc[k] === undefined && delete doc[k]);
-        const existingId = byName.get(name.toLowerCase());
-        return { row: i + 2, values, errors, action: errors.length ? 'error' : existingId ? 'update' : 'add', existingId, doc };
+      const parsed: Parsed[] = dataRows.map(({ row, values }) => {
+        const { doc, errors } = validateRow(values);
+        const key = doc.name.toLowerCase();
+        if (doc.name && seen.has(key)) errors.push('Duplicate name in this sheet.');
+        seen.add(key);
+        const existingId = byName.get(key);
+        return { row, values, errors, action: errors.length ? 'error' : existingId ? 'update' : 'add', existingId, doc: { ...doc, meetings: doc.meetings.map((m) => ({ _type: 'meeting', ...m })) } };
       });
       setRows(parsed);
     } catch (err) {
@@ -223,7 +159,7 @@ export function FellowshipImport() {
           <Flex gap={3} wrap="wrap" align="center">
             <Box flex={1}>
               <Text size={2} weight="semibold">1. Get the template</Text>
-              <Box marginTop={2}><Text size={1} muted>Columns: {COLUMNS.join(', ')}. Meeting days: comma separated, e.g. “Sunday, Wednesday”.</Text></Box>
+              <Box marginTop={2}><Text size={1} muted>Columns: {COLUMNS.join(', ')}. Meetings: one per day, separated by “;”, e.g. “Sunday 8:00 AM Service; Tuesday 6:00 PM Bible Study”.</Text></Box>
             </Box>
             <Button text="Download template (.csv)" mode="ghost" onClick={download} />
           </Flex>
@@ -251,7 +187,7 @@ export function FellowshipImport() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ textAlign: 'left' }}>
-                    {['Row', 'Action', 'Name', 'Days', 'Time', 'Venue', 'Problems'].map((h) => <th key={h} style={{ padding: '8px 12px', borderBottom: '1px solid var(--card-border-color)' }}>{h}</th>)}
+                    {['Row', 'Action', 'Name', 'Meetings', 'Venue', 'Problems'].map((h) => <th key={h} style={{ padding: '8px 12px', borderBottom: '1px solid var(--card-border-color)' }}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -260,8 +196,7 @@ export function FellowshipImport() {
                       <td style={{ padding: '8px 12px' }}>{r.row}</td>
                       <td style={{ padding: '8px 12px' }}><Badge tone={r.action === 'add' ? 'positive' : r.action === 'update' ? 'primary' : 'critical'}>{r.action}</Badge></td>
                       <td style={{ padding: '8px 12px' }}>{r.values.name}</td>
-                      <td style={{ padding: '8px 12px' }}>{(r.doc?.meetingDays as string[] | undefined)?.join(', ')}</td>
-                      <td style={{ padding: '8px 12px' }}>{r.values.meeting_time}</td>
+                      <td style={{ padding: '8px 12px' }}>{(r.doc?.meetings as SheetMeeting[] | undefined)?.map((m) => [m.day.slice(0, 3), m.time, m.label].filter(Boolean).join(' ')).join(' · ')}</td>
                       <td style={{ padding: '8px 12px' }}>{r.values.venue}</td>
                       <td style={{ padding: '8px 12px', color: 'var(--card-badge-critical-fg-color, #b00)' }}>{r.errors.join(' ')}</td>
                     </tr>
