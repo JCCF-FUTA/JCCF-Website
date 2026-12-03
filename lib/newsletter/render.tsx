@@ -1,0 +1,341 @@
+import 'server-only';
+import { Body, Head, Html, Preview, render } from '@react-email/components';
+import { SITE } from '@/lib/site';
+import { OFFICES, REASON_TEXT, safeUrl, type DocNode, type Draft, type Mark } from './content';
+
+/**
+ * Turns a campaign (TipTap JSON + template fields) into email HTML and plain text, matching
+ * email-templates.html: tables, inline styles, 600px wide, readable from 320px, bulletproof buttons.
+ * Only this renderer writes email HTML: there is no raw-HTML block in the editor.
+ *
+ * Per-recipient values are Brevo params, filled in by Brevo for each person:
+ *   {{params.unsubscribe_url}}  their own unsubscribe link
+ *   {{params.reason}}           "You're getting this because…" (depends on the audience they came from)
+ */
+
+export const UNSUBSCRIBE_PARAM = '{{params.unsubscribe_url}}';
+export const REASON_PARAM = '{{params.reason}}';
+
+// Exactly the template's values.
+const DISPLAY = "Anton,Impact,'Arial Narrow Bold',sans-serif";
+const TEXT = "'Plus Jakarta Sans',Arial,sans-serif";
+const C = {
+  page: '#f3eeed', ink: '#1f1a1a', muted: '#504443', red: '#c8102e', redOnDark: '#e32b3e', dark: '#0a0a0a',
+  white: '#ffffff', grey: '#b8b8b8', lightGrey: '#d9d9d9', footGrey: '#8f8f8f', pale: '#fff4f3', line: '#e3d6d5',
+  rule: '#eeeeee', letterMuted: '#6b5f5e', unsubOnDark: '#ff535b', darkRule: '#262626',
+};
+const FONTS = 'https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap';
+
+export type Socials = { youtube?: string; instagram?: string; whatsapp?: string };
+type Tone = 'light' | 'dark';
+
+/** Brevo reads {{ }} and {% %} as template code: break them up in anything a person typed. */
+const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
+
+const dateLong = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+const monthYear = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', month: 'long', year: 'numeric' }).format(d);
+
+// ───────────── Inline content ─────────────
+
+function Inline({ nodes, tone }: { nodes?: DocNode[]; tone: Tone }) {
+  return (
+    <>
+      {(nodes ?? []).map((n, i) => {
+        if (n.type === 'hardBreak') return <br key={i} />;
+        if (n.type !== 'text' || !n.text) return null;
+        let el: React.ReactNode = clean(n.text);
+        for (const m of n.marks ?? []) el = wrapMark(m, el, tone);
+        return <span key={i}>{el}</span>;
+      })}
+    </>
+  );
+}
+
+function wrapMark(m: Mark, el: React.ReactNode, tone: Tone): React.ReactNode {
+  switch (m.type) {
+    case 'bold': return <strong>{el}</strong>;
+    case 'italic': return <em>{el}</em>;
+    case 'underline': return <u>{el}</u>;
+    case 'link': {
+      const href = safeUrl(m.attrs?.href);
+      return href ? <a href={href} style={{ color: tone === 'dark' ? C.white : C.red, textDecoration: 'underline' }}>{el}</a> : el;
+    }
+    default: return el;
+  }
+}
+
+// ───────────── Blocks ─────────────
+
+const row = (pad: string, children: React.ReactNode, extra: React.CSSProperties = {}) => (
+  <tr><td style={{ padding: pad, ...extra }}>{children}</td></tr>
+);
+
+function PillButton({ label, href, tone }: { label: string; href: string; tone: Tone }) {
+  const bg = tone === 'dark' ? C.white : C.red;
+  const fg = tone === 'dark' ? C.dark : C.white;
+  return (
+    <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
+      <tbody><tr>
+        <td align="center" {...{ bgcolor: bg }} style={{ borderRadius: 999 }}>
+          <a href={href} style={{ display: 'inline-block', padding: '14px 28px', fontFamily: TEXT, fontSize: 15, lineHeight: '20px', fontWeight: 700, color: fg, textDecoration: 'none', borderRadius: 999 }}>{clean(label)}</a>
+        </td>
+      </tr></tbody>
+    </table>
+  );
+}
+
+function Block({ n, tone, x }: { n: DocNode; tone: Tone; x: number }) {
+  const ink = tone === 'dark' ? C.lightGrey : C.ink;
+  const head = tone === 'dark' ? C.white : C.ink;
+  const pad = (top: number, bottom: number) => `${top}px ${x}px ${bottom}px`;
+  const text: React.CSSProperties = { fontFamily: TEXT, fontSize: 16, lineHeight: '26px', color: ink };
+
+  switch (n.type) {
+    case 'paragraph':
+      if (!n.content?.length) return null; // blank lines: spacing comes from the layout
+      return row(pad(0, 16), <Inline nodes={n.content} tone={tone} />, text);
+    case 'heading': {
+      const h2 = (n.attrs?.level ?? 2) === 2;
+      return row(pad(h2 ? 20 : 12, 12), (
+        <div style={{ fontFamily: DISPLAY, fontSize: h2 ? 24 : 20, lineHeight: h2 ? '28px' : '24px', color: head, textTransform: 'uppercase', fontWeight: 400 }}>
+          <Inline nodes={n.content} tone={tone} />
+        </div>
+      ));
+    }
+    case 'bulletList':
+    case 'orderedList': {
+      const List = n.type === 'bulletList' ? 'ul' : 'ol';
+      return row(pad(0, 16), (
+        <List style={{ margin: 0, padding: '0 0 0 22px' }}>
+          {(n.content ?? []).map((li, i) => (
+            <li key={i} style={{ margin: '0 0 6px' }}>
+              {(li.content ?? []).map((p, j) => p.type === 'paragraph' ? <span key={j}>{j > 0 && <br />}<Inline nodes={p.content} tone={tone} /></span> : null)}
+            </li>
+          ))}
+        </List>
+      ), text);
+    }
+    case 'blockquote':
+      return row(pad(4, 20), (
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
+          <td style={{ borderLeft: `3px solid ${tone === 'dark' ? C.darkRule : C.line}`, padding: '2px 0 2px 16px', fontFamily: TEXT, fontSize: 16, lineHeight: '26px', color: tone === 'dark' ? C.lightGrey : C.muted }}>
+            {(n.content ?? []).map((p, i) => <div key={i} style={{ paddingBottom: i < (n.content?.length ?? 0) - 1 ? 12 : 0 }}><Inline nodes={p.content} tone={tone} /></div>)}
+          </td>
+        </tr></tbody></table>
+      ));
+    case 'horizontalRule':
+      return row(pad(8, 24), <div style={{ borderTop: `1px solid ${tone === 'dark' ? C.darkRule : C.rule}`, fontSize: 0, lineHeight: 0 }}>&nbsp;</div>);
+    case 'image': {
+      const src = safeUrl(n.attrs?.src, { image: true });
+      if (!src) return null;
+      const img = <img src={src} width={600 - 2 * x} alt={clean(String(n.attrs?.alt ?? ''))} style={{ display: 'block', width: '100%', maxWidth: 600 - 2 * x, height: 'auto', border: 0, borderRadius: 16 }} />;
+      const href = safeUrl(n.attrs?.href);
+      return row(pad(4, 20), href ? <a href={href} style={{ display: 'block', textDecoration: 'none' }}>{img}</a> : img);
+    }
+    case 'emailButton': {
+      const href = safeUrl(n.attrs?.url);
+      const label = String(n.attrs?.label ?? '').trim();
+      if (!href || !label) return null;
+      return row(pad(4, 24), <PillButton label={label} href={href} tone={tone} />);
+    }
+    case 'scripture': {
+      const verse = String(n.attrs?.text ?? '').trim();
+      if (!verse) return null;
+      return row(pad(12, 24), (
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ background: C.pale, borderRadius: 16 }}><tbody><tr>
+          <td width={4} style={{ background: C.red, borderRadius: '16px 0 0 16px', fontSize: 0, lineHeight: 0 }}>&nbsp;</td>
+          <td style={{ padding: '20px 22px' }}>
+            <div style={{ fontFamily: DISPLAY, fontSize: 22, lineHeight: '28px', color: C.ink, textTransform: 'uppercase' }}>“{clean(verse.replace(/^["“]|["”]$/g, ''))}”</div>
+            {n.attrs?.reference ? <div style={{ fontFamily: TEXT, fontSize: 13, lineHeight: '18px', color: C.muted, paddingTop: 8, fontWeight: 600 }}>{clean(String(n.attrs.reference))}</div> : null}
+          </td>
+        </tr></tbody></table>
+      ));
+    }
+    case 'giveBlock':
+      return (
+        <>
+          {row(pad(12, 8), 'Your giving funds combined programmes, welfare and outreach on campus.', text)}
+          {row(pad(4, 24), <PillButton label="Give to the Household" href={`${SITE.url}/give`} tone={tone} />)}
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+function Blocks({ doc, tone, x = 28 }: { doc: DocNode; tone: Tone; x?: number }) {
+  return <>{(doc.content ?? []).map((n, i) => <Block key={i} n={n} tone={tone} x={x} />)}</>;
+}
+
+// ───────────── Shell ─────────────
+
+function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; lang?: string; bg: string; children: React.ReactNode }) {
+  return (
+    <Html lang={lang}>
+      <Head>
+        <meta name="color-scheme" content="light" />
+        <meta name="supported-color-schemes" content="light" />
+        <link href={FONTS} rel="stylesheet" />
+      </Head>
+      <Body style={{ margin: 0, padding: 0, background: C.page }}>
+        {preheader && <Preview>{clean(preheader)}</Preview>}
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ background: C.page }}>
+          <tbody><tr><td align="center" style={{ padding: 0 }}>
+            <table role="presentation" width={600} cellPadding={0} cellSpacing={0} border={0} style={{ width: '100%', maxWidth: 600, background: bg }}>
+              <tbody>{children}</tbody>
+            </table>
+          </td></tr></tbody>
+        </table>
+      </Body>
+    </Html>
+  );
+}
+
+const Wordmark = ({ size, color }: { size: number; color: string }) => (
+  <span style={{ fontFamily: DISPLAY, fontSize: size, lineHeight: `${size + 2}px`, letterSpacing: '.5px', color, textTransform: 'uppercase' }}>JCCF&nbsp;FUTA</span>
+);
+
+const Unsubscribe = ({ color }: { color: string }) => <a href={UNSUBSCRIBE_PARAM} style={{ color, textDecoration: 'underline' }}>Unsubscribe</a>;
+
+// ───────────── The three templates ─────────────
+
+function Newsletter({ d, date, socials }: { d: Draft; date: Date; socials: Socials }) {
+  const hero = d.content.hero;
+  const heroImg = safeUrl(hero?.imageUrl, { image: true });
+  const links = [
+    { href: SITE.url, label: 'jccffuta.org' },
+    socials.youtube && { href: socials.youtube, label: 'YouTube' },
+    socials.instagram && { href: socials.instagram, label: 'Instagram' },
+    socials.whatsapp && { href: socials.whatsapp, label: 'WhatsApp' },
+  ].filter(Boolean) as { href: string; label: string }[];
+  return (
+    <Shell preheader={d.preheader} bg={C.white}>
+      <tr><td style={{ background: C.dark, padding: hero?.headline ? '22px 28px' : '22px 28px 24px' }}>
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
+          <td><Wordmark size={22} color={C.white} /></td>
+          <td align="right" style={{ fontFamily: TEXT, fontSize: 12, lineHeight: '16px', color: C.grey }}>Newsletter · {monthYear(date)}</td>
+        </tr></tbody></table>
+      </td></tr>
+      {hero?.headline ? (
+        <tr><td style={{ background: C.dark, padding: '8px 28px 32px' }}>
+          <div style={{ fontFamily: DISPLAY, fontSize: 40, lineHeight: '42px', color: C.white, textTransform: 'uppercase' }}>
+            {clean(hero.headline)}
+            {hero.highlight && <><br /><span style={{ color: C.redOnDark }}>{clean(hero.highlight)}</span></>}
+          </div>
+          {hero.subline && <div style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.lightGrey, paddingTop: 14 }}>{clean(hero.subline)}</div>}
+        </td></tr>
+      ) : null}
+      {heroImg && (
+        <tr><td style={{ padding: 0 }}>
+          <img src={heroImg} width={600} alt={clean(hero?.imageAlt ?? '')} style={{ display: 'block', width: '100%', height: 'auto', border: 0 }} />
+        </td></tr>
+      )}
+      <tr><td style={{ height: 32, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
+      <Blocks doc={d.content.doc} tone="light" />
+      <tr><td style={{ padding: '8px 28px 32px', fontFamily: TEXT, fontSize: 15, lineHeight: '23px', color: C.ink }}>
+        <div style={{ borderTop: `1px solid ${C.rule}`, paddingTop: 24 }}>
+          In His service,<br /><strong>{d.signatureOffice === 'Household President' || d.signatureOffice === 'General Secretary' || d.signatureOffice === 'PRO' ? `The ${d.signatureOffice}` : 'The Household Executive'}</strong><br />
+          <span style={{ color: C.muted }}>Joint Christian Campus Fellowship, FUTA</span>
+        </div>
+      </td></tr>
+      <tr><td style={{ background: C.dark, padding: 28, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.grey }}>
+        <Wordmark size={18} color={C.white} />
+        <div style={{ paddingTop: 8 }}>{SITE.fullName}, {SITE.institution}</div>
+        <div style={{ paddingTop: 12 }}>
+          {links.map((l, i) => <span key={l.label}>{i > 0 && <>&nbsp;·&nbsp;</>}<a href={l.href} style={{ color: C.white, textDecoration: 'underline' }}>{l.label}</a></span>)}
+        </div>
+        <div style={{ paddingTop: 16, color: C.footGrey }}>{REASON_PARAM} <Unsubscribe color={C.unsubOnDark} /></div>
+      </td></tr>
+    </Shell>
+  );
+}
+
+function Letter({ d, date }: { d: Draft; date: Date }) {
+  const office = d.signatureOffice ?? OFFICES[3];
+  return (
+    <Shell preheader={d.preheader} bg={C.white}>
+      <tr><td style={{ padding: '28px 32px 0' }}>
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
+          <td><Wordmark size={20} color={C.ink} /></td>
+          <td align="right" style={{ fontFamily: TEXT, fontSize: 13, lineHeight: '18px', color: C.muted }}>{dateLong(date)}</td>
+        </tr></tbody></table>
+        <div style={{ height: 3, width: 48, background: C.red, marginTop: 14, fontSize: 0, lineHeight: 0 }}>&nbsp;</div>
+      </td></tr>
+      <tr><td style={{ height: 28, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
+      <Blocks doc={d.content.doc} tone="light" x={32} />
+      <tr><td style={{ padding: '8px 32px 36px', fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.ink }}>
+        Yours in Christ,<br /><br />
+        {d.content.signerName ? <><strong>{clean(d.content.signerName)}</strong><br /></> : null}
+        <span style={{ color: C.muted, fontSize: 14 }}>{office === 'Household Executive' ? 'The Household Executive' : office}, JCCF FUTA</span>
+      </td></tr>
+      <tr><td style={{ padding: '20px 32px 28px', borderTop: `1px solid ${C.rule}`, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.letterMuted }}>
+        Reply to this email to reach the Household Executive. <a href={SITE.url} style={{ color: C.red, textDecoration: 'underline' }}>jccffuta.org</a><br />
+        {REASON_PARAM} <Unsubscribe color={C.letterMuted} />
+      </td></tr>
+    </Shell>
+  );
+}
+
+function AnnouncementEmail({ d }: { d: Draft }) {
+  const a = d.content.announcement!;
+  const button = safeUrl(a.buttonUrl);
+  const rows = [['Time', a.time], ['Venue', a.venue], ['Live', a.live]].filter(([, v]) => v?.trim());
+  return (
+    <Shell preheader={d.preheader} bg={C.dark}>
+      <tr><td style={{ padding: '24px 28px 0' }}><Wordmark size={20} color={C.white} /></td></tr>
+      <tr><td style={{ padding: '36px 28px 0' }}>
+        {a.weekday && <div style={{ fontFamily: TEXT, fontSize: 13, lineHeight: '18px', letterSpacing: '1.5px', color: C.grey, textTransform: 'uppercase', fontWeight: 700 }}>{clean(a.weekday)}</div>}
+        {a.date && <div style={{ fontFamily: DISPLAY, fontSize: 88, lineHeight: '86px', color: C.redOnDark, textTransform: 'uppercase', paddingTop: 4 }}>{clean(a.date)}</div>}
+        {a.title && <div style={{ fontFamily: DISPLAY, fontSize: 36, lineHeight: '40px', color: C.white, textTransform: 'uppercase', paddingTop: 14 }}>{clean(a.title)}</div>}
+      </td></tr>
+      {rows.length > 0 && (
+        <tr><td style={{ padding: '20px 28px 0' }}>
+          <table role="presentation" cellPadding={0} cellSpacing={0} border={0} style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.white }}>
+            <tbody>{rows.map(([k, v]) => (
+              <tr key={k}><td style={{ padding: '4px 14px 4px 0', color: C.grey, width: 64 }}>{k}</td><td style={{ padding: '4px 0' }}>{clean(v)}</td></tr>
+            ))}</tbody>
+          </table>
+        </td></tr>
+      )}
+      <tr><td style={{ height: 18, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
+      <Blocks doc={d.content.doc} tone="dark" />
+      {button && a.buttonLabel?.trim() && <tr><td style={{ padding: '12px 28px 40px' }}><PillButton label={a.buttonLabel} href={button} tone="dark" /></td></tr>}
+      <tr><td style={{ padding: '22px 28px 26px', borderTop: `1px solid ${C.darkRule}`, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.footGrey }}>
+        <a href={SITE.url} style={{ color: C.white, textDecoration: 'underline' }}>jccffuta.org</a> · {REASON_PARAM} <Unsubscribe color={C.unsubOnDark} />
+      </td></tr>
+    </Shell>
+  );
+}
+
+// ───────────── Public API ─────────────
+
+/** Plain-text version: every table cell is its own block, links shown after their text. */
+const TEXT_OPTIONS = {
+  wordwrap: false as const,
+  selectors: [
+    { selector: 'table', format: 'block' },
+    { selector: 'tr', format: 'block' },
+    { selector: 'td', format: 'block', options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
+    { selector: 'div', format: 'block', options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
+    { selector: 'img', format: 'skip' },
+    { selector: 'a', options: { linkBrackets: ['(', ')'], hideLinkHrefIfSameAsText: true } },
+  ],
+};
+
+export type Rendered = { html: string; text: string };
+
+/** The email as Brevo receives it: {{params.…}} placeholders left in for Brevo to fill per person. */
+export async function renderCampaign(d: Draft, { date = new Date(), socials = {} }: { date?: Date; socials?: Socials } = {}): Promise<Rendered> {
+  const el = d.template === 'letter' ? <Letter d={d} date={date} />
+    : d.template === 'announcement' ? <AnnouncementEmail d={d} />
+    : <Newsletter d={d} date={date} socials={socials} />;
+  const [html, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
+  return { html, text: text.replace(/^[\s\u00a0]+$/gm, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n' };
+}
+
+/** Fill the placeholders ourselves (previews in the backoffice, never sent). */
+export function fillParams(s: string, p: { unsubscribe_url: string; reason: string }) {
+  return s.replaceAll(UNSUBSCRIBE_PARAM, p.unsubscribe_url).replaceAll(REASON_PARAM, p.reason);
+}
+
+export const PREVIEW_PARAMS = { unsubscribe_url: `${SITE.url}/unsubscribe?t=preview`, reason: REASON_TEXT.subscribed };

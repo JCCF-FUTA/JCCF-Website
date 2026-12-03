@@ -1,11 +1,12 @@
 import { fail, isEmail, readJson, storeSubmission, str } from '@/lib/api';
 import { syncSubscriber } from '@/lib/brevo';
 import { sendSubscribed } from '@/lib/email';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
- * Newsletter sign-up (PRD F7). Supabase first (the source of truth), then the Brevo list, then a
- * "you're subscribed" email through Resend. If Brevo fails the subscriber is kept and can be re-sent
- * from /backoffice/newsletters. Newsletters themselves are sent from Brevo, never from the site.
+ * Newsletter sign-up (PRD F7). Supabase first (the source of truth), then a "you're subscribed" email
+ * through Resend (and a copy to the Brevo list, if one is set). Newsletters are sent from
+ * /backoffice/newsletters.
  */
 export async function POST(req: Request) {
   const body = await readJson(req);
@@ -17,7 +18,17 @@ export async function POST(req: Request) {
       await syncSubscriber(email);
       await sendSubscribed(email);
     },
-    // Already subscribed: make sure Brevo has them (an earlier call may have failed). No second email.
-    duplicate: () => syncSubscriber(email),
+    // Already known. Someone who unsubscribed earlier, or who was only sent a letter, is asking to join:
+    // put them on the newsletter. Bounced or complained addresses stay as they are.
+    duplicate: async () => {
+      const db = supabaseAdmin();
+      const { data } = (await db?.from('newsletter_subscribers')
+        .update({ status: 'active', on_newsletter: true, unsubscribed_at: null, consent_at: new Date().toISOString() })
+        .eq('email', email)
+        .or('status.eq.unsubscribed,and(status.eq.active,on_newsletter.eq.false)')
+        .select('id')) ?? {};
+      await syncSubscriber(email);
+      if (data?.length) await sendSubscribed(email);
+    },
   });
 }

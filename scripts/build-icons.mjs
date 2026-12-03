@@ -17,6 +17,8 @@ const ICONS = [
   'water_drop', 'eco', 'circle', 'flare', 'local_library', 'logout', 'download', 'info', 'lock',
   'event_available', 'mic', 'history_edu', 'handshake', 'shield', 'payments', 'receipt_long', 'map',
   'filter_list', 'theater_comedy', 'image', 'login', 'inbox', 'refresh', 'progress_activity', 'open_in_new', 'add', 'language', 'pause', 'dashboard', 'edit', 'send', 'visibility', 'delete', 'web',
+  'upload', 'format_bold', 'format_italic', 'format_underlined', 'format_list_bulleted', 'format_list_numbered', 'link', 'link_off',
+  'format_quote', 'horizontal_rule', 'undo', 'redo', 'format_h2', 'format_h3', 'buttons_alt', 'desktop_windows', 'mobile', 'cancel', 'forward_to_inbox', 'drafts',
 ];
 
 // Filled variants (selected states) only where needed, to keep the client bundle small.

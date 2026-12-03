@@ -15,6 +15,10 @@ export const integrations = {
   turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
   /** Transactional email: new-message alerts and "you're subscribed" (Resend) */
   resend: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
-  /** Newsletter list (Brevo). Newsletters are written and sent in Brevo, never from the site. */
-  brevo: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_LIST_ID),
+  /** Brevo delivers the newsletters written in /backoffice/newsletters (transactional API) */
+  brevo: Boolean(process.env.BREVO_API_KEY),
+  /** Optional: also keep a copy of the subscriber list in a Brevo contact list */
+  brevoList: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_LIST_ID),
+  /** Image uploads in the newsletter editor */
+  cloudinaryUpload: Boolean(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET),
 };

@@ -16,15 +16,14 @@ export default async function Overview() {
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
   const thirtyDays = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [fellowships, upcoming, subs, newSubs, messages, prayer, payments, unsynced] = await Promise.all([
+  const [fellowships, upcoming, subs, newSubs, messages, prayer, payments] = await Promise.all([
     getFellowships(),
     getUpcomingProgrammes(),
-    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }) : null,
-    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).gte('created_at', thirtyDays) : null,
+    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true) : null,
+    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true).gte('created_at', thirtyDays) : null,
     sb ? sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
     sb ? sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
     sb ? sb.from('payments').select('amount_kobo').gte('paid_at', monthStart) : null,
-    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).is('brevo_synced_at', null) : null,
   ]);
   const monthTotal = payments && !payments.error ? payments.data.reduce((s, p) => s + p.amount_kobo, 0) : null;
 
@@ -45,7 +44,7 @@ export default async function Overview() {
     { name: 'Sanity', what: 'Programmes, news, leaders, fellowships', on: integrations.sanity },
     { name: 'Sanity write token', what: 'Editing fellowships here', on: integrations.sanityWrite },
     { name: 'Resend', what: 'New-message alerts, “you’re subscribed” email', on: integrations.resend },
-    { name: 'Brevo', what: 'Newsletter list and sending', on: integrations.brevo },
+    { name: 'Brevo', what: 'Delivers newsletters', on: integrations.brevo },
     { name: 'Paystack', what: 'Online giving', on: integrations.paystack },
     { name: 'Turnstile', what: 'Spam check on forms', on: integrations.turnstile },
   ];
@@ -117,9 +116,8 @@ export default async function Overview() {
         </Panel>
 
         {(
-          <Panel title="Newsletter" action={<AdminButton href="https://app.brevo.com/" icon="open_in_new" variant="outlined" external>Brevo</AdminButton>}>
-            <p className="text-body-md">Newsletters are written and sent in Brevo. Sign-ups from the website join its list automatically.</p>
-            {!!n(unsynced) && <p className="mt-2 text-body-md text-on-tertiary-container">{n(unsynced)} sign-up{n(unsynced) === 1 ? '' : 's'} waiting to reach Brevo. <a href="/backoffice/newsletters" className="font-semibold underline">Send them</a></p>}
+          <Panel title="Newsletter" action={<AdminButton href="/backoffice/newsletters" icon="edit" variant="outlined">Write one</AdminButton>}>
+            <p className="text-body-md">Newsletters are written, tested and sent from this backoffice. Brevo delivers them in the background.</p>
             {!integrations.brevo && <p className="mt-3 text-body-sm text-on-surface-variant">Brevo isn’t connected yet (see Services).</p>}
           </Panel>
         )}

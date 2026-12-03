@@ -1,0 +1,115 @@
+/**
+ * The newsletter tool's data shapes, shared by the editor (browser) and the email renderer (server).
+ * Pure types and helpers only.
+ */
+
+export const TEMPLATES = {
+  newsletter: { label: 'Newsletter', hint: 'The monthly update: a lead story, then programmes, a verse and the Give button.' },
+  letter: { label: 'Letter', hint: 'A personal message from an office. Plain, warm and signed, with no photos or cards.' },
+  announcement: { label: 'Announcement', hint: 'One programme: a big date, the time and venue, and one button.' },
+} as const;
+export type Template = keyof typeof TEMPLATES;
+
+export const OFFICES = ['Household President', 'General Secretary', 'PRO', 'Household Executive'] as const;
+export type Office = (typeof OFFICES)[number];
+
+/** TipTap / ProseMirror JSON */
+export type Mark = { type: string; attrs?: Record<string, unknown> };
+export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: Mark[]; text?: string };
+
+export type Hero = { headline: string; highlight: string; subline: string; imageUrl: string; imageAlt: string };
+export type Announcement = { weekday: string; date: string; title: string; time: string; venue: string; live: string; buttonLabel: string; buttonUrl: string };
+
+export type CampaignContent = {
+  doc: DocNode;
+  /** Newsletter: optional dark hero */
+  hero?: Hero;
+  /** Letter: who signs it (the office is campaigns.signature_office) */
+  signerName?: string;
+  announcement?: Announcement;
+};
+
+/** Who a campaign goes to. Everyone is de-duplicated, and anyone not 'active' is always left out. */
+export type Audience = {
+  /** All active newsletter subscribers */
+  subscribers: boolean;
+  /** Fellowship presidents with an email in Sanity */
+  presidents: boolean;
+  /** Saved (imported) lists, by id */
+  lists: string[];
+  /** One-off addresses (up to 50) */
+  emails: string[];
+};
+
+export type Draft = {
+  template: Template;
+  subject: string;
+  preheader: string;
+  content: CampaignContent;
+  signatureOffice: Office | null;
+  audience: Audience;
+};
+
+/** Why someone received an email: decides the footer wording. */
+export type Reason = 'subscribed' | 'president' | 'imported' | 'direct';
+export const REASON_TEXT: Record<Reason, string> = {
+  subscribed: 'You’re getting this because you subscribed at jccffuta.org.',
+  president: 'You’re getting this because you’re a fellowship president in the JCCF FUTA Household.',
+  imported: 'You’re getting this because you agreed to receive emails from JCCF FUTA.',
+  direct: 'You’re getting this because the JCCF FUTA Household Executive wrote to you.',
+};
+
+export const SUBJECT_WARN = 60;
+export const PREHEADER_WARN = 90;
+export const MAX_ONE_OFF = 50;
+
+export const EMPTY_DOC: DocNode = { type: 'doc', content: [{ type: 'paragraph' }] };
+export const EMPTY_HERO: Hero = { headline: '', highlight: '', subline: '', imageUrl: '', imageAlt: '' };
+export const EMPTY_ANNOUNCEMENT: Announcement = {
+  weekday: '', date: '', title: '', time: '', venue: '', live: 'youtube.com/@jccf_futa', buttonLabel: 'Add to my calendar', buttonUrl: 'https://jccffuta.org/programmes',
+};
+export const DEFAULT_AUDIENCE: Audience = { subscribers: true, presidents: false, lists: [], emails: [] };
+
+/** Fill any missing parts of stored JSON, so older drafts keep working as fields are added. */
+export function normaliseDraft(row: { template?: string; subject?: string; preheader?: string; content?: unknown; signature_office?: string | null; audience?: unknown }): Draft {
+  const c = (row.content && typeof row.content === 'object' ? row.content : {}) as Partial<CampaignContent>;
+  const a = (row.audience && typeof row.audience === 'object' ? row.audience : {}) as Partial<Audience>;
+  return {
+    template: row.template && row.template in TEMPLATES ? (row.template as Template) : 'newsletter',
+    subject: row.subject ?? '',
+    preheader: row.preheader ?? '',
+    content: {
+      doc: c.doc?.type === 'doc' ? c.doc : EMPTY_DOC,
+      hero: { ...EMPTY_HERO, ...c.hero },
+      signerName: c.signerName ?? '',
+      announcement: { ...EMPTY_ANNOUNCEMENT, ...c.announcement },
+    },
+    signatureOffice: (OFFICES as readonly string[]).includes(row.signature_office ?? '') ? (row.signature_office as Office) : null,
+    audience: {
+      subscribers: a.subscribers ?? true,
+      presidents: !!a.presidents,
+      lists: Array.isArray(a.lists) ? a.lists.filter((x) => typeof x === 'string') : [],
+      emails: Array.isArray(a.emails) ? a.emails.filter((x) => typeof x === 'string').slice(0, MAX_ONE_OFF) : [],
+    },
+  };
+}
+
+/** Only these URL schemes may appear in an email (links, buttons, images). */
+export function safeUrl(raw: unknown, { image = false } = {}): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s) return null;
+  if (image) return /^https:\/\/\S+$/i.test(s) ? s : null;
+  if (/^mailto:[^\s@]+@[^\s@]+$/i.test(s) || /^tel:\+?[\d\s()-]{5,}$/i.test(s)) return s;
+  if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(s)) return s;
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(s)) return `https://${s.replace(/^\/\//, '')}`;
+  return null;
+}
+
+/** Plain text of a doc, for word counts and empty checks. */
+export function docText(n: DocNode): string {
+  if (n.text) return n.text;
+  if (n.type === 'scripture') return `${n.attrs?.text ?? ''} ${n.attrs?.reference ?? ''}`;
+  if (n.type === 'emailButton') return String(n.attrs?.label ?? '');
+  return (n.content ?? []).map(docText).join(n.type === 'doc' ? '\n' : ' ');
+}
