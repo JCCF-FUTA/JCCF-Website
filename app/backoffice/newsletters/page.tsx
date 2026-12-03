@@ -1,18 +1,60 @@
-import { requireExecutive } from '../guard';
-import { AdminButton, PageTitle, Panel } from '../ui';
+import Link from 'next/link';
+import { integrations } from '@/lib/integrations';
+import { TEMPLATES, type Template } from '@/lib/newsletter/content';
+import { requireExecutive, when } from '../guard';
+import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
+import { createCampaign } from './actions';
 import { subscriberCounts } from './data';
+import { STATUS } from './status';
 
-/** Newsletters are written and sent here; Brevo only delivers them. */
-export default async function NewslettersPage() {
-  const { sb } = await requireExecutive();
-  const { total } = await subscriberCounts(sb);
+type Row = { id: string; subject: string; template: Template; status: string; created_at: string; updated_at: string; sent_started_at: string | null; total_recipients: number | null };
+
+
+/** Every newsletter, letter and announcement: drafts first, then the sent history. */
+export default async function NewslettersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { sb, preview } = await requireExecutive();
+  const { error: createError } = await searchParams;
+  const [{ total }, res] = await Promise.all([
+    subscriberCounts(sb),
+    sb ? sb.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients').order('created_at', { ascending: false }).limit(100) : null,
+  ]);
+  const rows = (res?.data ?? []) as Row[];
+
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title="Newsletters" intro="Write, test and send newsletters to everyone who subscribed on the website." />
-      <Panel title="Subscribers">
-        <p className="font-display text-display-sm leading-none tabular-nums">{total}</p>
-        <div className="mt-4"><AdminButton href="/backoffice/subscribers" icon="arrow_forward" variant="outlined">See the list</AdminButton></div>
-      </Panel>
+      <PageTitle
+        title="Newsletters"
+        intro={`Write, test and send emails to the ${total} active subscriber${total === 1 ? '' : 's'}, or a letter to a smaller group.`}
+        actions={<form action={createCampaign}><AdminButton icon="add" disabled={!sb && !preview}>New message</AdminButton></form>}
+      />
+      {!integrations.brevo && <Notice tone="warn" title="Brevo isn’t connected yet">You can write and preview messages. Sending needs <code>BREVO_API_KEY</code> (SETUP.md, Brevo).</Notice>}
+      {res?.error && <Notice tone="warn" title="Messages couldn’t be loaded">{res.error.message}. Run <code>supabase/migrations/0003_newsletter_tool.sql</code> in the Supabase SQL editor.</Notice>}
+      {createError && <Notice tone="warn" title="Couldn’t start a new message">{createError}</Notice>}
+
+      {!rows.length ? (
+        <Empty>{preview ? 'Preview: messages appear here once Supabase is connected. “New message” opens the editor to try.' : 'No messages yet. Press “New message” to write the first one.'}</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface">
+          <table className="w-full text-left text-body-md">
+            <thead>
+              <tr className="border-b border-outline-variant text-on-surface-variant">
+                {['Subject', 'Template', 'Status', 'Date', 'Recipients'].map((h) => <th key={h} className="p-3 font-semibold">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id} className="border-b border-outline-variant last:border-0">
+                  <td className="p-3"><Link href={`/backoffice/newsletters/${c.id}`} className="font-semibold text-primary">{c.subject.trim() || 'Untitled message'}</Link></td>
+                  <td className="p-3">{TEMPLATES[c.template]?.label ?? c.template}</td>
+                  <td className="p-3"><StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill></td>
+                  <td className="p-3 whitespace-nowrap">{when(c.sent_started_at ?? c.updated_at)}</td>
+                  <td className="p-3 tabular-nums">{c.total_recipients ?? '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

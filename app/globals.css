@@ -75,6 +75,25 @@
   .prose-jccf ul { list-style: disc; padding-left: 1.25rem; }
   .prose-jccf ol { list-style: decimal; padding-left: 1.25rem; }
 
+  /* Newsletter editor (backoffice): blocks look roughly as they will in the email */
+  .nl-editor .ProseMirror { min-height: 20rem; padding: 1.25rem; outline: none; font-size: 1rem; line-height: 1.625; }
+  .nl-editor .ProseMirror > * + * { margin-top: 0.875rem; }
+  .nl-editor .ProseMirror h2 { font-family: var(--font-display); text-transform: uppercase; font-size: 1.5rem; line-height: 1.75rem; margin-top: 1.5rem; text-wrap: balance; }
+  .nl-editor .ProseMirror h3 { font-family: var(--font-display); text-transform: uppercase; font-size: 1.25rem; line-height: 1.5rem; margin-top: 1.25rem; }
+  .nl-editor .ProseMirror a { color: var(--md-sys-color-primary); text-decoration: underline; }
+  .nl-editor .ProseMirror ul { list-style: disc; padding-left: 1.375rem; }
+  .nl-editor .ProseMirror ol { list-style: decimal; padding-left: 1.375rem; }
+  .nl-editor .ProseMirror blockquote { border-left: 3px solid var(--md-sys-color-outline-variant); padding-left: 1rem; color: var(--md-sys-color-on-surface-variant); }
+  .nl-editor .ProseMirror hr { border: 0; border-top: 1px solid var(--md-sys-color-outline-variant); margin: 1.25rem 0; }
+  .nl-editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--md-sys-color-on-surface-variant); float: left; height: 0; pointer-events: none; }
+  .nl-editor .nl-image { display: block; max-width: 100%; height: auto; border-radius: 1rem; }
+  .nl-editor .nl-block { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; border-radius: 1rem; padding: 1rem; background: var(--md-sys-color-surface-container-low); cursor: pointer; }
+  .nl-editor .nl-pill { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1.25rem; border-radius: 999px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-weight: 700; font-size: 0.9375rem; }
+  .nl-editor .nl-meta { font-size: 0.875rem; color: var(--md-sys-color-on-surface-variant); overflow-wrap: anywhere; }
+  .nl-editor .nl-scripture { background: #fff4f3; border-left: 4px solid var(--md-sys-color-primary); }
+  .nl-editor .nl-verse { font-family: var(--font-display); text-transform: uppercase; font-size: 1.25rem; line-height: 1.6rem; }
+  .nl-editor .ProseMirror-selectednode { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
   /* Skeleton shimmer (C26) */
   .skeleton { background: linear-gradient(90deg, var(--md-sys-color-surface-container-high) 25%, var(--md-sys-color-surface-container-highest) 50%, var(--md-sys-color-surface-container-high) 75%); background-size: 200% 100%; animation: shimmer 1.5s linear infinite; }
 }

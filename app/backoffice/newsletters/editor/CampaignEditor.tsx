@@ -1,0 +1,390 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { NodeSelection } from '@tiptap/pm/state';
+import { Placeholder } from '@tiptap/extensions';
+import { cn } from '@/lib/cn';
+import { Icon } from '@/components/ui/Icon';
+import {
+  OFFICES, PREHEADER_WARN, SUBJECT_WARN, TEMPLATES,
+  type Announcement, type Draft, type Hero, type Office, type Template,
+} from '@/lib/newsletter/content';
+import { saveDraft } from '../actions';
+import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockDialog';
+import { extensions } from './extensions';
+import { uploadImage } from './upload';
+
+const AUTOSAVE_MS = 10_000;
+
+type Props = {
+  id: string | null; // null: preview mode (no database), nothing is saved
+  initial: Draft;
+  initialTested: boolean;
+  canUpload: boolean;
+  /** Right-hand column (live preview), and what goes under the form (audience and sending) */
+  renderPreview?: (draft: Draft) => React.ReactNode;
+  renderSend?: (state: { draft: Draft; dirty: boolean; tested: boolean; save: () => Promise<boolean> }) => React.ReactNode;
+};
+
+/** Writing a campaign: template, subject, the template's own fields, and the message body. */
+export function CampaignEditor({ id, initial, initialTested, canUpload, renderPreview, renderSend }: Props) {
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [dirty, setDirty] = useState(false);
+  const [tested, setTested] = useState(initialTested);
+  const [save, setSave] = useState<{ state: 'idle' | 'saving' | 'saved' | 'error'; at?: string; error?: string }>({ state: 'idle' });
+  const draftRef = useRef(draft);
+  const version = useRef(0);
+
+  const update = useCallback((fn: (d: Draft) => Draft) => {
+    setDraft((d) => {
+      const next = fn(d);
+      draftRef.current = next;
+      return next;
+    });
+    version.current++;
+    setDirty(true);
+    setTested(false);
+  }, []);
+
+  const doSave = useCallback(async () => {
+    if (!id) return false;
+    const v = version.current;
+    setSave({ state: 'saving' });
+    const res = await saveDraft(id, draftRef.current);
+    if (!res.ok) { setSave({ state: 'error', error: res.error }); return false; }
+    if (version.current === v) { setDirty(false); setTested(res.tested); }
+    setSave({ state: 'saved', at: res.savedAt });
+    return true;
+  }, [id]);
+
+  // Autosave every 10 seconds while there are unsaved changes.
+  useEffect(() => {
+    if (!id || !dirty) return;
+    const t = setTimeout(doSave, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [id, dirty, draft, doSave]);
+
+  // Warn before leaving with unsaved changes.
+  useEffect(() => {
+    if (!dirty || !id) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, id]);
+
+  const editor = useEditor({
+    extensions: [...extensions, Placeholder.configure({ placeholder: 'Write your message. Start with “Dear Household,”' })],
+    content: initial.content.doc,
+    immediatelyRender: false,
+    editorProps: { attributes: { class: 'text-on-surface', 'aria-label': 'Message', 'aria-multiline': 'true', role: 'textbox' } },
+    onUpdate: ({ editor: e }) => update((d) => ({ ...d, content: { ...d.content, doc: e.getJSON() } })),
+  });
+
+  const t = draft.template;
+  const setHero = (k: keyof Hero, v: string) => update((d) => ({ ...d, content: { ...d.content, hero: { ...d.content.hero!, [k]: v } } }));
+  const setAnn = (k: keyof Announcement, v: string) => update((d) => ({ ...d, content: { ...d.content, announcement: { ...d.content.announcement!, [k]: v } } }));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link href="/backoffice/newsletters" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
+            <Icon name="arrow_back" size={20} /> Newsletters
+          </Link>
+          <h1 className="text-headline-sm font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <SaveStatus id={id} dirty={dirty} save={save} />
+          {id && (
+            <button type="button" onClick={doSave} disabled={!dirty || save.state === 'saving'}
+              className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold disabled:opacity-50">
+              <Icon name="drafts" size={20} /> Save draft
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 large:grid-cols-2 large:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Section title="Template">
+            <div role="radiogroup" aria-label="Template" className="grid gap-2 medium:grid-cols-3">
+              {(Object.keys(TEMPLATES) as Template[]).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={t === k} onClick={() => update((d) => ({ ...d, template: k }))}
+                  className={cn('state-layer flex flex-col items-start gap-1 rounded-xl border p-3 text-left',
+                    t === k ? 'border-2 border-primary bg-primary-container/40 p-[11px]' : 'border-outline-variant bg-surface')}>
+                  <span className="text-label-lg font-semibold">{TEMPLATES[k].label}</span>
+                  <span className="text-body-sm text-on-surface-variant">{TEMPLATES[k].hint}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Subject and preview text">
+            <Counted label="Subject" value={draft.subject} warnAt={SUBJECT_WARN} warn="Long subjects get cut off on phones."
+              onChange={(v) => update((d) => ({ ...d, subject: v }))} max={200} />
+            <Counted label="Preview text" hint="Shown after the subject in the inbox. Don’t repeat the subject." value={draft.preheader} warnAt={PREHEADER_WARN}
+              warn="Most inboxes show about 90 characters." onChange={(v) => update((d) => ({ ...d, preheader: v }))} max={300} />
+          </Section>
+
+          {t === 'newsletter' && (
+            <Section title="Top of the email" intro="Optional. Leave the headline empty to start straight with the message.">
+              <div className="grid gap-4 medium:grid-cols-2">
+                <TextField label="Headline" value={draft.content.hero!.headline} onChange={(v) => setHero('headline', v)} max={60} placeholder="A new session," />
+                <TextField label="Second line, in red" value={draft.content.hero!.highlight} onChange={(v) => setHero('highlight', v)} max={40} placeholder="one Household" />
+              </div>
+              <TextField label="One line under it" value={draft.content.hero!.subline} onChange={(v) => setHero('subline', v)} max={160} />
+              <HeroImage hero={draft.content.hero!} canUpload={canUpload} onChange={(src, alt) => { setHero('imageUrl', src); setHero('imageAlt', alt); }} />
+            </Section>
+          )}
+
+          {t === 'announcement' && (
+            <Section title="The programme" intro="Big and clear: the date is the first thing people see.">
+              <div className="grid gap-4 medium:grid-cols-2">
+                <TextField label="Day" value={draft.content.announcement!.weekday} onChange={(v) => setAnn('weekday', v)} max={20} placeholder="Sunday" />
+                <TextField label="Date" value={draft.content.announcement!.date} onChange={(v) => setAnn('date', v)} max={12} placeholder="17 Jan" hint="Short, so it fits big: “17 Jan”." />
+              </div>
+              <TextField label="Programme" value={draft.content.announcement!.title} onChange={(v) => setAnn('title', v)} max={60} placeholder="Combined Sunday Service" />
+              <div className="grid gap-4 medium:grid-cols-3">
+                <TextField label="Time" value={draft.content.announcement!.time} onChange={(v) => setAnn('time', v)} max={30} placeholder="4:00 PM" />
+                <TextField label="Venue" value={draft.content.announcement!.venue} onChange={(v) => setAnn('venue', v)} max={60} />
+                <TextField label="Live" value={draft.content.announcement!.live} onChange={(v) => setAnn('live', v)} max={60} hint="Empty if it isn’t streamed." />
+              </div>
+              <div className="grid gap-4 medium:grid-cols-2">
+                <TextField label="Button text" value={draft.content.announcement!.buttonLabel} onChange={(v) => setAnn('buttonLabel', v)} max={40} />
+                <TextField label="Button goes to" value={draft.content.announcement!.buttonUrl} onChange={(v) => setAnn('buttonUrl', v)} max={300} />
+              </div>
+            </Section>
+          )}
+
+          <Section title={t === 'announcement' ? 'A few words about it' : 'Message'} intro={t === 'letter' ? 'A letter is text only: no photos or cards, so it reads like a real letter.' : t === 'announcement' ? 'One short paragraph works best.' : undefined}>
+            <div className="nl-editor overflow-hidden rounded-xl border border-outline">
+              {editor && <Toolbar editor={editor} template={t} canUpload={canUpload} />}
+              <EditorContent editor={editor} />
+            </div>
+          </Section>
+
+          {t !== 'announcement' && (
+            <Section title="Signed by">
+              <div className={cn('grid gap-4', t === 'letter' && 'medium:grid-cols-2')}>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-label-lg font-semibold">Office</span>
+                  <select value={draft.signatureOffice ?? 'Household Executive'} onChange={(e) => update((d) => ({ ...d, signatureOffice: e.target.value as Office }))} className={field}>
+                    {OFFICES.map((o) => <option key={o} value={o}>{o === 'Household Executive' ? 'The Household Executive' : o}</option>)}
+                  </select>
+                </label>
+                {t === 'letter' && (
+                  <TextField label="Name" value={draft.content.signerName ?? ''} onChange={(v) => update((d) => ({ ...d, content: { ...d.content, signerName: v } }))} max={80} hint="The person signing, e.g. the President’s full name." />
+                )}
+              </div>
+            </Section>
+          )}
+
+          {renderSend?.({ draft, dirty, tested, save: doSave })}
+        </div>
+
+        {renderPreview && <div className="min-w-0 large:sticky large:top-6">{renderPreview(draft)}</div>}
+      </div>
+    </div>
+  );
+}
+
+function SaveStatus({ id, dirty, save }: { id: string | null; dirty: boolean; save: { state: string; at?: string; error?: string } }) {
+  if (!id) return <span className="text-body-md text-on-surface-variant">Preview: nothing is saved</span>;
+  const time = save.at ? new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', timeStyle: 'short' }).format(new Date(save.at)) : '';
+  return (
+    <span role="status" className={cn('text-body-md', save.state === 'error' ? 'text-error' : 'text-on-surface-variant')}>
+      {save.state === 'error' ? `Not saved: ${save.error}` : save.state === 'saving' ? 'Saving…' : dirty ? 'Unsaved changes' : time ? `Saved ${time}` : 'All changes saved'}
+    </span>
+  );
+}
+
+function Section({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+      <div>
+        <h2 className="text-title-md font-semibold">{title}</h2>
+        {intro && <p className="text-body-md text-on-surface-variant">{intro}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function TextField({ label, value, onChange, max, placeholder, hint }: { label: string; value: string; onChange: (v: string) => void; max: number; placeholder?: string; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-label-lg font-semibold">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} placeholder={placeholder} className={field} />
+      {hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+    </label>
+  );
+}
+
+function Counted({ label, hint, value, warnAt, warn, onChange, max }: { label: string; hint?: string; value: string; warnAt: number; warn: string; onChange: (v: string) => void; max: number }) {
+  const over = value.length > warnAt;
+  const idHint = `${label.replace(/\s/g, '-').toLowerCase()}-count`;
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex justify-between gap-3 text-label-lg font-semibold">
+        {label}
+        <span id={idHint} className={cn('font-normal tabular-nums', over ? 'text-on-tertiary-container' : 'text-on-surface-variant')}>{value.length}/{warnAt}</span>
+      </span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} className={field} aria-describedby={idHint} />
+      {over ? <span className="text-body-sm text-on-tertiary-container">{warn}</span> : hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+    </label>
+  );
+}
+
+function HeroImage({ hero, canUpload, onChange }: { hero: Hero; canUpload: boolean; onChange: (src: string, alt: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try { onChange(await uploadImage(file), hero.imageAlt); } catch (err) { setError((err as Error).message); } finally { setBusy(false); e.target.value = ''; }
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="text-label-lg font-semibold">Photo under the headline <span className="font-normal text-on-surface-variant">(optional)</span></span>
+      {hero.imageUrl && (
+        <div className="flex items-start gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary preview in the admin only */}
+          <img src={hero.imageUrl} alt="" className="h-20 w-36 rounded-lg object-cover" />
+          <button type="button" onClick={() => onChange('', '')} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error"><Icon name="delete" size={20} /> Remove</button>
+        </div>
+      )}
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={onFile} disabled={!canUpload || busy} aria-label="Upload a photo for the top of the email"
+        className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
+      {busy && <p role="status" className="flex items-center gap-2 text-body-md"><Icon name="progress_activity" size={20} className="animate-spin" /> Uploading…</p>}
+      {!canUpload && <p className="text-body-sm text-on-surface-variant">Photo uploads need Cloudinary keys (SETUP.md).</p>}
+      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+      {hero.imageUrl && (
+        <TextField label="Describe the photo" value={hero.imageAlt} onChange={(v) => onChange(hero.imageUrl, v)} max={200}
+          hint={hero.imageAlt.trim() ? undefined : 'Required: read aloud to people using screen readers.'} />
+      )}
+    </div>
+  );
+}
+
+// ───────────── Toolbar ─────────────
+
+type Dialog = { kind: DialogKind; initial: DialogValues; editing: boolean } | null;
+const BLOCK_KIND: Record<string, DialogKind> = { emailButton: 'button', scripture: 'scripture', image: 'image' };
+
+function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Template; canUpload: boolean }) {
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      const sel = e.state.selection;
+      const node = sel instanceof NodeSelection ? sel.node : null;
+      return {
+        h2: e.isActive('heading', { level: 2 }), h3: e.isActive('heading', { level: 3 }),
+        bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'),
+        bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
+        link: e.isActive('link'), canUndo: e.can().undo(), canRedo: e.can().redo(),
+        block: node && (BLOCK_KIND[node.type.name] || node.type.name === 'giveBlock') ? { type: node.type.name, attrs: node.attrs } : null,
+      };
+    },
+  });
+  const c = () => editor.chain().focus();
+  // New blocks go after a selected block instead of replacing it.
+  const insertBlock = (content: Record<string, unknown>) => {
+    const sel = editor.state.selection;
+    return sel instanceof NodeSelection ? c().insertContentAt(sel.to, content).run() : c().insertContent(content).run();
+  };
+  const rich = template === 'newsletter';
+  const headings = template !== 'announcement';
+
+  function openLink() {
+    const href = editor.getAttributes('link').href as string | undefined;
+    setDialog({ kind: 'link', initial: { href: href ?? '' }, editing: !!href });
+  }
+  function editBlock() {
+    if (!s.block) return;
+    const kind = BLOCK_KIND[s.block.type];
+    if (!kind) return;
+    setDialog({ kind, initial: Object.fromEntries(Object.entries(s.block.attrs).map(([k, v]) => [k, v == null ? '' : String(v)])), editing: true });
+  }
+  function onSave(v: DialogValues) {
+    const d = dialog!;
+    setDialog(null);
+    if (d.kind === 'link') {
+      if (editor.state.selection.empty && !editor.isActive('link')) c().insertContent({ type: 'text', text: v.href, marks: [{ type: 'link', attrs: { href: v.href } }] }).run();
+      else c().extendMarkRange('link').setLink({ href: v.href }).run();
+      return;
+    }
+    const attrs = d.kind === 'button' ? { label: v.label, url: v.url }
+      : d.kind === 'scripture' ? { text: v.text, reference: v.reference }
+      : { src: v.src, alt: v.alt, href: v.href || null };
+    const type = d.kind === 'button' ? 'emailButton' : d.kind;
+    if (d.editing) c().updateAttributes(type, attrs).run();
+    else insertBlock({ type, attrs });
+  }
+  function onRemove() {
+    const d = dialog!;
+    setDialog(null);
+    if (d.kind === 'link') c().extendMarkRange('link').unsetLink().run();
+    else c().deleteSelection().run();
+  }
+
+  return (
+    <div role="toolbar" aria-label="Formatting" className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-outline-variant bg-surface-container-low p-1.5">
+      {headings && (<>
+        <Tool icon="format_h2" label="Heading" active={s.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} />
+        <Tool icon="format_h3" label="Small heading" active={s.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} />
+        <Sep />
+      </>)}
+      <Tool icon="format_bold" label="Bold" active={s.bold} onClick={() => c().toggleBold().run()} />
+      <Tool icon="format_italic" label="Italic" active={s.italic} onClick={() => c().toggleItalic().run()} />
+      <Tool icon="format_underlined" label="Underline" active={s.underline} onClick={() => c().toggleUnderline().run()} />
+      <Tool icon="link" label={s.link ? 'Edit link' : 'Link'} active={s.link} onClick={openLink} />
+      <Sep />
+      <Tool icon="format_list_bulleted" label="Bulleted list" active={s.bullet} onClick={() => c().toggleBulletList().run()} />
+      <Tool icon="format_list_numbered" label="Numbered list" active={s.ordered} onClick={() => c().toggleOrderedList().run()} />
+      {headings && <Tool icon="format_quote" label="Quote" active={s.quote} onClick={() => c().toggleBlockquote().run()} />}
+      {headings && <Tool icon="horizontal_rule" label="Divider" onClick={() => c().setHorizontalRule().run()} />}
+      {rich && (<>
+        <Sep />
+        <Tool icon="image" label="Photo" onClick={() => setDialog({ kind: 'image', initial: {}, editing: false })} />
+        <Tool icon="buttons_alt" label="Button" onClick={() => setDialog({ kind: 'button', initial: {}, editing: false })} />
+        <Tool icon="menu_book" label="Scripture" onClick={() => setDialog({ kind: 'scripture', initial: {}, editing: false })} />
+        <Tool icon="volunteer_activism" label="Give button" onClick={() => insertBlock({ type: 'giveBlock' })} />
+      </>)}
+      <Sep />
+      <Tool icon="undo" label="Undo" disabled={!s.canUndo} onClick={() => c().undo().run()} />
+      <Tool icon="redo" label="Redo" disabled={!s.canRedo} onClick={() => c().redo().run()} />
+      {s.block && (
+        <div className="ml-auto flex gap-1">
+          {BLOCK_KIND[s.block.type] && (
+            <button type="button" onClick={editBlock} className="state-layer inline-flex h-10 items-center gap-1 rounded-full bg-primary px-3 text-label-lg font-semibold text-on-primary">
+              <Icon name="edit" size={20} /> Edit block
+            </button>
+          )}
+          <button type="button" onClick={() => c().deleteSelection().run()} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error">
+            <Icon name="delete" size={20} /> Remove
+          </button>
+        </div>
+      )}
+      {dialog && (
+        <BlockDialog kind={dialog.kind} initial={dialog.initial} editing={dialog.editing} canUpload={canUpload}
+          onSave={onSave} onRemove={onRemove} onClose={() => setDialog(null)} />
+      )}
+    </div>
+  );
+}
+
+function Tool({ icon, label, active, disabled, onClick }: { icon: string; label: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={active ?? undefined}
+      className={cn('state-layer inline-flex size-10 items-center justify-center rounded-lg disabled:opacity-40', active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+      <Icon name={icon} size={20} />
+    </button>
+  );
+}
+
+const Sep = () => <span aria-hidden className="mx-1 h-6 w-px bg-outline-variant" />;
