@@ -1,0 +1,159 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/cn';
+import { Icon } from '@/components/ui/Icon';
+import { MAX_ONE_OFF } from '@/lib/newsletter/content';
+import { audienceInfo, sendNow, sendTest, type AudienceInfo } from '../send-actions';
+import type { SendState } from './CampaignEditor';
+import { field } from './BlockDialog';
+import { plain } from './PreviewPane';
+
+export type SavedList = { id: string; name: string; count: number };
+
+/** Who it goes to, the test send, and the confirmed "Send now". */
+export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string | null; s: SendState; lists: SavedList[]; subscribers: number; canSend: boolean }) {
+  const router = useRouter();
+  const a = s.draft.audience;
+  const [oneOffs, setOneOffs] = useState(a.emails.join('\n'));
+  const [info, setInfo] = useState<AudienceInfo | null>(null);
+  const [test, setTest] = useState<{ busy: boolean; ok?: string; error?: string }>({ busy: false });
+  const [confirm, setConfirm] = useState(false);
+  const seq = useRef(0);
+
+  // Recount after the audience changes (debounced).
+  useEffect(() => {
+    const n = ++seq.current;
+    const t = setTimeout(async () => {
+      const res = await audienceInfo(plain(a));
+      if (n === seq.current) setInfo(res);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [a]);
+
+  const set = (patch: Partial<typeof a>) => s.setAudience({ ...a, ...patch });
+  const toggleList = (lid: string) => set({ lists: a.lists.includes(lid) ? a.lists.filter((x) => x !== lid) : [...a.lists, lid] });
+
+  async function onTest() {
+    setTest({ busy: true });
+    if (s.dirty && !(await s.save())) { setTest({ busy: false, error: 'Couldn’t save the draft first. Check the message at the top of the page.' }); return; }
+    if (!id) return;
+    const res = await sendTest(id);
+    if (res.ok) { s.markTested(); setTest({ busy: false, ok: `Test sent to ${res.to.join(', ')}. Open it on a phone and check every link.` }); router.refresh(); }
+    else setTest({ busy: false, error: res.error });
+  }
+
+  const count = info?.ok ? info.count : null;
+  const why = !id ? 'Preview: sending needs Supabase.'
+    : !canSend ? 'Sending needs Brevo (BREVO_API_KEY).'
+    : s.dirty ? 'Save your changes, then send a test.'
+    : !s.tested ? 'Send a test of this version first.'
+    : count === 0 ? 'Choose who gets it.'
+    : count == null ? 'Counting recipients…'
+    : '';
+
+  return (
+    <>
+      <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+        <h2 className="text-title-md font-semibold">Who gets it</h2>
+        <label className="flex min-h-12 items-start gap-3 text-body-md">
+          <input type="checkbox" checked={a.subscribers} onChange={(e) => set({ subscribers: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-primary" />
+          <span><strong>All active subscribers</strong> <span className="text-on-surface-variant">({subscribers})</span></span>
+        </label>
+        {lists.length > 0 && (
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 text-label-lg font-semibold">Saved lists</legend>
+            {lists.map((l) => (
+              <label key={l.id} className="flex min-h-12 items-center gap-3 text-body-md">
+                <input type="checkbox" checked={a.lists.includes(l.id)} onChange={() => toggleList(l.id)} className="size-5 shrink-0 accent-primary" />
+                <span>{l.name} <span className="text-on-surface-variant">({l.count})</span></span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label-lg font-semibold">Also send to <span className="font-normal text-on-surface-variant">(optional, up to {MAX_ONE_OFF} addresses)</span></span>
+          <textarea value={oneOffs} rows={3} onChange={(e) => setOneOffs(e.target.value)} onBlur={() => set({ emails: oneOffs.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean).slice(0, MAX_ONE_OFF * 2) })}
+            placeholder="One email per line" className={field} />
+          {info?.ok && info.invalid.length > 0 && <span className="text-body-sm text-error">Not valid, left out: {info.invalid.slice(0, 5).join(', ')}{info.invalid.length > 5 ? '…' : ''}</span>}
+          {info?.ok && info.tooMany && <span className="text-body-sm text-error">Only the first {MAX_ONE_OFF} addresses are used. Import a list for more.</span>}
+        </label>
+        <p role="status" className="rounded-xl bg-surface-container p-3 text-body-md">
+          {info == null ? 'Counting…' : !info.ok ? info.error
+            : info.count === 0 ? 'Nobody yet. Tick at least one group or add an address.'
+            : <><strong className="tabular-nums">{info.count}</strong> {info.count === 1 ? 'person' : 'people'}, after leaving out anyone who unsubscribed or bounced. {info.days > 1 ? `Goes out over ${info.days} days (${info.cap} a day; ${info.left} left today).` : 'Goes out today.'}</>}
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+        <h2 className="text-title-md font-semibold">Test, then send</h2>
+        <p className="text-body-md text-on-surface-variant">The test goes to the backoffice accounts with “[TEST]” in the subject. Any change after a test needs a new one.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onTest} disabled={test.busy || !canSend}
+            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold disabled:opacity-50">
+            <Icon name={test.busy ? 'progress_activity' : 'forward_to_inbox'} size={20} className={test.busy ? 'animate-spin' : undefined} />
+            {s.tested ? 'Send another test' : 'Send a test'}
+          </button>
+          <button type="button" onClick={() => setConfirm(true)} disabled={!!why}
+            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+            <Icon name="send" size={20} /> Send{count ? ` to ${count}` : ''}…
+          </button>
+        </div>
+        {why && <p className="text-body-sm text-on-surface-variant">{why}</p>}
+        {s.tested && !s.dirty && <p className="flex items-center gap-1.5 text-body-md text-[#0b5a28]"><Icon name="check_circle" size={20} /> This version has been tested.</p>}
+        {test.ok && <p role="status" className="text-body-md">{test.ok}</p>}
+        {test.error && <p role="alert" className="text-body-md text-error">{test.error}</p>}
+      </section>
+
+      {confirm && id && info?.ok && (
+        <ConfirmSend id={id} info={info} subject={s.draft.subject} onClose={() => setConfirm(false)} onSent={() => router.refresh()} />
+      )}
+    </>
+  );
+}
+
+function ConfirmSend({ id, info, subject, onClose, onSent }: { id: string; info: Extract<AudienceInfo, { ok: true }>; subject: string; onClose: () => void; onSent: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
+  const match = Number(typed.replace(/[\s,]/g, '')) === info.count;
+
+  async function go(e: React.FormEvent) {
+    e.preventDefault();
+    if (!match) return;
+    setBusy(true);
+    setError('');
+    const res = await sendNow(id, info.count);
+    if (!res.ok) { setBusy(false); setError(res.error); return; }
+    onSent();
+  }
+
+  return (
+    <dialog ref={ref} onClose={() => !busy && onClose()} aria-labelledby="confirm-title"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-surface p-0 text-on-surface shadow-xl backdrop:bg-black/40">
+      <form onSubmit={go} className="flex flex-col gap-4 p-6">
+        <h2 id="confirm-title" className="text-title-lg font-semibold">Send “{subject}”?</h2>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md">
+          <dt className="text-on-surface-variant">Recipients</dt><dd className="font-semibold tabular-nums">{info.count}</dd>
+          <dt className="text-on-surface-variant">Timing</dt>
+          <dd>{info.days > 1 ? `Over ${info.days} days: ${Math.min(info.left, info.count)} now, then up to ${info.cap} each morning` : 'All of it now'}</dd>
+        </dl>
+        <p className="text-body-md">This can’t be undone. Unsent emails can be cancelled later.</p>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label-lg font-semibold">Type {info.count} to confirm</span>
+          <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" className={field} />
+        </label>
+        {error && <p role="alert" className="text-body-md text-error">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button disabled={!match || busy} className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50')}>
+            <Icon name={busy ? 'progress_activity' : 'send'} size={20} className={busy ? 'animate-spin' : undefined} /> {busy ? 'Sending…' : 'Send now'}
+          </button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="state-layer inline-flex h-11 items-center rounded-full px-4 text-label-lg font-semibold text-primary">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { processNewsletterQueue } from '@/lib/newsletter/queue';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+
+// One daily run can send a few batches; give Brevo time to answer.
+export const maxDuration = 60;
+
+/**
+ * Daily Vercel Cron (vercel.json, ~8 AM Lagos): sends the next newsletter batches within the daily cap
+ * (NEWSLETTER_DAILY_CAP), starts scheduled campaigns, and keeps the free Supabase project from pausing.
+ * Vercel sends `Authorization: Bearer CRON_SECRET`; anything else is refused.
+ */
+export async function GET(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
+    return new NextResponse(secret ? 'Unauthorized' : 'CRON_SECRET is not set', { status: secret ? 401 : 503 });
+  }
+  const db = supabaseAdmin();
+  if (!db) return NextResponse.json({ ok: false, reason: 'supabase not configured' });
+
+  // Keep-alive: one tiny query a day keeps the free project awake.
+  const { error: pingError } = await db.from('newsletter_subscribers').select('id', { count: 'exact', head: true });
+  const run = process.env.BREVO_API_KEY ? await processNewsletterQueue({ maxBatches: 3 }) : { sent: 0, batches: 0, left: 0, error: 'BREVO_API_KEY not set' };
+  if (run.error) console.error('[cron/newsletter]', run.error);
+  return NextResponse.json({ ok: !pingError && !run.error, sent: run.sent, batches: run.batches, leftToday: run.left, at: new Date().toISOString() });
+}

@@ -35,10 +35,12 @@ type Props = {
   /** Right-hand column (live preview), and what goes under the form (audience and sending) */
   renderPreview?: (draft: Draft) => React.ReactNode;
   renderSend?: (state: SendState) => React.ReactNode;
+  /** Shown next to the save status (today's sending allowance) */
+  headerExtra?: React.ReactNode;
 };
 
 /** Writing a campaign: template, subject, the template's own fields, and the message body. */
-export function CampaignEditor({ id, initial, initialTested, canUpload, renderPreview, renderSend }: Props) {
+export function CampaignEditor({ id, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra }: Props) {
   const [draft, setDraft] = useState<Draft>(initial);
   const [dirty, setDirty] = useState(false);
   const [tested, setTested] = useState(initialTested);
@@ -108,6 +110,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
           <h1 className="text-headline-sm font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {headerExtra}
           <SaveStatus id={id} dirty={dirty} save={save} />
           {id && (
             <button type="button" onClick={doSave} disabled={!dirty || save.state === 'saving'}

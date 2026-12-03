@@ -4,6 +4,7 @@ import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { requireExecutive, when } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { createCampaign } from './actions';
+import { Budget } from './Budget';
 import { subscriberCounts } from './data';
 import { STATUS } from './status';
 
@@ -25,7 +26,7 @@ export default async function NewslettersPage({ searchParams }: { searchParams: 
       <PageTitle
         title="Newsletters"
         intro={`Write, test and send emails to the ${total} active subscriber${total === 1 ? '' : 's'}, or a letter to a smaller group.`}
-        actions={<form action={createCampaign}><AdminButton icon="add" disabled={!sb && !preview}>New message</AdminButton></form>}
+        actions={<><Budget sb={sb} /><form action={createCampaign}><AdminButton icon="add" disabled={!sb && !preview}>New message</AdminButton></form></>}
       />
       {!integrations.brevo && <Notice tone="warn" title="Brevo isn’t connected yet">You can write and preview messages. Sending needs <code>BREVO_API_KEY</code> (SETUP.md, Brevo).</Notice>}
       {res?.error && <Notice tone="warn" title="Messages couldn’t be loaded">{res.error.message}. Run <code>supabase/migrations/0003_newsletter_tool.sql</code> in the Supabase SQL editor.</Notice>}

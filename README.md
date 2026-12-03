@@ -63,15 +63,16 @@ See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“
 
 ```
 app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery, Alumni)
-app/api/               newsletter, prayer, contact, give/initialize, give/webhook, revalidate, calendar/[slug] (.ics), cron/keepalive
-app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters, inbox, payments
+app/api/               newsletter, prayer, contact, give/initialize, give/webhook, revalidate, calendar/[slug] (.ics), unsubscribe, cron/newsletter (daily: newsletter batches + Supabase keep-alive)
+app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters (write, test, send), subscribers, inbox, payments
 app/studio/            Sanity Studio
 components/            UI primitives (ui/), site chrome (site/), and feature components
 lib/data.ts            every content read: Sanity, else seed
 lib/youtube.ts         sermons: Data API → RSS → snapshot
 lib/live.ts            live status: admin toggle, else YouTube check in programme windows
 lib/email.ts           Resend: new-message alerts to the executives (never the content) + “you’re subscribed”
-lib/brevo.ts           Brevo: add subscribers to the newsletter list
+lib/newsletter/        newsletter tool: templates (render.tsx), send queue, Brevo delivery, audiences
+lib/brevo.ts           Brevo: optional copy of the subscriber list
 lib/integrations.ts    which services have keys (server only)
 lib/sanity/write.ts    server-only Sanity client with the write token (backoffice)
 lib/motion/            GSAP/Lenis motion layer driven by data-* attributes (DESIGN §8)

@@ -1,0 +1,157 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { getSiteSettings } from '@/lib/data';
+import { executiveEmails } from '@/lib/email';
+import { daysToSend, parseOneOffs, resolveAudience } from '@/lib/newsletter/audience';
+import { brevoSend } from '@/lib/newsletter/brevo-send';
+import { newsletterConfig } from '@/lib/newsletter/config';
+import { docText, normaliseDraft, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
+import { draftHash } from '@/lib/newsletter/hash';
+import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
+import { renderCampaign } from '@/lib/newsletter/render';
+import { SITE } from '@/lib/site';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getAdmin } from '../guard';
+
+type Fail = { ok: false; error: string };
+const NO_DB: Fail = { ok: false, error: 'Connect Supabase and run migration 0003 first.' };
+const SIGNED_OUT: Fail = { ok: false, error: 'You were signed out. Sign in again in another tab, then try again.' };
+
+function refresh(id?: string) {
+  revalidatePath('/backoffice/newsletters');
+  if (id) revalidatePath(`/backoffice/newsletters/${id}`);
+}
+
+const reasonFor = (a: Audience) => (a.subscribers ? REASON_TEXT.subscribed : a.lists.length ? REASON_TEXT.imported : REASON_TEXT.direct);
+
+export type AudienceInfo = { ok: true; count: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
+
+/** Live recipient count for the audience picker and the confirm dialog. Nothing is changed. */
+export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
+  const admin = await getAdmin();
+  if (!admin) return SIGNED_OUT;
+  const db = supabaseAdmin();
+  if (!admin.sb || !db) return NO_DB;
+  try {
+    const a = normaliseDraft({ audience }).audience;
+    const people = await resolveAudience(admin.sb, a);
+    const { invalid, tooMany } = parseOneOffs(audience.emails);
+    const { cap, left } = await budgetLeft(db);
+    return { ok: true, count: people.length, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export type TestResult = { ok: true; to: string[] } | Fail;
+
+/**
+ * Send the current version to every backoffice account (public.executives), subject prefixed [TEST].
+ * Sending for real is allowed only while the draft is exactly what was tested.
+ */
+export async function sendTest(id: string): Promise<TestResult> {
+  const admin = await getAdmin();
+  if (!admin) return SIGNED_OUT;
+  const db = supabaseAdmin();
+  if (!db) return NO_DB;
+  const { data: c, error } = await db.from('campaigns').select('*').eq('id', id).in('status', ['draft', 'test_sent']).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!c) return { ok: false, error: 'This message has already been sent.' };
+  const d = normaliseDraft(c);
+  if (!d.subject.trim()) return { ok: false, error: 'Write a subject first.' };
+
+  const to = await executiveEmails();
+  if (!to.length) return { ok: false, error: 'No backoffice accounts found in public.executives to send the test to.' };
+  const { cap } = newsletterConfig();
+  const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: to.length });
+  if (room !== true) return { ok: false, error: `Today’s allowance of ${cap} emails is used up. Try again tomorrow.` };
+
+  const { socials } = await getSiteSettings();
+  const { html, text } = await renderCampaign(d, { socials });
+  const res = await brevoSend({
+    subject: `[TEST] ${d.subject}`,
+    html,
+    text,
+    tags: [`campaign:${id}`, 'test'],
+    versions: to.map((email) => ({ email, params: { unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, reason: reasonFor(d.audience) } })),
+  });
+  if (!res.ok) {
+    await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: -to.length }); // give the allowance back
+    return { ok: false, error: res.error };
+  }
+  await db.from('campaigns').update({ status: 'test_sent', test_hash: draftHash(d), tested_at: new Date().toISOString() }).eq('id', id);
+  refresh(id);
+  return { ok: true, to };
+}
+
+export type SendResult = { ok: true; total: number; sent: number; left: number; error?: string } | Fail;
+
+/**
+ * Send for real. Freezes the email (html_snapshot/text_snapshot), queues every recipient, and sends the
+ * first batch straight away. The daily cron (and "Send next batch now") sends the rest within the cap.
+ */
+export async function sendNow(id: string, typedCount: number): Promise<SendResult> {
+  const admin = await getAdmin();
+  if (!admin) return SIGNED_OUT;
+  const db = supabaseAdmin();
+  if (!db) return NO_DB;
+  const { data: c, error } = await db.from('campaigns').select('*').eq('id', id).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!c || !['draft', 'test_sent'].includes(c.status)) return { ok: false, error: 'This message has already been sent.' };
+  const d = normaliseDraft(c);
+  if (c.status !== 'test_sent' || c.test_hash !== draftHash(d)) return { ok: false, error: 'Send a test of this version first. Any change after a test needs a new test.' };
+  if (!d.subject.trim()) return { ok: false, error: 'Write a subject first.' };
+  if (!docText(d.content.doc).trim() && d.template !== 'announcement') return { ok: false, error: 'The message is empty.' };
+
+  let people;
+  try {
+    people = await resolveAudience(db, d.audience, { commit: true, createdBy: admin.email });
+  } catch (e) {
+    return { ok: false, error: `Couldn’t build the recipient list: ${(e as Error).message}` };
+  }
+  if (!people.length) return { ok: false, error: 'Nobody to send to. Choose who gets it.' };
+  if (typedCount !== people.length) return { ok: false, error: `The list now has ${people.length} people. Type ${people.length} to confirm.` };
+
+  const { socials } = await getSiteSettings();
+  const { html, text } = await renderCampaign(d, { socials, date: new Date() });
+
+  // Queue everyone first. The queue only sends for campaigns marked 'sending', so nothing goes out yet.
+  for (let i = 0; i < people.length; i += 500) {
+    const { error: e } = await db.from('campaign_recipients').upsert(
+      people.slice(i, i + 500).map((p) => ({ campaign_id: id, email: p.email, name: p.name, subscriber_id: p.subscriber_id, reason: p.reason })),
+      { onConflict: 'campaign_id,email', ignoreDuplicates: true },
+    );
+    if (e) return { ok: false, error: `Couldn’t queue the recipients: ${e.message}` };
+  }
+  // Only one click wins: the update matches only while the campaign is still 'test_sent'.
+  const { data: started } = await db.from('campaigns').update({
+    status: 'sending', html_snapshot: html, text_snapshot: text, total_recipients: people.length,
+    sent_started_at: new Date().toISOString(), last_error: null,
+  }).eq('id', id).eq('status', 'test_sent').select('id');
+  if (!started?.length) return { ok: false, error: 'This message is already sending.' };
+
+  const run = await processNewsletterQueue({ maxBatches: 2 });
+  refresh(id);
+  return { ok: true, total: people.length, sent: run.sent, left: run.left, error: run.error };
+}
+
+/** "Send next batch now": same as the daily run, within today's allowance. */
+export async function sendNextBatch(id: string) {
+  const admin = await getAdmin();
+  if (!admin) return;
+  const run = await processNewsletterQueue({ maxBatches: 2 });
+  if (run.error) console.error('[newsletter] manual batch:', run.error);
+  refresh(id);
+}
+
+/** Stop a sending or scheduled campaign: everyone still queued is cancelled. Sent emails stay sent. */
+export async function cancelCampaign(id: string) {
+  const admin = await getAdmin();
+  const db = supabaseAdmin();
+  if (!admin || !db) return;
+  await db.from('campaigns').update({ status: 'cancelled' }).eq('id', id).in('status', ['sending', 'scheduled']);
+  await db.from('campaign_recipients').update({ status: 'cancelled' }).eq('campaign_id', id).eq('status', 'queued');
+  await finishIfDone(db, id);
+  refresh(id);
+}

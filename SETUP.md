@@ -19,9 +19,9 @@ What each service does:
 | Sanity | Content and the Studio at `/studio` |
 | Supabase | Private form data: prayer requests, messages, subscribers, payment log, backoffice sign-in list |
 | Resend | Emails the site sends: new-message alerts, "you're subscribed" |
-| Brevo | Newsletter list and newsletter sending |
+| Brevo | Delivers the newsletters written in `/backoffice/newsletters` (nobody needs to open Brevo) |
 | YouTube | Video sermons (embedded on each sermon page) |
-| Cloudinary | Audio sermons (MP3) |
+| Cloudinary | Audio sermons (MP3) and newsletter photos |
 | Telegram | Optional: a channel post shown on a sermon or gallery album |
 | Paystack | Online giving |
 | GitHub (private repo) | Weekly encrypted backups |
@@ -51,7 +51,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 ## 2. Vercel (hosting)
 
 1. Import the GitHub repo into Vercel (Hobby plan) with the shared Household account.
-2. Add the environment variables (Production and Preview): `vercel link` in this folder, then `bash scripts/push-env-to-vercel.sh`. It copies every non-empty variable from `.env.local` that's listed in `.env.example`, without showing values. Set `NEXT_PUBLIC_SITE_URL=https://jccffuta.org` and `CRON_SECRET` to a long random string. `vercel.json` runs a weekly keep-alive so the free Supabase project never pauses.
+2. Add the environment variables (Production and Preview): `vercel link` in this folder, then `bash scripts/push-env-to-vercel.sh`. It copies every non-empty variable from `.env.local` that's listed in `.env.example`, without showing values. Set `NEXT_PUBLIC_SITE_URL=https://jccffuta.org` and `CRON_SECRET` to a long random string. `vercel.json` runs a daily job at about 8 AM (Lagos) that sends the next newsletter batches and keeps the free Supabase project from pausing. It needs `CRON_SECRET`.
 3. Domains → add jccffuta.org and www.jccffuta.org, then add the records Vercel shows in Cloudflare.
 
 ## 3. Sanity (content)
@@ -98,16 +98,21 @@ Resend sends only two kinds of email: an alert to the backoffice accounts when a
 4. API Keys → *Create API key* → permission **Sending access**, domain jccffuta.org → `RESEND_API_KEY`.
 5. `RESEND_FROM="JCCF FUTA <info@jccffuta.org>"`.
 
-## 6. Brevo (newsletter)
+## 6. Brevo (delivers the newsletters)
 
-Newsletters are written and sent in Brevo (free: 300 emails a day), never from the site. When someone subscribes on the site, they are saved in Supabase first (the source of truth), then added to the Brevo list. If Brevo is down, the subscriber is kept, and `/backoffice/newsletters` has a button to send the ones that are waiting.
+Newsletters, letters and announcements are written, tested and sent in **`/backoffice/newsletters`**. Brevo only delivers them in the background through its transactional API; nobody needs to open Brevo day to day. Subscribers live in Supabase (`/backoffice/subscribers`).
+
+Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (default 280) a day, tests included. A bigger send goes out in daily batches: the first straight away, the rest each morning with the daily job. The campaign page shows progress.
 
 1. Sign up at brevo.com with the shared Household account. No card.
-2. Senders, domains → *Domains* → add jccffuta.org → add the records Brevo shows in Cloudflare (DNS only). If it asks for SPF on the root, **merge** it into the existing SPF record (see the DNS rules above). Then add a sender, e.g. info@jccffuta.org.
-3. Contacts → Lists → create a list, e.g. "Website subscribers". Its number is `BREVO_LIST_ID`.
+2. Senders, domains → *Domains* → add jccffuta.org → add the records Brevo shows in Cloudflare (DNS only) until it shows **Authenticated** (DKIM and DMARC). If it asks for SPF on the root, **merge** it into the existing SPF record (see the DNS rules above).
+3. Senders → add and verify **info@jccffuta.org** (the newsletter sender, `NEWSLETTER_FROM_EMAIL`). Replies go to `NEWSLETTER_REPLY_TO`, which Cloudflare Email Routing forwards.
 4. SMTP & API → API keys → *Generate* → `BREVO_API_KEY` (server only).
 5. If Brevo refuses the site's calls with an "unrecognised IP" error, turn off IP blocking under Security → Authorised IPs: Vercel has no fixed IP address.
-6. To send: Campaigns → Create campaign → Email → choose the list → send yourself a test → send. Brevo adds the unsubscribe link; people unsubscribe there.
+6. Optional: `BREVO_LIST_ID`. Only if you also want Brevo to keep a copy of the subscriber list (Contacts → Lists → the list's ID). Sending doesn't use it.
+7. First send: write a message → **Send a test** (it goes to the backoffice accounts). Open the test on a phone and press its **Unsubscribe** link: it must open `jccffuta.org/unsubscribe?t=test` ("This link is from a test email"). If it shows `{{params…}}` instead, stop and tell the developer.
+
+Each email's footer has the person's own unsubscribe link (`/unsubscribe`). Unsubscribed, bounced and spam-marked addresses are never emailed again.
 
 ## 7. YouTube (video sermons)
 
@@ -115,13 +120,13 @@ The channel ID is preset (`UCKBys_fv2AYhOVQ81RP0qug`). Optional key: Google Clou
 
 Videos are embedded "lite": a thumbnail first, and the youtube-nocookie player loads only after a tap.
 
-## 8. Cloudinary (audio sermons)
+## 8. Cloudinary (audio sermons and newsletter photos)
 
 Free plan, no card: **25 credits a month**, shared between storage and delivery (1 credit ≈ 1 GB). A 45-minute sermon at 64 kbps mono is about 22 MB, so the free plan covers roughly a thousand full plays or downloads a month. Watch *Usage* in the dashboard. If credits run out, delivery pauses until the next month; nothing is billed. Older sermons will later move to the Internet Archive to free credits; the site accepts any https audio link, so only the link in Sanity changes.
 
 **Audio only.** The largest file the free plan accepts is 100 MB, so videos stay on YouTube.
 
-1. Sign up at cloudinary.com with the shared Household account → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The site doesn't upload anything yet; they're kept for later.
+1. Sign up at cloudinary.com with the shared Household account → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The newsletter editor uses them to upload photos (to `newsletter/YYYY-MM`); the secret never leaves the server.
 2. Media Library → create the folder `sermons/audio`.
 3. Settings → Users → invite **one** uploader from the media team with a Media Library role, not Admin.
 4. For each sermon:

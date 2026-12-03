@@ -4,8 +4,12 @@ import { normaliseDraft } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { requireExecutive } from '../../guard';
 import { Notice } from '../../ui';
+import { Budget } from '../Budget';
+import { subscriberCounts } from '../data';
 import { EditorScreen } from '../editor/EditorScreen';
+import { CampaignDetail, type CampaignRow } from './CampaignDetail';
 
+/** One campaign: the editor while it's a draft, then its sending progress and what went out. */
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { sb } = await requireExecutive();
@@ -14,9 +18,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   if (error) return <Notice tone="warn" title="This message couldn’t be loaded">{error.message}</Notice>;
   if (!c) notFound();
 
+  if (c.status !== 'draft' && c.status !== 'test_sent') return <CampaignDetail c={c as CampaignRow} sb={sb} />;
+
   const draft = normaliseDraft(c);
-  if (c.status === 'draft' || c.status === 'test_sent') {
-    return <EditorScreen id={c.id} initial={draft} initialTested={!!c.test_hash && c.test_hash === draftHash(draft)} canUpload={integrations.cloudinaryUpload} />;
-  }
-  return <Notice title="This message is no longer a draft">It can’t be edited.</Notice>;
+  const [{ total }, aud] = await Promise.all([
+    subscriberCounts(sb),
+    sb.from('audiences').select('id, name, audience_members(count)').eq('kind', 'imported').order('created_at', { ascending: false }),
+  ]);
+  const lists = ((aud.data ?? []) as { id: string; name: string; audience_members: { count: number }[] }[])
+    .map((l) => ({ id: l.id, name: l.name, count: l.audience_members[0]?.count ?? 0 }));
+  return (
+    <EditorScreen
+      id={c.id}
+      initial={draft}
+      initialTested={!!c.test_hash && c.test_hash === draftHash(draft)}
+      canUpload={integrations.cloudinaryUpload}
+      canSend={integrations.brevo}
+      lists={lists}
+      subscribers={total}
+      budget={<Budget sb={sb} />}
+    />
+  );
 }

@@ -208,6 +208,16 @@ begin
   update send_budget set sent = greatest(0, sent - v_n) where day = v_day;
 end $$;
 
+-- Brevo accepted a batch: mark each row sent with its Brevo message id (same order as the batch).
+create or replace function public.newsletter_mark_sent(p_ids bigint[], p_message_ids text[])
+returns void language sql set search_path = public as $$
+  update campaign_recipients r
+  set status = 'sent', brevo_message_id = m.message_id, error = null
+  from unnest(p_ids, p_message_ids) as m(id, message_id)
+  where r.id = m.id and r.status = 'sending';
+$$;
+
 revoke all on function public.newsletter_claim_batch(int, int) from public, anon, authenticated;
+revoke all on function public.newsletter_mark_sent(bigint[], text[]) from public, anon, authenticated;
 revoke all on function public.newsletter_use_budget(int, int) from public, anon, authenticated;
 revoke all on function public.newsletter_release(bigint[], text) from public, anon, authenticated;

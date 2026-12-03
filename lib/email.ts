@@ -25,7 +25,7 @@ async function send(to: string[], subject: string, text: string, html?: string) 
 }
 
 /** The backoffice accounts (public.executives, the only list), read with the server's secret key. */
-async function executiveEmails() {
+export async function executiveEmails() {
   const db = supabaseAdmin();
   if (!db) return [];
   const { data, error } = await db.from('executives').select('email');
