@@ -145,68 +145,22 @@ A Sermon or Gallery album can show one Telegram channel post. In the Studio, fil
 
 ## 11. Backups (weekly, encrypted, private repo)
 
-Every week, a GitHub Action in the **private** repo `jccf-futa/jccf-backups` dumps the Supabase database and exports the Sanity dataset, encrypts both, and commits the file to that private repo.
+Every Monday, the workflow `.github/workflows/backup.yml` in this repo dumps the Supabase database and exports the Sanity dataset, **encrypts** both with age, and pushes the encrypted file to the **private** repo `jccf-futa/jccf-backups`. It keeps the last 12 weeks.
 
-**Never put backups in this public repo**, not even as workflow artifacts: they contain prayer requests.
+This repo is public, and so are its Actions logs. The workflow never prints data, encrypts before anything leaves the job, and **never uploads backups as workflow artifacts** (they contain prayer requests).
 
-1. On your own computer, make an encryption key pair with [age](https://age-encryption.org): `age-keygen -o jccf-backup-key.txt`. The file holds the **private key**: keep it in the owners' password manager and nowhere else. Without it, no backup can be opened. The line starting `age1…` is the public key.
-2. Create the private repo `jccf-futa/jccf-backups`. Settings → Secrets and variables → Actions → add:
-   - `SUPABASE_DB_URL`: Supabase → Connect → **Session pooler** connection string, with the database password filled in. GitHub's runners need the pooler; the direct connection is IPv6 only.
-   - `SANITY_PROJECT_ID`: the project ID.
-   - `SANITY_BACKUP_TOKEN`: Sanity → API → Tokens → a **Viewer** token.
-   - `AGE_PUBLIC_KEY`: the `age1…` public key.
-3. In that repo, add `.github/workflows/backup.yml`:
+1. **Key pair.** On your own computer: `bash scripts/generate-backup-key.sh`. It writes the key to `~/jccf-backup-key.txt` (outside the repo) and prints only the **public** key (`age1…`). Copy the file's contents into the JCCF password manager, shared with the owners, then delete the file. Without the private key no backup can be opened.
+2. **Private repo.** github.com/organizations/jccf-futa → New repository → `jccf-backups`, **Private**, tick "Add a README" (the workflow needs a first commit).
+3. **Deploy key** (lets this repo's workflow push to that one repo, and nothing else). On your computer: `ssh-keygen -t ed25519 -N "" -C jccf-backups -f ~/jccf-backups-deploy`. In **jccf-backups** → Settings → Deploy keys → Add deploy key → title "backup workflow", paste the contents of `~/jccf-backups-deploy.pub`, tick **Allow write access**.
+4. **Secrets**, in **this** repo (`JCCF-FUTA/JCCF-Website`) → Settings → Secrets and variables → Actions → New repository secret:
+   - `SUPABASE_DB_URL`: Supabase → **Connect** (top bar) → **Session pooler** connection string, with the database password filled in. GitHub's runners need the pooler; the direct connection is IPv6 only.
+   - `SANITY_PROJECT_ID`: sanity.io/manage → the project → Project ID.
+   - `SANITY_BACKUP_TOKEN`: sanity.io/manage → API → Tokens → Add API token, permission **Viewer**.
+   - `AGE_PUBLIC_KEY`: the `age1…` line the script printed.
+   - `BACKUPS_DEPLOY_KEY`: the contents of the **private** file `~/jccf-backups-deploy` (no `.pub`). Then delete both deploy-key files from your computer.
+5. **Test.** This repo → Actions → *Weekly backup* → **Run workflow**. When it's green, jccf-backups has a new file in `backups/`.
 
-   ```yaml
-   name: Weekly backup
-   on:
-     schedule:
-       - cron: '0 2 * * 1'   # Mondays 02:00 UTC (03:00 in Lagos)
-     workflow_dispatch:
-   permissions:
-     contents: write
-   jobs:
-     backup:
-       runs-on: ubuntu-latest
-       steps:
-         - uses: actions/checkout@v4
-         - uses: supabase/setup-cli@v1
-           with:
-             version: latest
-         - name: Dump Supabase
-           env:
-             SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-           run: |
-             mkdir -p work
-             supabase db dump --db-url "$SUPABASE_DB_URL" -f work/roles.sql --role-only
-             supabase db dump --db-url "$SUPABASE_DB_URL" -f work/schema.sql
-             supabase db dump --db-url "$SUPABASE_DB_URL" -f work/data.sql --use-copy --data-only
-         - name: Export Sanity
-           env:
-             SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}
-             SANITY_BACKUP_TOKEN: ${{ secrets.SANITY_BACKUP_TOKEN }}
-           run: |
-             curl -fsS -H "Authorization: Bearer $SANITY_BACKUP_TOKEN" \
-               "https://$SANITY_PROJECT_ID.api.sanity.io/v2025-10-01/data/export/production" \
-               -o work/sanity-production.ndjson
-         - name: Encrypt and keep the last 12 weeks
-           env:
-             AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
-           run: |
-             sudo apt-get update -qq && sudo apt-get install -y -qq age
-             mkdir -p backups
-             tar -czf - -C work . | age -r "$AGE_PUBLIC_KEY" -o "backups/$(date -u +%F).tar.gz.age"
-             rm -rf work
-             ls backups/*.age | sort -r | tail -n +13 | xargs -r git rm -q --
-         - name: Commit
-           run: |
-             git config user.name "github-actions[bot]"
-             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-             git add backups
-             git commit -m "Backup $(date -u +%F)" || echo "Nothing new"
-             git push
-   ```
-4. Actions → *Weekly backup* → **Run workflow** once to check it works.
+GitHub pauses scheduled workflows in a public repo after 60 days without any commit. If that happens, Actions shows a banner: press *Enable workflow*.
 
 To open a backup: `age -d -i jccf-backup-key.txt backups/2026-12-07.tar.gz.age | tar -xz`. Restore Supabase with `psql` (roles.sql, then schema.sql, then data.sql). Import Sanity with `npx sanity dataset import sanity-production.ndjson production`.
 

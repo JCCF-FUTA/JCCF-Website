@@ -1,0 +1,82 @@
+# Weekly encrypted backup of Supabase (database) and Sanity (content) to the PRIVATE repo
+# jccf-futa/jccf-backups. Setup: SETUP.md §11.
+#
+# This repo is PUBLIC, so its Actions logs are public. Therefore:
+#  - Backups are encrypted (age) before they leave this job; only the encrypted file is pushed.
+#  - Nothing here prints data: no `cat`, no `set -x`, curl runs silently.
+#  - Backups are NEVER uploaded as workflow artifacts (artifacts of a public repo are downloadable).
+#  - The push uses a deploy key that can write only to jccf-backups.
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '0 2 * * 1'   # Mondays 02:00 UTC (03:00 in Lagos)
+  workflow_dispatch:
+
+permissions:
+  contents: read           # nothing is written to this public repo
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Only in the JCCF repo, never in forks
+    if: github.repository_owner == 'JCCF-FUTA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the private backups repo
+        uses: actions/checkout@v4
+        with:
+          repository: jccf-futa/jccf-backups
+          ssh-key: ${{ secrets.BACKUPS_DEPLOY_KEY }}
+          path: jccf-backups
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump Supabase
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/work"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$RUNNER_TEMP/work/roles.sql" --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$RUNNER_TEMP/work/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$RUNNER_TEMP/work/data.sql" --use-copy --data-only
+
+      - name: Export Sanity
+        env:
+          SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}
+          SANITY_BACKUP_TOKEN: ${{ secrets.SANITY_BACKUP_TOKEN }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $SANITY_BACKUP_TOKEN" \
+            "https://$SANITY_PROJECT_ID.api.sanity.io/v2025-10-01/data/export/production" \
+            -o "$RUNNER_TEMP/work/sanity-production.ndjson"
+
+      - name: Encrypt, then keep the last 12 weeks
+        env:
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+          cd jccf-backups
+          mkdir -p backups
+          tar -czf - -C "$RUNNER_TEMP/work" . | age -r "$AGE_PUBLIC_KEY" -o "backups/$(date -u +%F).tar.gz.age"
+          rm -rf "$RUNNER_TEMP/work"
+          ls backups/*.age | sort -r | tail -n +13 | xargs -r git rm -q --
+          echo "Encrypted backup size: $(du -h "backups/$(date -u +%F).tar.gz.age" | cut -f1)"
+
+      - name: Push to jccf-backups
+        working-directory: jccf-backups
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backups
+          git commit -q -m "Backup $(date -u +%F)" || echo "Nothing new"
+          git push -q
+
+      - name: Remove plain-text files (if an earlier step failed)
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/work"
