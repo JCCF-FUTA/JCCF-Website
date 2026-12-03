@@ -68,7 +68,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 
 1. Create a project (free) → SQL editor → run `supabase/migrations/0001_init.sql`, then `0002_newsletters.sql`, in that order.
 2. Project Settings → API Keys → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`) and `SUPABASE_SECRET_KEY` (`sb_secret_…`, server only). Older projects' `anon` and `service_role` keys also work, as `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
-3. Authentication → Users → add the staff (role emails), then give each a role in the SQL editor:
+3. Authentication → Users → add the staff (role emails), then give each a role with `supabase/snippets/add_staff_role.sql`, or directly in the SQL editor:
    ```sql
    insert into public.site_roles (user_id, role, label)
    select id, 'owner', 'PRO' from auth.users where email = 'pro@jccffuta.org';
