@@ -51,7 +51,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 ## 2. Vercel (hosting)
 
 1. Import the GitHub repo into Vercel (Hobby plan) with the PRO role account.
-2. Add the environment variables from `.env.example` (Production and Preview). Set `NEXT_PUBLIC_SITE_URL=https://jccffuta.org` and `CRON_SECRET` to a long random string. `vercel.json` runs a weekly keep-alive so the free Supabase project never pauses.
+2. Add the environment variables (Production and Preview): `vercel link` in this folder, then `bash scripts/push-env-to-vercel.sh`. It copies every non-empty variable from `.env.local` that's listed in `.env.example`, without showing values. Set `NEXT_PUBLIC_SITE_URL=https://jccffuta.org` and `CRON_SECRET` to a long random string. `vercel.json` runs a weekly keep-alive so the free Supabase project never pauses.
 3. Domains → add jccffuta.org and www.jccffuta.org, then add the records Vercel shows in Cloudflare.
 
 ## 3. Sanity (content)
