@@ -113,6 +113,8 @@ export type Video = {
   series?: string;
   /** e.g. "1:24:05" — only available with the Data API */
   duration?: string;
+  /** Set when a Sanity sermon has this video: its page adds audio and notes */
+  sermonSlug?: string;
 };
 
 export type Playlist = { id: string; title: string; count?: number };
@@ -123,6 +125,25 @@ export type GalleryAlbum = {
   date: string;
   cover?: Img;
   images: Img[];
+  /** Telegram post as "channel/123" */
+  telegramPost?: string;
+};
+
+/** A sermon with notes and/or audio (Sanity). The video itself stays on YouTube. */
+export type Sermon = {
+  slug: string;
+  title: string;
+  date: string;
+  preacher?: string;
+  series?: string;
+  programme?: { slug: string; title: string };
+  youtubeId?: string;
+  /** Any https MP3 link: Cloudinary today, maybe the Internet Archive for older sermons */
+  audioUrl?: string;
+  audioSizeMb?: number;
+  /** Telegram post as "channel/123" */
+  telegramPost?: string;
+  notes?: string;
 };
 
 export type Unit = { name: string; summary: string; icon: string };
@@ -163,3 +184,32 @@ export type GiveSettings = {
 };
 
 export type LiveStatus = { live: boolean; videoId?: string; title?: string };
+
+/** A fellowship as the admin dashboard edits it (Sanity field names, plus asset URLs). */
+export type EditableFellowship = {
+  _id: string;
+  name: string;
+  shortName?: string;
+  slug?: string;
+  type?: 'fellowship' | 'group';
+  status?: 'active' | 'inactive';
+  description?: string;
+  history?: string;
+  meetings?: { day: string; time?: string; label?: string }[];
+  venue?: string;
+  presidentName?: string;
+  phone?: string;
+  email?: string;
+  whatsapp?: string;
+  instagram?: string;
+  facebook?: string;
+  youtube?: string;
+  tiktok?: string;
+  x?: string;
+  telegram?: string;
+  website?: string;
+  logoUrl?: string;
+  /** The "Main photo" field set in Studio (photos added here go to `photos`) */
+  mainPhotoUrl?: string;
+  photos?: { _key: string; url: string }[];
+};

@@ -4,6 +4,7 @@ import { formatLongDate } from '@/lib/format';
 import { AlbumGallery } from '@/components/gallery/Lightbox';
 import { MetaBadge } from '@/components/ui/Chip';
 import { PageHero } from '@/components/ui/PageHero';
+import { TelegramPost } from '@/components/media/TelegramPost';
 
 export const revalidate = 300;
 export const metadata: Metadata = { title: 'Gallery', description: 'Photos from JCCF FUTA Household programmes.' };
@@ -24,6 +25,7 @@ export default async function GalleryPage() {
               <MetaBadge className="bg-surface-container text-on-surface-variant">{a.images.length} photos</MetaBadge>
             </div>
             <AlbumGallery album={a} />
+            {a.telegramPost && <TelegramPost post={a.telegramPost} className="mt-8" />}
           </div>
         </section>
       ))}

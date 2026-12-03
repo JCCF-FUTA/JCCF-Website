@@ -11,6 +11,7 @@ export const structure: StructureResolver = (S) =>
         .child(S.document().schemaType('giveSettings').documentId('giveSettings')),
       S.divider(),
       S.documentTypeListItem('programme').title('Programmes'),
+      S.documentTypeListItem('sermon').title('Sermons (audio, notes)'),
       S.documentTypeListItem('post').title('News & devotionals'),
       S.documentTypeListItem('fellowship').title('Fellowships'),
       S.divider(),

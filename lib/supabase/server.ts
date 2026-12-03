@@ -5,7 +5,7 @@ import { createServerClient } from '@supabase/ssr';
 /** Cookie-based Supabase client for the owner/admin pages (acts as the signed-in user, RLS applies). */
 export async function supabaseServer() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; // new "sb_publishable_" key, or the legacy anon key
   if (!url || !anon) return null;
   const store = await cookies();
   return createServerClient(url, anon, {

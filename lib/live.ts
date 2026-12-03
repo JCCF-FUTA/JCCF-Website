@@ -2,7 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { getSiteSettings } from './data';
 import { detectYouTubeLive } from './youtube';
-import { integrations, SITE } from './site';
+import { integrations } from './integrations';
+import { SITE } from './site';
 import type { LiveStatus, LiveWindow } from './types';
 
 /** Is "now" inside one of the CMS programme-time windows (Africa/Lagos)? */

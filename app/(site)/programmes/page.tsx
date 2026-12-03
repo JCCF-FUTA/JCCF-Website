@@ -92,7 +92,7 @@ export default async function ProgrammesPage() {
                     ) : (
                       <>
                         {next && <span className="rounded-full bg-primary-container px-3 py-1 text-label-md font-semibold uppercase text-on-primary-container">Next</span>}
-                        <a href={calendarHref(p)} aria-label={`Add FUTA Prays on ${formatDate(p.start)} to your calendar`}
+                        <a href={calendarHref(p)} target="_blank" rel="noopener noreferrer" aria-label={`Add FUTA Prays on ${formatDate(p.start)} to Google Calendar (opens in a new tab)`}
                           className="state-layer inline-flex size-12 items-center justify-center rounded-full text-primary">
                           <Icon name="event" />
                         </a>

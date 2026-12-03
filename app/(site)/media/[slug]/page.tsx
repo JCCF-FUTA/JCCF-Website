@@ -1,0 +1,77 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getSermon, getSermons } from '@/lib/data';
+import { formatLongDate } from '@/lib/format';
+import { Icon } from '@/components/ui/Icon';
+import { LiteYouTube } from '@/components/media/LiteYouTube';
+import { SermonAudio } from '@/components/media/SermonAudio';
+import { TelegramPost } from '@/components/media/TelegramPost';
+
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  return (await getSermons()).map((s) => ({ slug: s.slug }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const s = await getSermon((await params).slug);
+  if (!s) return {};
+  return {
+    title: s.title,
+    description: [s.preacher, s.series, formatLongDate(s.date)].filter(Boolean).join(' · '),
+    openGraph: { type: 'article', publishedTime: s.date, images: s.youtubeId ? [{ url: `https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg` }] : undefined },
+  };
+}
+
+/** One sermon: YouTube video (lite embed), audio with download, notes, and an optional Telegram post. */
+export default async function SermonPage({ params }: { params: Promise<{ slug: string }> }) {
+  const s = await getSermon((await params).slug);
+  if (!s) notFound();
+  const paragraphs = s.notes?.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) ?? [];
+
+  return (
+    <article>
+      <header className="theme-stage">
+        <div className="container-page flex flex-col gap-5 pt-32 pb-12 expanded:pb-16">
+          <nav aria-label="Breadcrumb" data-hero-item>
+            <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
+              <li><Link href="/media" className="inline-flex min-h-12 items-center hover:text-on-stage">Sermons</Link></li>
+              {s.series && <><li aria-hidden="true"><Icon name="arrow_forward" size={16} /></li><li className="text-on-stage">{s.series}</li></>}
+            </ol>
+          </nav>
+          <h1 className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{s.title}</h1>
+          <p data-hero-item className="text-body-lg text-on-stage-variant">
+            <time dateTime={s.date}>{formatLongDate(s.date)}</time>
+            {s.preacher && <> · {s.preacher}</>}
+            {s.programme && <> · <Link href={`/programmes/${s.programme.slug}`} className="underline hover:text-on-stage">{s.programme.title}</Link></>}
+          </p>
+        </div>
+      </header>
+
+      <div className="container-page section">
+        <div className="mx-auto flex max-w-prose flex-col gap-8">
+          {s.youtubeId && (
+            <LiteYouTube id={s.youtubeId} title={s.title} thumbnail={`https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg`} sizes="(min-width: 840px) 672px, 100vw" priority className="rounded-xl" />
+          )}
+          {s.audioUrl && <SermonAudio audioUrl={s.audioUrl} title={s.title} sizeMb={s.audioSizeMb} />}
+          {paragraphs.length > 0 && (
+            <section aria-labelledby="notes" className="flex flex-col gap-4">
+              <h2 id="notes" className="type-headline text-headline-sm">Sermon notes</h2>
+              {paragraphs.map((p, i) => <p key={i} className="whitespace-pre-line text-body-lg">{p}</p>)}
+            </section>
+          )}
+          {s.telegramPost && (
+            <section aria-labelledby="telegram" className="flex flex-col gap-3">
+              <h2 id="telegram" className="text-title-md font-semibold">On Telegram</h2>
+              <TelegramPost post={s.telegramPost} />
+            </section>
+          )}
+          <div className="border-t border-outline-variant pt-6">
+            <Link href="/media" className="inline-flex h-12 items-center gap-1 text-label-lg font-semibold text-primary"><Icon name="arrow_back" size={20} /> All sermons</Link>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -5,10 +5,11 @@ import * as Q from './sanity/queries';
 import * as seed from './content/seed';
 import { localFellowships } from './content/fellowships-local';
 import { isPast } from './format';
-import { integrations, SHOW_SAMPLES } from './site';
+import { integrations } from './integrations';
+import { SHOW_SAMPLES } from './site';
 import { DAYS } from './types';
 import type {
-  Fellowship, GalleryAlbum, GiveSettings, Img, Leader, Post, Programme, SiteSettings, Unit,
+  Fellowship, GalleryAlbum, GiveSettings, Img, Leader, Post, Programme, Sermon, SiteSettings, Unit,
 } from './types';
 import photoManifest from '../content/photos.json';
 
@@ -124,5 +125,9 @@ export const getPost = cache(async (slug: string): Promise<Post | null> => {
 });
 
 export const getUnits = cache(async (): Promise<Unit[]> => fromCms(Q.UNITS_QUERY, seed.UNITS));
+
+/** Sermons with audio or notes. No sample sermons: without Sanity there are none (never invent content). */
+export const getSermons = cache(async (): Promise<Sermon[]> => fromCms(Q.SERMONS_QUERY, [] as Sermon[]));
+export const getSermon = cache(async (slug: string): Promise<Sermon | null> => fromCms<Sermon | null>(Q.SERMON_QUERY, null, { slug }));
 
 export const getGallery = cache(async (): Promise<GalleryAlbum[]> => fromCms(Q.GALLERY_QUERY, seed.GALLERY));

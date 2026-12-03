@@ -1,6 +1,11 @@
 import { fail, isEmail, isPhone, readJson, storeSubmission, str } from '@/lib/api';
+import { notifyStaff } from '@/lib/email';
 
-/** Private prayer request (PRD F6). Stored only; never emailed. Readable by site owners only (RLS). */
+/**
+ * Private prayer request (PRD F6). Readable by site owners only (RLS).
+ * Saved to Supabase first; owners then get an email whose subject and body say only "New prayer request".
+ * The request text is NEVER put in an email: owners read it signed in at /backoffice/prayer.
+ */
 export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body) return fail('Invalid request.');
@@ -15,5 +20,7 @@ export async function POST(req: Request) {
     contact: contact || null,
     request,
     may_contact: body.followUp === true,
+  }, {
+    saved: () => notifyStaff('prayer'),
   });
 }

@@ -1,13 +1,14 @@
-import { requireRole, when } from '../guard';
+import { ACCESS, requireRole, when } from '../guard';
 import { setHandled } from '../actions';
+import { Empty, PageTitle } from '../ui';
 
 export default async function MessagesPage() {
-  const { sb } = await requireRole(['owner', 'admin']);
-  const { data } = await sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200);
+  const { sb } = await requireRole(ACCESS.messages);
+  const { data } = sb ? await sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200) : { data: [] };
   return (
     <div>
-      <h1 className="mb-6 text-headline-sm font-semibold">Contact messages</h1>
-      {!data?.length ? <p className="rounded-xl bg-surface p-6 text-body-lg">No messages yet.</p> : (
+      <PageTitle title="Contact messages" intro="Sent through the contact form. Mark each one handled once someone has replied." />
+      {!data?.length ? <Empty>No messages yet.</Empty> : (
         <ul className="flex flex-col gap-3">
           {data.map((m) => (
             <li key={m.id} className={`rounded-xl border border-outline-variant bg-surface p-5 ${m.handled ? 'opacity-60' : ''}`}>

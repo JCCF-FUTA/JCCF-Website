@@ -25,14 +25,7 @@ export const SITE = {
 export const SHOW_SAMPLES =
   process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_SHOW_SAMPLE_CONTENT === 'true';
 
-export const integrations = {
-  sanity: Boolean(process.env.NEXT_PUBLIC_SANITY_PROJECT_ID),
-  supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
-  supabaseAuth: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-  paystack: Boolean(process.env.PAYSTACK_SECRET_KEY),
-  youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
-  turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
-};
+// Which services are switched on lives in lib/integrations.ts (server only: it reads secret env names).
 
 export type NavItem = { href: string; label: string };
 

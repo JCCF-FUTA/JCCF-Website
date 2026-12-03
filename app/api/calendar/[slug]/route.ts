@@ -1,21 +1,16 @@
 import { getProgramme } from '@/lib/data';
 import { toPlainText } from '@/lib/content/blocks';
 import { SITE } from '@/lib/site';
+import { lagosDay as day, programmeEnd, utcStamp as stamp } from '@/lib/calendar';
 
-const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-/** YYYYMMDD in Africa/Lagos, for all-day events */
-const day = (iso: string, addDays = 0) => {
-  const d = new Date(new Date(iso).getTime() + addDays * 86_400_000);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: SITE.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d).replace(/-/g, '');
-};
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
-/** Add-to-calendar: an .ics file for one programme (works with Google, Apple and Outlook calendars). */
+/** An .ics file for one programme, for Apple Calendar and Outlook (the calendar icons open Google Calendar instead). */
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = await getProgramme(slug);
   if (!p) return new Response('Not found', { status: 404 });
-  const end = p.end ?? new Date(new Date(p.start).getTime() + 3 * 3_600_000).toISOString();
+  const end = programmeEnd(p);
   const url = `${SITE.url}/programmes/${p.slug}`;
   const ics = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JCCF FUTA//Programmes//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',

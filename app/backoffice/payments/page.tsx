@@ -1,14 +1,15 @@
 import { naira } from '@/lib/format';
-import { requireRole, when } from '../guard';
+import { ACCESS, requireRole, when } from '../guard';
+import { Empty, PageTitle } from '../ui';
 
 export default async function PaymentsPage() {
-  const { sb } = await requireRole(['owner', 'treasurer']);
-  const { data } = await sb.from('payments').select('*').order('paid_at', { ascending: false }).limit(300);
+  const { sb } = await requireRole(ACCESS.payments);
+  const { data } = sb ? await sb.from('payments').select('*').order('paid_at', { ascending: false }).limit(300) : { data: [] };
   const total = data?.reduce((s, p) => s + p.amount_kobo, 0) ?? 0;
   return (
     <div>
-      <h1 className="text-headline-sm font-semibold">Payments</h1>
-      <p className="mb-6 text-body-md text-on-surface-variant">Recorded automatically from Paystack. Latest {data?.length ?? 0} · total {naira(total / 100)}. The Paystack dashboard is the source of truth for the audit.</p>
+      <PageTitle title="Payments" intro={`Recorded automatically from Paystack. Latest ${data?.length ?? 0} · total ${naira(total / 100)}. The Paystack dashboard is the source of truth for the audit.`} />
+      {!data?.length ? <Empty>No payments recorded yet.</Empty> : (
       <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface">
         <table className="w-full text-left text-body-md">
           <thead><tr className="border-b border-outline-variant">{['Date', 'Amount', 'Category', 'Giver', 'Channel', 'Reference'].map((h) => <th key={h} className="p-3">{h}</th>)}</tr></thead>
@@ -26,6 +27,7 @@ export default async function PaymentsPage() {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

@@ -44,6 +44,8 @@ export const PHOTOS = {
   sermons: photo('watch-sermons', stage),
   history: photo('history', hall),
   give: photo('give', stage),
+  /** Behind the featured programme on Home (the stage with the JCCF banner) */
+  programmes: photo('dsc-2068', stage),
 };
 
 /* ─────────────────────────── About (constitution) ─────────────────────────── */

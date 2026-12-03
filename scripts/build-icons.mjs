@@ -16,7 +16,7 @@ const ICONS = [
   'person', 'diversity_3', 'campaign', 'school', 'photo_library', 'article', 'star',
   'water_drop', 'eco', 'circle', 'flare', 'local_library', 'logout', 'download', 'info', 'lock',
   'event_available', 'mic', 'history_edu', 'handshake', 'shield', 'payments', 'receipt_long', 'map',
-  'filter_list', 'theater_comedy', 'image', 'login', 'inbox', 'refresh', 'progress_activity', 'open_in_new', 'add', 'language', 'pause',
+  'filter_list', 'theater_comedy', 'image', 'login', 'inbox', 'refresh', 'progress_activity', 'open_in_new', 'add', 'language', 'pause', 'dashboard', 'edit', 'send', 'visibility', 'delete', 'web',
 ];
 
 // Filled variants (selected states) only where needed, to keep the client bundle small.

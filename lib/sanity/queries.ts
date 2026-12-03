@@ -30,7 +30,12 @@ export const POST_QUERY = `*[_type == "post" && slug.current == $slug][0]{ ${pos
 export const UNITS_QUERY = `*[_type == "unit"] | order(name asc){ name, summary, "icon": coalesce(icon, "groups") }`;
 
 export const GALLERY_QUERY = `*[_type == "galleryAlbum"] | order(date desc){
-  "slug": slug.current, title, date, ${img('cover')}, "images": images[]{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height } }`;
+  "slug": slug.current, title, date, ${img('cover')}, "images": images[]{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }, telegramPost }`;
+
+const sermonFields = `"slug": slug.current, title, date, preacher, series, "programme": programme->{ "slug": slug.current, title },
+  youtubeId, audioUrl, audioSizeMb, telegramPost, notes`;
+export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current)] | order(date desc){ ${sermonFields} }`;
+export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug][0]{ ${sermonFields} }`;
 
 export const SITE_SETTINGS_QUERY = `*[_id == "siteSettings"][0]{
   "isLive": coalesce(isLive, false), liveVideoId, liveTitle, "featuredProgrammeSlug": featuredProgramme->slug.current,

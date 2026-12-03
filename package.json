@@ -33,6 +33,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "read-excel-file": "^9.3.16",
+    "resend": "^6.41.0",
     "sanity": "^6.23.0",
     "server-only": "^0.0.1",
     "styled-components": "^6.6.0"

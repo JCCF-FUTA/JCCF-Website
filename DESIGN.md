@@ -484,7 +484,7 @@ C28 → two columns: contact form (left) · info card + map link + socials (righ
 
 ### News `/news` (P1), Gallery `/gallery` (P1), Alumni `/alumni` (P1, information only: the 5-point alumni mission, how to reach the alumni executive).
 
-### Owner pages `/owner/*`
+### Owner pages `/backoffice/*`
 Plain, functional M3 list layouts on `surface`: prayer requests list with "Prayed for" toggle, contact messages, subscriber export. No marketing motion.
 
 ---

@@ -3,6 +3,8 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   // The local fellowship sheet is read at request time on revalidation, so ship it with every route.
   outputFileTracingIncludes: { '/**': ['./content/fellowships.csv'] },
+  // Admin fellowship form uploads logos and photos (shrunk in the browser first). Vercel caps requests at 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getGiveSettings } from '@/lib/data';
-import { integrations } from '@/lib/site';
+import { integrations } from '@/lib/integrations';
 import { BankCard } from '@/components/give/BankCard';
 import { GiveForm } from '@/components/give/GiveForm';
 import { Accordion } from '@/components/ui/Accordion';

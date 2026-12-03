@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { SITE } from '@/lib/site';
 import { dateParts, formatRange, formatTime, isPast, programmeLine } from '@/lib/format';
-import type { Programme } from '@/lib/types';
+import type { Img, Programme } from '@/lib/types';
+import { googleCalendarUrl } from '@/lib/calendar';
 import { IconButton } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
@@ -15,7 +16,8 @@ export function whatsappShare(p: Programme) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-export const calendarHref = (p: Programme) => `/api/calendar/${p.slug}`;
+/** Opens Google Calendar's add-event page for the programme (new tab). */
+export const calendarHref = (p: Programme) => googleCalendarUrl(p);
 
 function DateBlock({ iso, floating }: { iso: string; floating?: boolean }) {
   const d = dateParts(iso);
@@ -72,7 +74,7 @@ export function ProgrammeCard({ p, tone = 'light', now }: { p: Programme; tone?:
           </span>
           {!past && (
             <>
-              <IconButton href={calendarHref(p)} icon="event" label={`Add ${p.title} to calendar`} tone={tone} />
+              <IconButton href={calendarHref(p)} icon="event" label={`Add ${p.title} to Google Calendar`} tone={tone} />
               <IconButton href={whatsappShare(p)} icon="share" label={`Share ${p.title} on WhatsApp`} tone={tone} />
             </>
           )}
@@ -82,12 +84,25 @@ export function ProgrammeCard({ p, tone = 'light', now }: { p: Programme; tone?:
   );
 }
 
-/** Featured programme: the countdown is the card's one bold element. Flyer on the left when there is one. */
-export function FeaturedProgramme({ p, tone = 'stage', now }: { p: Programme; tone?: Tone; now: number }) {
+/**
+ * Featured programme: the countdown is the card's one bold element. Flyer on the left when there is one.
+ * Without a flyer, `backdrop` (a real JCCF photo) fills the card behind a dark overlay, so a stage card
+ * can sit on a light section.
+ */
+export function FeaturedProgramme({ p, tone = 'stage', now, backdrop }: { p: Programme; tone?: Tone; now: number; backdrop?: Img }) {
   const stage = tone === 'stage';
   const hasFlyer = Boolean(p.flyer?.url);
+  const photo = !hasFlyer && stage && backdrop?.url ? backdrop : null;
   return (
-    <article className={cn('grid overflow-hidden rounded-2xl', hasFlyer && 'expanded:grid-cols-12', stage ? 'bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest')}>
+    <article className={cn('relative isolate grid overflow-hidden rounded-2xl', hasFlyer && 'expanded:grid-cols-12', stage ? 'theme-stage bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest', photo && 'rounded-3xl expanded:min-h-[440px]')}>
+      {photo && (
+        <>
+          <div className="absolute inset-0 -z-10" data-reveal="image">
+            <SmartImage image={photo} sizes="(min-width: 1200px) 1200px, 100vw" decorative imgClassName="object-[50%_30%]" />
+          </div>
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/65 to-black/30 expanded:bg-gradient-to-r expanded:from-black/85 expanded:via-black/60 expanded:to-black/25" aria-hidden="true" />
+        </>
+      )}
       {hasFlyer && (
         <div className="relative aspect-[4/5] expanded:col-span-5 expanded:aspect-auto expanded:min-h-[440px]" data-reveal="image">
           <SmartImage image={p.flyer} sizes="(min-width: 840px) 40vw, 100vw" />
@@ -107,7 +122,7 @@ export function FeaturedProgramme({ p, tone = 'stage', now }: { p: Programme; to
             <Link href={`/programmes/${p.slug}`} className={cn('state-layer inline-flex h-12 items-center gap-2 rounded-full px-6 text-label-lg font-semibold', stage ? 'bg-primary text-white' : 'bg-primary text-on-primary')}>
               Programme details <Icon name="arrow_forward" size={20} />
             </Link>
-            <IconButton href={calendarHref(p)} icon="event" label="Add to calendar" variant="outlined" tone={tone} />
+            <IconButton href={calendarHref(p)} icon="event" label="Add to Google Calendar" variant="outlined" tone={tone} />
             <IconButton href={whatsappShare(p)} icon="share" label="Share on WhatsApp" variant="outlined" tone={tone} />
           </div>
         </div>

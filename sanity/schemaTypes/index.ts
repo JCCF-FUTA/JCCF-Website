@@ -46,6 +46,16 @@ const blockContent = defineField({
   ],
 });
 
+/** Optional Telegram post, written "channel/123" (the part after t.me/). The site shows it with Telegram's widget. */
+const TELEGRAM_POST = /^[\w]+\/\d+$/;
+const telegramPostField = defineField({
+  name: 'telegramPost',
+  title: 'Telegram post (optional)',
+  type: 'string',
+  description: 'The part after t.me/ in the post’s link, e.g. jccffuta/123. Never paste a file download link: those expire.',
+  validation: (r) => r.custom((v?: string) => !v || TELEGRAM_POST.test(v) || 'Write it like jccffuta/123 (channel name, a slash, the post number).'),
+});
+
 /* ───────── Programme ───────── */
 const programme = defineType({
   name: 'programme',
@@ -179,6 +189,45 @@ const unit = defineType({
   ],
 });
 
+/* ───────── Sermon ─────────
+   Video stays on YouTube (embedded). Audio is an MP3 on Cloudinary today (folder sermons/audio, 64 kbps mono),
+   and older files may move to the Internet Archive later, so audioUrl takes any https link. */
+const sermon = defineType({
+  name: 'sermon',
+  title: 'Sermon',
+  type: 'document',
+  icon: () => '🎙️',
+  fields: [
+    defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
+    slugField(),
+    defineField({ name: 'date', type: 'date', validation: (r) => r.required() }),
+    defineField({ name: 'preacher', type: 'string', description: 'e.g. Pastor (Dr.) A. B. Name' }),
+    defineField({ name: 'series', type: 'string', description: 'Optional, e.g. Prayer and Prophetic Week 2026' }),
+    defineField({ name: 'programme', title: 'Programme', type: 'reference', to: [{ type: 'programme' }], description: 'Optional: the programme this was preached at.' }),
+    defineField({
+      name: 'youtubeId',
+      title: 'YouTube video ID',
+      type: 'string',
+      description: 'Needed for a video sermon. The 11 characters after v= in the YouTube link (or after youtu.be/).',
+      validation: (r) => r.custom((v?: string) => !v || /^[\w-]{11}$/.test(v) || 'A YouTube ID is 11 letters, numbers, - or _. Copy only the part after v=.'),
+    }),
+    defineField({
+      name: 'audioUrl',
+      title: 'Audio (MP3) link',
+      type: 'url',
+      description: 'Upload the MP3 to Cloudinary (folder sermons/audio, named YYYY-MM-DD-title.mp3), then paste its link here. Any https link works.',
+      validation: (r) => r.uri({ scheme: ['https'] }).error('Use an https:// link.'),
+    }),
+    defineField({ name: 'audioSizeMb', title: 'Audio file size (MB)', type: 'number', description: 'Optional. Shown next to “Download MP3” so people know before using their data.', validation: (r) => r.positive().max(500) }),
+    telegramPostField,
+    defineField({ name: 'notes', title: 'Sermon notes', type: 'text', rows: 10, description: 'Optional. Leave a blank line between paragraphs.' }),
+  ],
+  validation: (r) => r.custom((doc) =>
+    !doc || doc.youtubeId || doc.audioUrl ? true : 'Add a YouTube video ID, an audio link, or both.'),
+  orderings: [{ title: 'Newest first', name: 'dateDesc', by: [{ field: 'date', direction: 'desc' }] }],
+  preview: { select: { title: 'title', subtitle: 'date' } },
+});
+
 /* ───────── Gallery ───────── */
 const galleryAlbum = defineType({
   name: 'galleryAlbum',
@@ -194,6 +243,7 @@ const galleryAlbum = defineType({
       name: 'images', type: 'array', options: { layout: 'grid' },
       of: [defineArrayMember({ type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string', title: 'Alt text / caption', validation: (r: Rule) => r.required() }] })],
     }),
+    telegramPostField,
   ],
   preview: { select: { title: 'title', subtitle: 'date', media: 'cover' } },
 });
@@ -272,5 +322,5 @@ const siteSettings = defineType({
   preview: { prepare: () => ({ title: 'Site settings' }) },
 });
 
-export const schemaTypes = [siteSettings, giveSettings, programme, post, fellowship, leader, unit, galleryAlbum];
+export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, leader, unit, galleryAlbum];
 export const SINGLETONS = ['siteSettings', 'giveSettings'];

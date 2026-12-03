@@ -7,6 +7,7 @@ import { getVideosByIds } from '@/lib/youtube';
 import { formatRange, formatTime, isPast, programmeLine } from '@/lib/format';
 import { toPlainText } from '@/lib/content/blocks';
 import { SITE } from '@/lib/site';
+import { icsHref } from '@/lib/calendar';
 import { Countdown } from '@/components/programmes/Countdown';
 import { calendarHref, ProgrammeCard, whatsappShare } from '@/components/programmes/ProgrammeCard';
 import { SermonCard } from '@/components/media/SermonCard';
@@ -91,9 +92,14 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
             )}
             {!past && (
               <div data-hero-item className="flex flex-wrap gap-3">
-                <LinkButton href={calendarHref(p)} tone="stage" icon="event">Add to calendar</LinkButton>
+                <LinkButton href={calendarHref(p)} tone="stage" icon="event">Add to Google Calendar</LinkButton>
                 <LinkButton href={whatsappShare(p)} tone="stage" variant="outlined" icon="share">Share on WhatsApp</LinkButton>
               </div>
+            )}
+            {!past && (
+              <a data-hero-item href={icsHref(p)} className="inline-flex min-h-12 items-center gap-1.5 self-start text-label-lg font-semibold text-on-stage-variant transition-colors hover:text-on-stage">
+                <Icon name="download" size={20} /> Apple or Outlook calendar (.ics)
+              </a>
             )}
           </div>
         </div>

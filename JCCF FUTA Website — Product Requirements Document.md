@@ -144,7 +144,7 @@ Nine features carry the site; each lists what it must do to count as done.
 
 - Fields: name (optional), phone or email (optional), request (required), "You may contact me" checkbox.
 - Requests are stored in Supabase with row-level security; only the two site owners (PRO and General Secretary) can read them.
-- Owners read requests on a protected /owner/prayer page and mark each as "prayed for".
+- Owners read requests on a protected /backoffice/prayer page and mark each as "prayed for".
 - Other admins and the CMS cannot see requests; no request text is ever sent by email.
 
 ### F7. Newsletter and WhatsApp
@@ -226,7 +226,7 @@ The stack is Next.js on Vercel, Sanity for content and Supabase for form data, a
 | Framework | Next.js (App Router, TypeScript), Tailwind CSS | All pages, server-rendered and statically generated for speed and SEO |
 | Hosting | Vercel (free plan) | Builds, CDN, serverless API routes, scheduled jobs |
 | Content | Sanity (free plan), Studio at /studio | All editable content, images, Excel import tool |
-| Data and auth | Supabase (free plan) | Newsletter, prayer requests, contact messages, payment log; owner login for /owner pages |
+| Data and auth | Supabase (free plan) | Newsletter, prayer requests, contact messages, payment log; owner login for /backoffice pages |
 | Payments | Paystack | Card, transfer and USSD gifts; webhook to Supabase |
 | Video | YouTube Data API v3 | Latest uploads, playlists, live status |
 | Domain, DNS, email | jccffuta.org on Cloudflare DNS; Cloudflare Email Routing | Role emails (pro@, gensec@, info@) forwarded to the current officer |

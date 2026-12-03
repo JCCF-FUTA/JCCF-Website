@@ -1,6 +1,6 @@
 import { NextStudio } from 'next-sanity/studio';
 import config from '@/sanity.config';
-import { integrations } from '@/lib/site';
+import { integrations } from '@/lib/integrations';
 
 export const dynamic = 'force-static';
 export { metadata, viewport } from 'next-sanity/studio';

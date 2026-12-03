@@ -1,0 +1,20 @@
+import 'server-only';
+
+/**
+ * Which services have keys. Server only: it reads secret env vars (only to check they exist), so it must
+ * never be imported into a 'use client' file. Client code reads NEXT_PUBLIC_ variables only.
+ */
+export const integrations = {
+  sanity: Boolean(process.env.NEXT_PUBLIC_SANITY_PROJECT_ID),
+  /** Fellowship and live-banner edits from the admin dashboard write to Sanity with this token */
+  sanityWrite: Boolean(process.env.NEXT_PUBLIC_SANITY_PROJECT_ID && process.env.SANITY_API_WRITE_TOKEN),
+  supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
+  supabaseAuth: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)),
+  paystack: Boolean(process.env.PAYSTACK_SECRET_KEY),
+  youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
+  turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
+  /** Transactional email: owner alerts and "you're subscribed" (Resend) */
+  resend: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
+  /** Newsletter list (Brevo). Newsletters are written and sent in Brevo, never from the site. */
+  brevo: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_LIST_ID),
+};

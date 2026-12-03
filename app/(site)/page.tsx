@@ -69,7 +69,7 @@ export default async function HomePage() {
 
       {/* Latest announcement + facts */}
       <section aria-label="JCCF at a glance" className="section">
-        <div className="container-page flex flex-col gap-6">
+        <div className="container-page flex flex-col gap-12 expanded:gap-16">
           {announcement && (
             <Link href={`/news/${announcement.slug}`}
               className="group flex flex-col gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 transition-colors hover:bg-surface-container-low medium:flex-row medium:items-center medium:gap-4 medium:px-6">
@@ -100,19 +100,18 @@ export default async function HomePage() {
 
       {/* Upcoming programmes */}
       {(featured || nextThree.length > 0) && (
-        <section aria-labelledby="next-title" className="theme-stage section">
+        <section aria-labelledby="next-title" className="section bg-surface-container-low">
           <div className="container-page">
             <SectionHeader
               id="next-title"
-              tone="stage"
               title="Upcoming programmes"
               lead="During Household programmes every fellowship suspends its own meetings and the whole Household meets together."
-              action={<LinkButton href="/programmes" tone="stage" variant="outlined" trailingIcon="arrow_forward">All programmes</LinkButton>}
+              action={<LinkButton href="/programmes" variant="outlined" trailingIcon="arrow_forward">All programmes</LinkButton>}
             />
-            {featured && <FeaturedProgramme p={featured} now={now} />}
+            {featured && <FeaturedProgramme p={featured} now={now} backdrop={{ ...PHOTOS.programmes, alt: '' }} />}
             {nextThree.length > 0 && (
               <ul data-reveal-stagger className="mt-6 grid gap-6 medium:grid-cols-2 expanded:grid-cols-3">
-                {nextThree.map((p) => <li key={p.slug}><ProgrammeCard p={p} tone="stage" now={now} /></li>)}
+                {nextThree.map((p) => <li key={p.slug}><ProgrammeCard p={p} now={now} /></li>)}
               </ul>
             )}
           </div>

@@ -1,3 +1,4 @@
+import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { fail, isEmail, ok, readJson, str } from '@/lib/api';
 import { getGiveSettings } from '@/lib/data';

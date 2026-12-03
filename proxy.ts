@@ -4,7 +4,7 @@ import { createServerClient } from '@supabase/ssr';
 /** Refreshes the Supabase session cookie for the owner/admin area only. */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; // new "sb_publishable_" key, or the legacy anon key
   let response = NextResponse.next({ request });
   if (!url || !anon) return response;
 
@@ -19,10 +19,10 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user && !request.nextUrl.pathname.startsWith('/owner/login')) {
-    return NextResponse.redirect(new URL('/owner/login', request.url));
+  if (!user && !request.nextUrl.pathname.startsWith('/backoffice/login')) {
+    return NextResponse.redirect(new URL('/backoffice/login', request.url));
   }
   return response;
 }
 
-export const config = { matcher: ['/owner/:path*'] };
+export const config = { matcher: ['/backoffice/:path*'] };
