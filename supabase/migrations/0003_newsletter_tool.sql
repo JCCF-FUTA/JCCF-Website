@@ -140,6 +140,17 @@ begin
   end loop;
 end $$;
 
+-- ───────────── Per-campaign counts for the dashboard ─────────────
+-- security_invoker: the view reads campaign_recipients as the signed-in user, so RLS still applies.
+create or replace view public.campaign_stats with (security_invoker = true) as
+select campaign_id,
+  count(*) filter (where status in ('sent', 'delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed')) as sent,
+  count(*) filter (where status in ('queued', 'sending')) as waiting,
+  count(*) filter (where status = 'failed') as failed,
+  count(*) filter (where status = 'cancelled') as cancelled
+from public.campaign_recipients
+group by campaign_id;
+
 -- ───────────── The send queue (called by the server with the secret key only) ─────────────
 -- Claims the next batch: as many queued recipients as today's allowance leaves, from the oldest campaign
 -- that is sending, newest subscribers first. Rows become 'sending' and the day's count goes up in the
