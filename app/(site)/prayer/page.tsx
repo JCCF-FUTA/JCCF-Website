@@ -5,7 +5,7 @@ import { PageHero } from '@/components/ui/PageHero';
 
 export const metadata: Metadata = {
   title: 'Prayer request',
-  description: 'Send a private prayer request to JCCF FUTA. Only the PRO and General Secretary can read it.',
+  description: 'Send a private prayer request to JCCF FUTA. It is never published or sent by email.',
 };
 
 export default function PrayerPage() {
@@ -16,8 +16,8 @@ export default function PrayerPage() {
         <div className="container-page grid gap-10 expanded:grid-cols-12">
           <aside className="expanded:col-span-4">
             <div className="flex flex-col gap-4 rounded-2xl bg-primary-container p-6 text-on-primary-container expanded:sticky expanded:top-24" data-reveal="up">
-              <h2 className="flex items-center gap-2 text-title-lg font-semibold"><Icon name="lock" size={24} /> Only two people can read it</h2>
-              <p className="text-body-lg">The JCCF PRO and General Secretary. Your request is never published, shared with other admins or sent by email.</p>
+              <h2 className="flex items-center gap-2 text-title-lg font-semibold"><Icon name="lock" size={24} /> Kept private</h2>
+              <p className="text-body-lg">Only the Household’s private backoffice can open it: the JCCF FUTA Household and PRO accounts, and the website’s developer. Your request is never published or sent by email.</p>
               <p className="text-body-lg">Your name and contact are optional. Leave them blank to stay anonymous.</p>
             </div>
           </aside>

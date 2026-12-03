@@ -1,10 +1,10 @@
-import { ACCESS, requireRole, when } from '../guard';
+import { requireExecutive, when } from '../guard';
 import { AdminButton, Empty, PageTitle, StatusPill } from '../ui';
 
 type Row = { id: number; email: string; source: string | null; created_at: string; brevo_synced_at?: string | null };
 
 export default async function SubscribersPage() {
-  const { sb } = await requireRole(ACCESS.subscribers);
+  const { sb } = await requireExecutive();
   const res = sb ? await sb.from('newsletter_subscribers').select('*', { count: 'exact' }).order('created_at', { ascending: false }).limit(200) : null;
   const rows = (res?.data ?? []) as Row[];
   const total = res?.count ?? 0;

@@ -10,7 +10,7 @@ import photoManifest from '@/content/photos.json';
 import { COLUMNS, slugify, validateRow, type SheetRow } from '@/lib/content/fellowship-sheet';
 import { localFellowships } from '@/lib/content/fellowships-local';
 import { sanityWriteClient } from '@/lib/sanity/write';
-import { can, getAdmin } from '../guard';
+import { getAdmin } from '../guard';
 
 export type FellowshipFormState = { errors?: string[] } | undefined;
 
@@ -30,7 +30,7 @@ function images(form: FormData, name: string) {
  */
 export async function saveFellowship(_: FellowshipFormState, form: FormData): Promise<FellowshipFormState> {
   const admin = await getAdmin();
-  if (!admin || !can(admin.role, 'fellowships')) return { errors: ['You don’t have access to fellowships.'] };
+  if (!admin) return { errors: ['Sign in with a backoffice Google account first.'] };
   const client = sanityWriteClient();
   if (!client) return { errors: ['Saving needs Sanity and a write token (SANITY_API_WRITE_TOKEN). See the README.'] };
 
@@ -136,7 +136,7 @@ async function publicFile(url: string): Promise<Buffer | null> {
  */
 export async function importDirectory(_: ImportState): Promise<ImportState> {
   const admin = await getAdmin();
-  if (!admin || !can(admin.role, 'fellowships')) return { error: 'You don’t have access to fellowships.' };
+  if (!admin) return { error: 'Sign in with a backoffice Google account first.' };
   const client = sanityWriteClient();
   if (!client) return { error: 'Needs Sanity and SANITY_API_WRITE_TOKEN (see the README).' };
 

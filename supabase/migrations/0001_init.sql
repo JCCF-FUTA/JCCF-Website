@@ -2,34 +2,38 @@
 -- Run in Supabase → SQL editor, or with the Supabase CLI: supabase db push
 --
 -- Model: public forms never talk to Supabase directly. The Next.js API routes verify Turnstile and
--- insert with the service-role key. Signed-in staff read through RLS policies below.
+-- insert with the server's secret key. Executives signed in with Google read through RLS policies below.
 -- Row-level security is ON for every table; anonymous users have no access at all.
 
 create extension if not exists citext;
 
--- ───────────── Staff roles ─────────────
--- owner     = PRO/Publicity Secretary and General Secretary (joint site owners)
--- admin     = 2–3 Publicity Unit members
--- treasurer = Financial Secretary/Treasurer (payments, read-only)
-create table if not exists public.site_roles (
-  user_id    uuid primary key references auth.users (id) on delete cascade,
-  role       text not null check (role in ('owner', 'admin', 'treasurer')),
-  label      text,                -- e.g. "PRO 2026/27"
+-- ───────────── Who can open /backoffice ─────────────
+-- public.executives is the ONLY list of people who can use the backoffice. One row per Google account
+-- email. There are no roles: everyone on the list sees everything. Add or remove rows in the SQL editor
+-- (supabase/snippets/add_executive.sql); the emails are never written in the code.
+--
+-- A row only counts when the person signed in WITH GOOGLE using that email. Anyone can create a Supabase
+-- account through the public API, so matching on email alone would not be safe.
+create table if not exists public.executives (
+  email      citext primary key,
+  label      text,                -- e.g. "Shared Household account"
   created_at timestamptz not null default now()
 );
-alter table public.site_roles enable row level security;
+-- RLS on and no policies: the list can't be read or changed through the API, only in the SQL editor
+-- (and by the server's secret key, which emails new-message alerts to these addresses).
+alter table public.executives enable row level security;
 
-create or replace function public.current_role_is(roles text[])
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.site_roles where user_id = auth.uid() and role = any (roles));
+create or replace function public.is_executive()
+returns boolean language sql stable security definer set search_path = public, auth as $$
+  select exists (
+    select 1
+    from auth.identities i
+    join public.executives e on e.email = (i.identity_data ->> 'email')::citext
+    where i.user_id = auth.uid() and i.provider = 'google'
+  );
 $$;
-revoke all on function public.current_role_is(text[]) from public;
-grant execute on function public.current_role_is(text[]) to authenticated;
-
-create policy "staff read own role" on public.site_roles
-  for select to authenticated using (user_id = auth.uid() or public.current_role_is(array['owner']));
-create policy "owners manage roles" on public.site_roles
-  for all to authenticated using (public.current_role_is(array['owner'])) with check (public.current_role_is(array['owner']));
+revoke all on function public.is_executive() from public;
+grant execute on function public.is_executive() to authenticated;
 
 -- ───────────── Newsletter (F7) ─────────────
 create table if not exists public.newsletter_subscribers (
@@ -39,12 +43,12 @@ create table if not exists public.newsletter_subscribers (
   created_at timestamptz not null default now()
 );
 alter table public.newsletter_subscribers enable row level security;
-create policy "owners and admins read subscribers" on public.newsletter_subscribers
-  for select to authenticated using (public.current_role_is(array['owner', 'admin']));
-create policy "owners and admins remove subscribers" on public.newsletter_subscribers
-  for delete to authenticated using (public.current_role_is(array['owner', 'admin']));
+create policy "executives read subscribers" on public.newsletter_subscribers
+  for select to authenticated using (public.is_executive());
+create policy "executives remove subscribers" on public.newsletter_subscribers
+  for delete to authenticated using (public.is_executive());
 
--- ───────────── Prayer requests (F6) — site owners ONLY ─────────────
+-- ───────────── Prayer requests (F6): executives only; the text is never emailed ─────────────
 create table if not exists public.prayer_requests (
   id          bigint generated always as identity primary key,
   name        text,
@@ -56,10 +60,10 @@ create table if not exists public.prayer_requests (
   created_at  timestamptz not null default now()
 );
 alter table public.prayer_requests enable row level security;
-create policy "owners read prayer requests" on public.prayer_requests
-  for select to authenticated using (public.current_role_is(array['owner']));
-create policy "owners mark prayed for" on public.prayer_requests
-  for update to authenticated using (public.current_role_is(array['owner'])) with check (public.current_role_is(array['owner']));
+create policy "executives read prayer requests" on public.prayer_requests
+  for select to authenticated using (public.is_executive());
+create policy "executives mark prayed for" on public.prayer_requests
+  for update to authenticated using (public.is_executive()) with check (public.is_executive());
 
 -- ───────────── Contact messages (F8) ─────────────
 create table if not exists public.contact_messages (
@@ -72,10 +76,10 @@ create table if not exists public.contact_messages (
   created_at timestamptz not null default now()
 );
 alter table public.contact_messages enable row level security;
-create policy "owners and admins read messages" on public.contact_messages
-  for select to authenticated using (public.current_role_is(array['owner', 'admin']));
-create policy "owners and admins mark handled" on public.contact_messages
-  for update to authenticated using (public.current_role_is(array['owner', 'admin'])) with check (public.current_role_is(array['owner', 'admin']));
+create policy "executives read messages" on public.contact_messages
+  for select to authenticated using (public.is_executive());
+create policy "executives mark handled" on public.contact_messages
+  for update to authenticated using (public.is_executive()) with check (public.is_executive());
 
 -- ───────────── Payments log (F5) — written only by the Paystack webhook ─────────────
 create table if not exists public.payments (
@@ -92,15 +96,12 @@ create table if not exists public.payments (
   created_at     timestamptz not null default now()
 );
 alter table public.payments enable row level security;
-create policy "owners and treasurer read payments" on public.payments
-  for select to authenticated using (public.current_role_is(array['owner', 'treasurer']));
+create policy "executives read payments" on public.payments
+  for select to authenticated using (public.is_executive());
 
 create index if not exists prayer_requests_created_idx on public.prayer_requests (created_at desc);
 create index if not exists contact_messages_created_idx on public.contact_messages (created_at desc);
 create index if not exists payments_paid_idx on public.payments (paid_at desc);
 
--- ───────────── First owner ─────────────
--- 1. Supabase → Authentication → Users → "Add user" with the role email (e.g. pro@jccffuta.org).
--- 2. Then run (replace the email):
---    insert into public.site_roles (user_id, role, label)
---    select id, 'owner', 'PRO' from auth.users where email = 'pro@jccffuta.org';
+-- ───────────── Who is on the list ─────────────
+-- Add the backoffice Google accounts with supabase/snippets/add_executive.sql (SETUP.md §4).

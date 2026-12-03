@@ -21,7 +21,7 @@ export function PrayerForm() {
       <div role="status" className="flex flex-col items-center gap-4 rounded-2xl bg-surface-container-low p-8 text-center">
         <span className="inline-flex size-16 items-center justify-center rounded-full bg-primary-container text-on-primary-container"><Icon name="check_circle" filled size={40} /></span>
         <h2 className="type-headline text-headline-md">We are praying with you</h2>
-        <p className="max-w-[44ch] text-body-lg text-on-surface-variant">Your request was received and only the PRO and General Secretary can read it.</p>
+        <p className="max-w-[44ch] text-body-lg text-on-surface-variant">Your request was received. It stays in the Household’s private backoffice and is never emailed.</p>
         <blockquote className="max-w-[44ch] border-l-4 border-primary pl-4 text-left text-body-lg italic">
           “Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.” <cite className="block not-italic text-body-md text-on-surface-variant">Philippians 4:6</cite>
         </blockquote>
@@ -47,7 +47,7 @@ export function PrayerForm() {
       <Turnstile onToken={setToken} resetKey={resetKey} />
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex flex-col gap-4 medium:flex-row medium:items-center medium:justify-between">
-        <PrivacyNote>Only the JCCF PRO and General Secretary can read prayer requests. They are never shared or emailed.</PrivacyNote>
+        <PrivacyNote>Prayer requests are read only in the Household’s private backoffice. They are never published or emailed.</PrivacyNote>
         <Button type="submit" size="lg" loading={state === 'submitting'} icon="favorite" className="shrink-0">Send request</Button>
       </div>
     </form>

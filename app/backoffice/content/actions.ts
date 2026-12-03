@@ -2,14 +2,14 @@
 
 import { revalidatePath, updateTag } from 'next/cache';
 import { sanityWriteClient } from '@/lib/sanity/write';
-import { can, getAdmin } from '../guard';
+import { getAdmin } from '../guard';
 
 export type LiveState = { error?: string; ok?: string } | undefined;
 
 /** Turn the "We are live" banner on or off (Site settings in Sanity). */
 export async function setLive(_: LiveState, form: FormData): Promise<LiveState> {
   const admin = await getAdmin();
-  if (!admin || !can(admin.role, 'content')) return { error: 'You don’t have access to site content.' };
+  if (!admin) return { error: 'Sign in with a backoffice Google account first.' };
   const client = sanityWriteClient();
   if (!client) return { error: 'Needs Sanity and SANITY_API_WRITE_TOKEN (see the README).' };
 

@@ -4,7 +4,7 @@ Every service the JCCF FUTA website uses, in the order to set them up. All of th
 
 **Two rules for every account**
 
-1. **Sign up with a role email** (pro@, gensec@, info@jccffuta.org), never a personal one, so access passes with the office at handover.
+1. **Sign up with the shared JCCF FUTA Household account** (or a role email such as info@jccffuta.org), never a personal one, so access passes with the office at handover.
 2. **No payment card on any JCCF account.** Then a free limit can only pause a service, never bill JCCF. This is why Cloudflare R2 is not used: it needs a card.
 
 The repo is **public**. Keys go in `.env.local` on your computer (never committed) and in Vercel's environment variables. Every variable is listed in `.env.example`. Only `NEXT_PUBLIC_` variables are safe for the browser; every other key is secret and server only.
@@ -17,8 +17,8 @@ What each service does:
 | Cloudflare | DNS, Email Routing (receiving mail), Turnstile (form spam check) |
 | Vercel (Hobby) | Hosting |
 | Sanity | Content and the Studio at `/studio` |
-| Supabase | Private form data: prayer requests, messages, subscribers, payment log, staff login |
-| Resend | Emails the site sends: staff alerts, "you're subscribed" |
+| Supabase | Private form data: prayer requests, messages, subscribers, payment log, backoffice sign-in list |
+| Resend | Emails the site sends: new-message alerts, "you're subscribed" |
 | Brevo | Newsletter list and newsletter sending |
 | YouTube | Video sermons (embedded on each sermon page) |
 | Cloudinary | Audio sermons (MP3) |
@@ -50,7 +50,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 
 ## 2. Vercel (hosting)
 
-1. Import the GitHub repo into Vercel (Hobby plan) with the PRO role account.
+1. Import the GitHub repo into Vercel (Hobby plan) with the shared Household account.
 2. Add the environment variables (Production and Preview): `vercel link` in this folder, then `bash scripts/push-env-to-vercel.sh`. It copies every non-empty variable from `.env.local` that's listed in `.env.example`, without showing values. Set `NEXT_PUBLIC_SITE_URL=https://jccffuta.org` and `CRON_SECRET` to a long random string. `vercel.json` runs a weekly keep-alive so the free Supabase project never pauses.
 3. Domains → add jccffuta.org and www.jccffuta.org, then add the records Vercel shows in Cloudflare.
 
@@ -58,42 +58,41 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 
 1. Create a project at sanity.io/manage → note the **Project ID**; dataset `production` → `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET`.
 2. API → CORS origins: add `http://localhost:3000` and `https://jccffuta.org` (allow credentials).
-3. Members: site owners (PRO, General Secretary) as **Administrator**; Publicity and media team as **Editor**. Only Administrators can publish *Give settings*.
+3. Members: the shared Household account as **Administrator**; anyone else editing content (e.g. the media team) as **Editor**. Only Administrators can publish *Give settings*. Sanity has its own logins, separate from the backoffice list.
 4. API → Webhooks: URL `https://jccffuta.org/api/revalidate`, all document types, create/update/delete, set a secret, and put the same value in `SANITY_REVALIDATE_SECRET`. Published changes then show within a minute.
-5. API → Tokens → *Add API token*, permission **Editor** → `SANITY_API_WRITE_TOKEN` (server only). The admin dashboard uses it to edit fellowships and the live banner.
+5. API → Tokens → *Add API token*, permission **Editor** → `SANITY_API_WRITE_TOKEN` (server only). The backoffice uses it to edit fellowships and the live banner.
 6. Open `/studio`, fill in **Site settings** and **Give settings**, then add programmes and leaders.
 7. Open `/backoffice/fellowships` and press **Copy all into Sanity** once. That copies `content/fellowships.csv` with logos and photos. From then on, fellowships are added and edited at `/backoffice/fellowships`.
 
-## 4. Supabase (private form data and staff login)
+## 4. Supabase (private form data and backoffice sign-in)
 
-1. Create a project (free) → SQL editor → run `supabase/migrations/0001_init.sql`, then `0002_newsletters.sql`, in that order.
+The backoffice (`/backoffice`) has no passwords. People sign in **with Google**, and only Google accounts listed in the Supabase table `public.executives` get in. That table is the only list: the emails are never written in the code. Today it holds three accounts: the **shared JCCF FUTA Household Google account**, the **official PRO Google account** (it passes from PRO to PRO; never a personal account), and the **developer's**. Everyone on the list sees everything (there are no roles). Anyone else who signs in with Google sees "This account isn't on the list".
+
+**a. Database**
+1. Create a project (free) → **SQL Editor** → **New query** → paste all of `supabase/migrations/0001_init.sql` → **Run**. Then a new query with `0002_newsletters.sql` → **Run**. Each once, in that order.
 2. Project Settings → API Keys → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`) and `SUPABASE_SECRET_KEY` (`sb_secret_…`, server only). Older projects' `anon` and `service_role` keys also work, as `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
-3. Authentication → Users → add the staff (role emails), then give each a role with `supabase/snippets/add_staff_role.sql`, or directly in the SQL editor:
-   ```sql
-   insert into public.site_roles (user_id, role, label)
-   select id, 'owner', 'PRO' from auth.users where email = 'pro@jccffuta.org';
-   ```
-   Roles: `owner` (PRO, General Secretary), `admin` (Publicity Unit), `treasurer` (payments, read-only).
 
-Row-level security is on for every table. Prayer requests can be read only by `owner` accounts, and their text is never emailed.
+**b. Google sign-in** (do this signed in to Google as the shared Household account, so the setup stays with JCCF)
+1. console.cloud.google.com → project picker → **New project** → "JCCF FUTA website" → Create.
+2. Menu → **Google Auth Platform** (or APIs & Services → OAuth consent screen) → **Get started**: app name "JCCF FUTA backoffice", support email = the Household account, audience **External**, contact email = the Household account → Create.
+3. **Audience** → leave it in **Testing** and under **Test users** add the backoffice Google accounts (Household, PRO, developer). Only test users can then complete Google sign-in at all: a second lock on top of the list.
+4. Supabase → Authentication → **Sign In / Providers** → **Google** → copy the **Callback URL** it shows (`https://<ref>.supabase.co/auth/v1/callback`).
+5. Google → **Clients** → **Create client** → *Web application* → name "Supabase". **Authorized JavaScript origins**: `https://jccffuta.org` and `http://localhost:3000`. **Authorized redirect URIs**: the Supabase callback URL from step 4 → Create. Copy the **Client ID** and **Client secret**.
+6. Supabase → **Google** provider → **Enable** → paste Client ID and Client secret → Save.
+7. Supabase → Authentication → **URL Configuration** → Site URL `https://jccffuta.org`; **Redirect URLs** → add `https://jccffuta.org/backoffice/auth/callback` and `http://localhost:3000/backoffice/auth/callback` → Save.
+8. Optional, recommended: Sign In / Providers → **Email** → turn it off. The backoffice only uses Google.
 
-What each role sees at `/backoffice`:
+**c. Who can get in**
+1. SQL Editor → paste `supabase/snippets/add_executive.sql` → replace `<EMAIL>` and `<LABEL>` → Run. Once per account (the Household account, the PRO account, and the developer's).
+2. Check: open `/backoffice` → **Sign in with Google** → choose the account → you land on the Overview. Any other Google account lands on "This account isn't on the list".
 
-| Section | owner | admin | treasurer |
-|---|---|---|---|
-| Overview | ✓ | ✓ | ✓ |
-| Fellowships: add, edit, logos, photos | ✓ | ✓ | |
-| Pages & content: live banner, links into the Studio | ✓ | ✓ | |
-| Newsletters (Brevo status) and Subscribers | ✓ | ✓ | |
-| Contact messages | ✓ | ✓ | |
-| Prayer requests | ✓ | | |
-| Payments | ✓ | | ✓ |
+To remove someone, delete their row (the snippet has the line). Row-level security is on for every table and checks the same list, so a removed account can read nothing even if it still has a session.
 
 ## 5. Resend (emails the site sends)
 
-Resend sends only two kinds of email: an alert to staff when a contact message or prayer request arrives, and a "Thanks, you're subscribed" note. Alerts say only *that* something arrived ("New prayer request"), with a link to `/backoffice`. **The text of a prayer request is never put in any email.** Contact alerts go to owners and admins, prayer alerts to owners only, to the emails of the accounts in Supabase `site_roles`.
+Resend sends only two kinds of email: an alert to the backoffice accounts when a contact message or prayer request arrives, and a "Thanks, you're subscribed" note. Alerts say only *that* something arrived ("New prayer request"), with a link to `/backoffice`. **The text of a prayer request is never put in any email.** Alerts go to the emails in `public.executives`.
 
-1. Sign up at resend.com with the PRO role email (free: 100 emails a day).
+1. Sign up at resend.com with the shared Household account (free: 100 emails a day).
 2. Domains → *Add domain* → jccffuta.org. Resend sends from the **`send.`** subdomain: it shows an MX and an SPF `TXT` on `send`, and a DKIM `TXT` on `resend._domainkey`. Add them in Cloudflare (DNS only), then press *Verify*. Don't add anything on the root domain.
 3. Leave **receiving off**. Cloudflare Email Routing receives mail.
 4. API Keys → *Create API key* → permission **Sending access**, domain jccffuta.org → `RESEND_API_KEY`.
@@ -103,7 +102,7 @@ Resend sends only two kinds of email: an alert to staff when a contact message o
 
 Newsletters are written and sent in Brevo (free: 300 emails a day), never from the site. When someone subscribes on the site, they are saved in Supabase first (the source of truth), then added to the Brevo list. If Brevo is down, the subscriber is kept, and `/backoffice/newsletters` has a button to send the ones that are waiting.
 
-1. Sign up at brevo.com with the PRO role email. No card.
+1. Sign up at brevo.com with the shared Household account. No card.
 2. Senders, domains → *Domains* → add jccffuta.org → add the records Brevo shows in Cloudflare (DNS only). If it asks for SPF on the root, **merge** it into the existing SPF record (see the DNS rules above). Then add a sender, e.g. info@jccffuta.org.
 3. Contacts → Lists → create a list, e.g. "Website subscribers". Its number is `BREVO_LIST_ID`.
 4. SMTP & API → API keys → *Generate* → `BREVO_API_KEY` (server only).
@@ -122,7 +121,7 @@ Free plan, no card: **25 credits a month**, shared between storage and delivery 
 
 **Audio only.** The largest file the free plan accepts is 100 MB, so videos stay on YouTube.
 
-1. Sign up at cloudinary.com with the PRO role email → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The site doesn't upload anything yet; they're kept for later.
+1. Sign up at cloudinary.com with the shared Household account → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The site doesn't upload anything yet; they're kept for later.
 2. Media Library → create the folder `sermons/audio`.
 3. Settings → Users → invite **one** uploader from the media team with a Media Library role, not Admin.
 4. For each sermon:
@@ -164,10 +163,18 @@ GitHub pauses scheduled workflows in a public repo after 60 days without any com
 
 To open a backup: `age -d -i jccf-backup-key.txt backups/2026-12-07.tar.gz.age | tar -xz`. Restore Supabase with `psql` (roles.sql, then schema.sql, then data.sql). Import Sanity with `npx sanity dataset import sanity-production.ndjson production`.
 
-The Sanity export holds every document but not the image files themselves, which stay in Sanity. A few times a year, an owner can also run `npx sanity dataset export production` on a computer for a copy with images.
+The Sanity export holds every document but not the image files themselves, which stay in Sanity. A few times a year, someone with Sanity access can also run `npx sanity dataset export production` on a computer for a copy with images.
 
 ---
 
 ## Handover (each new executive)
 
-Outgoing owners add the incoming PRO and General Secretary as owners in Sanity, Supabase (`site_roles`), Vercel, Cloudflare, Resend, Brevo, Cloudinary, Paystack and the backups repo; re-point the Email Routing forwards; hand over the backup private key; remove outgoing access the same week; update the Leadership page. Full checklist: the PRD ("Handover checklist").
+The backoffice belongs to the **shared Household Google account**, so handover is mostly passing that account on:
+1. Change the passwords and recovery phone/email of the Household Google account and the official PRO Google account to the incoming executive's and incoming PRO's, and turn on 2-step verification for them. The PRO account stays the same address for every PRO, so nothing changes in `public.executives`.
+2. Re-point the Cloudflare Email Routing forwards (pro@, gensec@, info@) to the new office holders.
+3. Hand over the backup private key (password manager).
+4. If the developer changes, swap their row in `public.executives` (`supabase/snippets/add_executive.sql`) and their Google test user (§4b step 3).
+5. Sanity, Vercel, Cloudflare, Resend, Brevo, Cloudinary, Paystack and GitHub: make sure the Household account (or the role emails) own them, and remove anyone leaving.
+6. Update the Leadership page.
+
+Full checklist: the PRD ("Handover checklist").

@@ -1,11 +1,11 @@
 import { Icon } from '@/components/ui/Icon';
 import { integrations } from '@/lib/integrations';
 import { sanityWriteClient } from '@/lib/sanity/write';
-import { ACCESS, requireRole } from '../guard';
+import { requireExecutive } from '../guard';
 import { AdminButton, Notice, PageTitle, Panel } from '../ui';
 import { LiveSwitch } from './LiveSwitch';
 
-type Place = { title: string; where: string; icon: string; manage: string; add?: string; inAdmin?: boolean; ownerOnly?: boolean };
+type Place = { title: string; where: string; icon: string; manage: string; add?: string; inAdmin?: boolean };
 
 const create = (type: string) => `/studio/intent/create/template=${type};type=${type}/`;
 
@@ -20,16 +20,15 @@ const PLACES: Place[] = [
   { title: 'Gallery', where: 'Gallery page albums', icon: 'photo_library', manage: '/studio/structure/galleryAlbum', add: create('galleryAlbum') },
   { title: 'Home page settings', where: 'Featured programme, numbers, pinned sermon, Instagram strip', icon: 'dashboard', manage: '/studio/structure/siteSettings' },
   { title: 'Contact & social links', where: 'Footer, Contact page, WhatsApp channel', icon: 'call', manage: '/studio/structure/siteSettings' },
-  { title: 'Give page', where: 'Bank details, preset amounts and funds', icon: 'volunteer_activism', manage: '/studio/structure/giveSettings', ownerOnly: true },
+  { title: 'Give page', where: 'Bank details, preset amounts and funds', icon: 'volunteer_activism', manage: '/studio/structure/giveSettings' },
 ];
 
 export default async function ContentPage() {
-  const { role } = await requireRole(ACCESS.content);
+  await requireExecutive();
   const client = sanityWriteClient();
   const live = client
     ? await client.fetch<{ isLive?: boolean; liveTitle?: string; liveVideoId?: string } | null>(`*[_id == "siteSettings"][0]{ isLive, liveTitle, liveVideoId }`).catch(() => null)
     : null;
-  const places = PLACES.filter((p) => !p.ownerOnly || role === 'owner');
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,7 +52,7 @@ export default async function ContentPage() {
       <section aria-labelledby="places" className="flex flex-col gap-3">
         <h2 id="places" className="text-title-md font-semibold">What you can change</h2>
         <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
-          {places.map((p) => {
+          {PLACES.map((p) => {
             const usable = p.inAdmin || integrations.sanity;
             return (
               <li key={p.title} className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-5">

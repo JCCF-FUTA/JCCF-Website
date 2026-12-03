@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { integrations } from '@/lib/integrations';
-import { ACCESS, requireRole } from '../../guard';
+import { requireExecutive } from '../../guard';
 import { Notice, PageTitle } from '../../ui';
 import { FellowshipForm } from '../FellowshipForm';
 import { adminFellowships } from '../data';
 
 export default async function NewFellowshipPage() {
-  await requireRole(ACCESS.fellowships);
+  await requireExecutive();
   const { editable, needsImport } = integrations.sanityWrite ? await adminFellowships() : { editable: false, needsImport: false };
   return (
     <div>

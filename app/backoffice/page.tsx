@@ -1,11 +1,9 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { getStaff } from '@/lib/supabase/server';
 import { getFellowships, getUpcomingProgrammes } from '@/lib/data';
 import { formatRange, naira } from '@/lib/format';
 import { integrations } from '@/lib/integrations';
 import { Icon } from '@/components/ui/Icon';
-import { can, getAdmin, PREVIEW } from './guard';
+import { requireExecutive } from './guard';
 import { AdminButton, Panel, StatusPill } from './ui';
 
 export const dynamic = 'force-dynamic';
@@ -14,26 +12,19 @@ type Count = { count: number | null; error: unknown };
 const n = (r: Count | null | undefined) => (r && !r.error ? r.count ?? 0 : null);
 
 export default async function Overview() {
-  const admin = await getAdmin();
-  if (!admin) {
-    if (!integrations.supabaseAuth && !PREVIEW) return <p className="text-body-lg">Supabase is not configured yet. See the README.</p>;
-    const staff = await getStaff();
-    if (!staff) redirect('/backoffice/login');
-    return <p className="max-w-prose text-body-lg">You are signed in as {staff.user.email}, but this account has no site role yet. Ask a site owner to add you.</p>;
-  }
-  const { sb, role } = admin;
+  const { sb } = await requireExecutive();
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
   const thirtyDays = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
   const [fellowships, upcoming, subs, newSubs, messages, prayer, payments, unsynced] = await Promise.all([
     getFellowships(),
     getUpcomingProgrammes(),
-    sb && can(role, 'subscribers') ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }) : null,
-    sb && can(role, 'subscribers') ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).gte('created_at', thirtyDays) : null,
-    sb && can(role, 'messages') ? sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
-    sb && can(role, 'prayer') ? sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
-    sb && can(role, 'payments') ? sb.from('payments').select('amount_kobo').gte('paid_at', monthStart) : null,
-    sb && can(role, 'newsletters') ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).is('brevo_synced_at', null) : null,
+    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }) : null,
+    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).gte('created_at', thirtyDays) : null,
+    sb ? sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
+    sb ? sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
+    sb ? sb.from('payments').select('amount_kobo').gte('paid_at', monthStart) : null,
+    sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).is('brevo_synced_at', null) : null,
   ]);
   const monthTotal = payments && !payments.error ? payments.data.reduce((s, p) => s + p.amount_kobo, 0) : null;
 
@@ -43,17 +34,17 @@ export default async function Overview() {
   const noPhoto = fellowships.filter((f) => !f.photos?.length);
 
   const stats = [
-    can(role, 'subscribers') && { label: 'Newsletter subscribers', value: n(subs), note: n(newSubs) != null ? `${n(newSubs)} joined in the last 30 days` : undefined, href: '/backoffice/subscribers' },
-    can(role, 'messages') && { label: 'Messages to answer', value: n(messages), href: '/backoffice/messages' },
-    can(role, 'prayer') && { label: 'Prayer requests waiting', value: n(prayer), href: '/backoffice/prayer' },
-    can(role, 'payments') && { label: 'Given this month', value: monthTotal == null ? null : naira(monthTotal / 100), href: '/backoffice/payments' },
+    { label: 'Newsletter subscribers', value: n(subs), note: n(newSubs) != null ? `${n(newSubs)} joined in the last 30 days` : undefined, href: '/backoffice/subscribers' },
+    { label: 'Messages to answer', value: n(messages), href: '/backoffice/messages' },
+    { label: 'Prayer requests waiting', value: n(prayer), href: '/backoffice/prayer' },
+    { label: 'Given this month', value: monthTotal == null ? null : naira(monthTotal / 100), href: '/backoffice/payments' },
   ].filter(Boolean) as { label: string; value: number | string | null; note?: string; href: string }[];
 
   const services = [
-    { name: 'Supabase', what: 'Forms, subscribers, staff login', on: integrations.supabaseAuth },
+    { name: 'Supabase', what: 'Forms, subscribers, backoffice sign-in', on: integrations.supabaseAuth },
     { name: 'Sanity', what: 'Programmes, news, leaders, fellowships', on: integrations.sanity },
     { name: 'Sanity write token', what: 'Editing fellowships here', on: integrations.sanityWrite },
-    { name: 'Resend', what: 'Staff alerts, “you’re subscribed” email', on: integrations.resend },
+    { name: 'Resend', what: 'New-message alerts, “you’re subscribed” email', on: integrations.resend },
     { name: 'Brevo', what: 'Newsletter list and sending', on: integrations.brevo },
     { name: 'Paystack', what: 'Online giving', on: integrations.paystack },
     { name: 'Turnstile', what: 'Spam check on forms', on: integrations.turnstile },
@@ -85,7 +76,7 @@ export default async function Overview() {
       )}
 
       <div className="grid gap-6 expanded:grid-cols-3">
-        {can(role, 'fellowships') && (
+        {(
           <Panel title="Fellowship directory" className="expanded:col-span-2"
             action={<AdminButton href="/backoffice/fellowships/new" icon="add" variant="outlined">Add fellowship</AdminButton>}>
             <div className="mb-5 flex items-end gap-3">
@@ -119,13 +110,13 @@ export default async function Overview() {
               <p className="text-body-md text-on-surface-variant">{upcoming.length - 1} more coming up.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <AdminButton href={`/programmes/${next.slug}`} variant="outlined" icon="visibility" external>View</AdminButton>
-                {can(role, 'content') && <AdminButton href="/studio/structure/programme" variant="text" icon="edit">Edit programmes</AdminButton>}
+                {<AdminButton href="/studio/structure/programme" variant="text" icon="edit">Edit programmes</AdminButton>}
               </div>
             </div>
           ) : <p className="text-body-md text-on-surface-variant">No upcoming programmes. Add one in Pages &amp; content.</p>}
         </Panel>
 
-        {can(role, 'newsletters') && (
+        {(
           <Panel title="Newsletter" action={<AdminButton href="https://app.brevo.com/" icon="open_in_new" variant="outlined" external>Brevo</AdminButton>}>
             <p className="text-body-md">Newsletters are written and sent in Brevo. Sign-ups from the website join its list automatically.</p>
             {!!n(unsynced) && <p className="mt-2 text-body-md text-on-tertiary-container">{n(unsynced)} sign-up{n(unsynced) === 1 ? '' : 's'} waiting to reach Brevo. <a href="/backoffice/newsletters" className="font-semibold underline">Send them</a></p>}
@@ -133,7 +124,7 @@ export default async function Overview() {
           </Panel>
         )}
 
-        <Panel title="Services" className={can(role, 'newsletters') ? 'expanded:col-span-2' : 'expanded:col-span-3'}>
+        <Panel title="Services" className="expanded:col-span-2">
           <ul className="grid gap-x-6 gap-y-3 medium:grid-cols-2">
             {services.map((s) => (
               <li key={s.name} className="flex items-center justify-between gap-3 border-b border-outline-variant pb-3">

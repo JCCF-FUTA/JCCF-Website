@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
-import { ACCESS, requireRole } from '../../guard';
+import { requireExecutive } from '../../guard';
 import { AdminButton, Notice, PageTitle } from '../../ui';
 import { FellowshipForm } from '../FellowshipForm';
 import { adminFellowship } from '../data';
 
 export default async function EditFellowshipPage({ params }: { params: Promise<{ slug: string }> }) {
-  await requireRole(ACCESS.fellowships);
+  await requireExecutive();
   const { slug } = await params;
   const { f, editable } = await adminFellowship(slug);
   if (!f) notFound();

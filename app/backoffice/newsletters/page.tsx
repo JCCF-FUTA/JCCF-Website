@@ -1,5 +1,5 @@
 import { integrations } from '@/lib/integrations';
-import { ACCESS, requireRole } from '../guard';
+import { requireExecutive } from '../guard';
 import { AdminButton, Notice, PageTitle, Panel } from '../ui';
 import { subscriberCounts } from './data';
 import { SyncButton } from './SyncButton';
@@ -9,7 +9,7 @@ import { SyncButton } from './SyncButton';
  * sign-ups: saved in Supabase first, then added to the Brevo list. This page shows that the two agree.
  */
 export default async function NewslettersPage() {
-  const { sb } = await requireRole(ACCESS.newsletters);
+  const { sb } = await requireExecutive();
   const { total, unsynced } = await subscriberCounts(sb);
 
   return (

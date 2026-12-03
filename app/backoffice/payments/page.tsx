@@ -1,9 +1,9 @@
 import { naira } from '@/lib/format';
-import { ACCESS, requireRole, when } from '../guard';
+import { requireExecutive, when } from '../guard';
 import { Empty, PageTitle } from '../ui';
 
 export default async function PaymentsPage() {
-  const { sb } = await requireRole(ACCESS.payments);
+  const { sb } = await requireExecutive();
   const { data } = sb ? await sb.from('payments').select('*').order('paid_at', { ascending: false }).limit(300) : { data: [] };
   const total = data?.reduce((s, p) => s + p.amount_kobo, 0) ?? 0;
   return (

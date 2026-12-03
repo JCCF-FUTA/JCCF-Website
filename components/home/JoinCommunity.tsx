@@ -4,7 +4,7 @@ import { Brand, type BrandName } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
 import { Title } from '@/components/ui/Title';
 
-const OTHERS: { key: Exclude<BrandName, 'whatsapp' | 'tiktok' | 'x'>; label: string }[] = [
+const OTHERS: { key: Exclude<BrandName, 'whatsapp' | 'tiktok' | 'x' | 'google'>; label: string }[] = [
   { key: 'telegram', label: 'Telegram' },
   { key: 'instagram', label: 'Instagram' },
   { key: 'youtube', label: 'YouTube' },

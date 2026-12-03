@@ -1,9 +1,9 @@
-import { ACCESS, requireRole, when } from '../guard';
+import { requireExecutive, when } from '../guard';
 import { setHandled } from '../actions';
 import { Empty, PageTitle } from '../ui';
 
 export default async function MessagesPage() {
-  const { sb } = await requireRole(ACCESS.messages);
+  const { sb } = await requireExecutive();
   const { data } = sb ? await sb.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200) : { data: [] };
   return (
     <div>

@@ -1,9 +1,9 @@
 import { getStaff } from '@/lib/supabase/server';
 
-/** CSV export of newsletter subscribers (PRD F7) — owners and admins. */
+/** CSV export of newsletter subscribers (PRD F7), for executives only. */
 export async function GET() {
   const staff = await getStaff();
-  if (!staff || (staff.role !== 'owner' && staff.role !== 'admin')) return new Response('Forbidden', { status: 403 });
+  if (!staff?.executive) return new Response('Forbidden', { status: 403 });
   const rows: { email: string; source: string | null; created_at: string; brevo_synced_at?: string | null }[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await staff.sb.from('newsletter_subscribers').select('*').order('created_at').range(from, from + 999);

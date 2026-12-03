@@ -3,15 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { addToBrevo } from '@/lib/brevo';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { can, getAdmin } from '../guard';
+import { getAdmin } from '../guard';
 
 export type SyncState = { error?: string; ok?: string } | undefined;
 
 /** Send Brevo every subscriber it doesn't have yet (sign-ups whose Brevo call failed), 200 at a time. */
 export async function syncToBrevo(_: SyncState): Promise<SyncState> {
   const admin = await getAdmin();
-  if (!admin || !can(admin.role, 'newsletters')) return { error: 'You don’t have access to newsletters.' };
-  // Staff can read subscribers (RLS) but only the service role marks them synced.
+  if (!admin) return { error: 'Sign in with a backoffice Google account first.' };
+  // Executives can read subscribers (RLS) but only the service role marks them synced.
   const db = supabaseAdmin();
   if (!admin.sb || !db) return { error: 'Connect Supabase first.' };
 

@@ -13,7 +13,7 @@ export const integrations = {
   paystack: Boolean(process.env.PAYSTACK_SECRET_KEY),
   youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
   turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
-  /** Transactional email: owner alerts and "you're subscribed" (Resend) */
+  /** Transactional email: new-message alerts and "you're subscribed" (Resend) */
   resend: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
   /** Newsletter list (Brevo). Newsletters are written and sent in Brevo, never from the site. */
   brevo: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_LIST_ID),

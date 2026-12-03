@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { signOut } from './actions';
 import { AdminNav, type NavGroup } from './AdminNav';
-import { can, getAdmin } from './guard';
+import { getAdmin } from './guard';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -13,17 +13,17 @@ export const dynamic = 'force-dynamic';
 async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin>>>) {
   if (!admin.sb) return { messages: 0, prayer: 0 };
   const [m, p] = await Promise.all([
-    can(admin.role, 'messages') ? admin.sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
-    can(admin.role, 'prayer') ? admin.sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
+    admin.sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false),
+    admin.sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false),
   ]);
-  return { messages: m?.count ?? 0, prayer: p?.count ?? 0 };
+  return { messages: m.count ?? 0, prayer: p.count ?? 0 };
 }
 
 /** Admin dashboard shell (DESIGN §12 Owner pages): plain and functional, no marketing motion. */
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
   const admin = await getAdmin();
   if (!admin) {
-    // Signed out (login page) or signed in without a role: no navigation.
+    // Signed out (login page) or signed in with an account that isn't on the list: no navigation.
     return (
       <div className="min-h-svh bg-surface-container-low">
         <header className="border-b border-outline-variant bg-surface">
@@ -37,35 +37,34 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   }
 
   const badges = await badgeCounts(admin);
-  const r = admin.role;
   const groups: NavGroup[] = [
     { items: [{ href: '/backoffice', label: 'Overview', icon: 'dashboard' }] },
     {
       label: 'Website',
       items: [
-        can(r, 'fellowships') && { href: '/backoffice/fellowships', label: 'Fellowships', icon: 'church' },
-        can(r, 'content') && { href: '/backoffice/content', label: 'Pages & content', icon: 'web' },
-      ].filter(Boolean) as NavGroup['items'],
+        { href: '/backoffice/fellowships', label: 'Fellowships', icon: 'church' },
+        { href: '/backoffice/content', label: 'Pages & content', icon: 'web' },
+      ],
     },
     {
       label: 'Audience',
       items: [
-        can(r, 'newsletters') && { href: '/backoffice/newsletters', label: 'Newsletters', icon: 'campaign' },
-        can(r, 'subscribers') && { href: '/backoffice/subscribers', label: 'Subscribers', icon: 'groups' },
-      ].filter(Boolean) as NavGroup['items'],
+        { href: '/backoffice/newsletters', label: 'Newsletters', icon: 'campaign' },
+        { href: '/backoffice/subscribers', label: 'Subscribers', icon: 'groups' },
+      ],
     },
     {
       label: 'Inbox',
       items: [
-        can(r, 'messages') && { href: '/backoffice/messages', label: 'Messages', icon: 'mail', badge: badges.messages },
-        can(r, 'prayer') && { href: '/backoffice/prayer', label: 'Prayer requests', icon: 'favorite', badge: badges.prayer },
-      ].filter(Boolean) as NavGroup['items'],
+        { href: '/backoffice/messages', label: 'Messages', icon: 'mail', badge: badges.messages },
+        { href: '/backoffice/prayer', label: 'Prayer requests', icon: 'favorite', badge: badges.prayer },
+      ],
     },
     {
       label: 'Money',
-      items: [can(r, 'payments') && { href: '/backoffice/payments', label: 'Payments', icon: 'payments' }].filter(Boolean) as NavGroup['items'],
+      items: [{ href: '/backoffice/payments', label: 'Payments', icon: 'payments' }],
     },
-  ].filter((g) => g.items.length > 0);
+  ];
 
   return (
     <div className="min-h-svh bg-surface-container-low expanded:grid expanded:grid-cols-[264px_1fr]">
@@ -87,7 +86,6 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
             <Icon name="open_in_new" size={20} /> View the website
           </a>
           <p className="truncate px-3 text-body-sm text-on-surface-variant" title={admin.email}>{admin.email}</p>
-          <p className="px-3 text-label-md font-semibold uppercase text-on-surface-variant">{admin.role}</p>
           <form action={signOut}>
             <button className="inline-flex h-10 w-full items-center gap-2 rounded-full border border-outline-variant px-3 text-label-lg font-semibold disabled:opacity-50" disabled={admin.preview}><Icon name="logout" size={20} /> Sign out</button>
           </form>

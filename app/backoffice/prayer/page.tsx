@@ -1,9 +1,9 @@
-import { ACCESS, requireRole, when } from '../guard';
+import { requireExecutive, when } from '../guard';
 import { setPrayed } from '../actions';
 import { Empty, PageTitle } from '../ui';
 
 export default async function PrayerRequestsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const { sb } = await requireRole(ACCESS.prayer);
+  const { sb } = await requireExecutive();
   const showAll = (await searchParams).show === 'all';
   let q = sb?.from('prayer_requests').select('*').order('created_at', { ascending: false }).limit(200);
   if (q && !showAll) q = q.eq('prayed_for', false);
@@ -12,7 +12,7 @@ export default async function PrayerRequestsPage({ searchParams }: { searchParam
     <div>
       <PageTitle
         title="Prayer requests"
-        intro="Visible to the two site owners only. Do not copy requests into email or chats."
+        intro="Only the backoffice accounts can see these. Don’t copy requests into email or chats."
         actions={<a href={showAll ? '/backoffice/prayer' : '/backoffice/prayer?show=all'} className="inline-flex h-10 items-center text-label-lg font-semibold text-primary">{showAll ? 'Show only waiting' : 'Show all, including prayed for'}</a>}
       />
       {error && <p className="text-error">Could not load requests.</p>}

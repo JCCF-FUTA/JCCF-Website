@@ -4,10 +4,11 @@ import { SITE } from './site';
 import { supabaseAdmin } from './supabase/admin';
 
 /**
- * Transactional email sent by the site through Resend: alerts to staff and the "you're subscribed" note.
+ * Transactional email sent by the site through Resend: new-message alerts to the backoffice accounts
+ * (public.executives) and the "you're subscribed" note.
  * Sending only. Newsletters go through Brevo, not here.
  * Rule: an alert says only THAT something arrived. The text of a prayer request or message is never
- * put in an email; staff read it signed in at /backoffice.
+ * put in an email; it is read signed in at /backoffice.
  */
 let client: Resend | null = null;
 function resend() {
@@ -23,25 +24,24 @@ async function send(to: string[], subject: string, text: string, html?: string) 
   if (error) console.error(`[resend] "${subject}" not sent: ${error.message}`);
 }
 
-/** Emails of the staff who can read this kind of submission (from Supabase site_roles, so it follows handover). */
-async function staffEmails(roles: string[]) {
+/** The backoffice accounts (public.executives, the only list), read with the server's secret key. */
+async function executiveEmails() {
   const db = supabaseAdmin();
   if (!db) return [];
-  const { data, error } = await db.from('site_roles').select('user_id').in('role', roles);
+  const { data, error } = await db.from('executives').select('email');
   if (error || !data) return [];
-  const users = await Promise.all(data.map((r) => db.auth.admin.getUserById(r.user_id as string)));
-  return users.map((u) => u.data.user?.email).filter((e): e is string => Boolean(e));
+  return data.map((r) => String(r.email)).filter(Boolean);
 }
 
 const ALERTS = {
-  prayer: { roles: ['owner'], subject: 'New prayer request', path: '/backoffice/prayer', what: 'A new prayer request' },
-  contact: { roles: ['owner', 'admin'], subject: 'New contact message', path: '/backoffice/messages', what: 'A new message from the contact form' },
+  prayer: { subject: 'New prayer request', path: '/backoffice/prayer', what: 'A new prayer request' },
+  contact: { subject: 'New contact message', path: '/backoffice/messages', what: 'A new message from the contact form' },
 } as const;
 
-/** Tell staff something new is waiting. Subject and a link only: never the content. */
+/** Tell the backoffice accounts something new is waiting. Subject and a link only: never the content. */
 export async function notifyStaff(kind: keyof typeof ALERTS) {
   const a = ALERTS[kind];
-  const to = await staffEmails([...a.roles]);
+  const to = await executiveEmails();
   const link = `${SITE.url}${a.path}`;
   await send(to, a.subject, `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at ${link}\n`);
 }

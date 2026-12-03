@@ -7,7 +7,7 @@ The public website of the **Joint Christian Campus Fellowship (JCCF), Federal Un
 - Design rules for any UI change: `ANTI-SLOP.md`
 - Content sources: `Reviewed JCCF Constitution (2024).pdf`, the official logo, the @jccf_futa YouTube channel
 
-Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content, Studio at `/studio`) · Supabase (forms, payments log, staff login) · Resend (site emails) · Brevo (newsletter) · YouTube (video) · Cloudinary (sermon audio) · Paystack · Cloudflare (DNS, Email Routing, Turnstile) · GSAP + Lenis. Hosted on Vercel Hobby.
+Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content, Studio at `/studio`) · Supabase (forms, payments log, backoffice Google sign-in) · Resend (site emails) · Brevo (newsletter) · YouTube (video) · Cloudinary (sermon audio) · Paystack · Cloudflare (DNS, Email Routing, Turnstile) · GSAP + Lenis. Hosted on Vercel Hobby.
 
 ---
 
@@ -49,7 +49,7 @@ Seed content marked **PLACEHOLDER** (`placeholder: true`) in `lib/content/seed.t
 - [ ] Household Executive names, photos, department and level; unit coordinators
 - [x] Staff advisers and patrons (from the JCCF Calendar 2026/27)
 - [ ] Secretariat address, phone, WhatsApp channel, Instagram and Facebook links
-- [ ] Bank name and account number (Give settings, owners only)
+- [ ] Bank name and account number (Give settings, Sanity Administrators only)
 - [ ] The 5-point JCCF Alumni mission (not in the constitution text we have; the alumni page shows a draft)
 - [x] Real photos for the Home page and fellowship pages (`npm run photos` reads them from "Fellowship info/")
 
@@ -64,16 +64,16 @@ See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“
 ```
 app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery, Alumni)
 app/api/               newsletter, prayer, contact, give/initialize, give/webhook, revalidate, calendar/[slug] (.ics), cron/keepalive
-app/backoffice/             admin dashboard (Supabase login, RLS): overview, fellowships, content, newsletters, inbox, payments
+app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters, inbox, payments
 app/studio/            Sanity Studio
 components/            UI primitives (ui/), site chrome (site/), and feature components
 lib/data.ts            every content read: Sanity, else seed
 lib/youtube.ts         sermons: Data API → RSS → snapshot
 lib/live.ts            live status: admin toggle, else YouTube check in programme windows
-lib/email.ts           Resend: staff alerts (never the content) + “you’re subscribed”
+lib/email.ts           Resend: new-message alerts to the executives (never the content) + “you’re subscribed”
 lib/brevo.ts           Brevo: add subscribers to the newsletter list
 lib/integrations.ts    which services have keys (server only)
-lib/sanity/write.ts    server-only Sanity client with the write token (admin dashboard)
+lib/sanity/write.ts    server-only Sanity client with the write token (backoffice)
 lib/motion/            GSAP/Lenis motion layer driven by data-* attributes (DESIGN §8)
 sanity/                schemas, Studio structure, Excel/CSV fellowship import tool
 supabase/migrations/   database schema + row-level security

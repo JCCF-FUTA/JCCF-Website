@@ -2,9 +2,9 @@ import { fail, isEmail, isPhone, readJson, storeSubmission, str } from '@/lib/ap
 import { notifyStaff } from '@/lib/email';
 
 /**
- * Private prayer request (PRD F6). Readable by site owners only (RLS).
- * Saved to Supabase first; owners then get an email whose subject and body say only "New prayer request".
- * The request text is NEVER put in an email: owners read it signed in at /backoffice/prayer.
+ * Private prayer request (PRD F6). Readable only by the backoffice accounts in public.executives (RLS).
+ * Saved to Supabase first; the backoffice accounts then get an email whose subject and body say only "New prayer request".
+ * The request text is NEVER put in an email: it is read signed in at /backoffice/prayer.
  */
 export async function POST(req: Request) {
   const body = await readJson(req);

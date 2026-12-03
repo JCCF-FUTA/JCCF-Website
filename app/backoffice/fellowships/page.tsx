@@ -1,5 +1,5 @@
 import { integrations } from '@/lib/integrations';
-import { ACCESS, requireRole } from '../guard';
+import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { adminFellowships, type AdminFellowship } from './data';
 import { ImportButton } from './ImportButton';
@@ -14,7 +14,7 @@ function gaps(f: AdminFellowship) {
 }
 
 export default async function FellowshipsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; imported?: string }> }) {
-  await requireRole(ACCESS.fellowships);
+  await requireExecutive();
   const [{ list, editable, needsImport, error }, { saved, imported }] = await Promise.all([adminFellowships(), searchParams]);
   const complete = list.filter((f) => !gaps(f).length).length;
 
