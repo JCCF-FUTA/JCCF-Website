@@ -18,6 +18,15 @@ import { uploadImage } from './upload';
 
 const AUTOSAVE_MS = 10_000;
 
+export type SendState = {
+  draft: Draft;
+  dirty: boolean;
+  tested: boolean;
+  save: () => Promise<boolean>;
+  setAudience: (a: Draft['audience']) => void;
+  markTested: () => void;
+};
+
 type Props = {
   id: string | null; // null: preview mode (no database), nothing is saved
   initial: Draft;
@@ -25,7 +34,7 @@ type Props = {
   canUpload: boolean;
   /** Right-hand column (live preview), and what goes under the form (audience and sending) */
   renderPreview?: (draft: Draft) => React.ReactNode;
-  renderSend?: (state: { draft: Draft; dirty: boolean; tested: boolean; save: () => Promise<boolean> }) => React.ReactNode;
+  renderSend?: (state: SendState) => React.ReactNode;
 };
 
 /** Writing a campaign: template, subject, the template's own fields, and the message body. */
@@ -52,7 +61,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
     if (!id) return false;
     const v = version.current;
     setSave({ state: 'saving' });
-    const res = await saveDraft(id, draftRef.current);
+    const res = await saveDraft(id, JSON.parse(JSON.stringify(draftRef.current)) as Draft);
     if (!res.ok) { setSave({ state: 'error', error: res.error }); return false; }
     if (version.current === v) { setDirty(false); setTested(res.tested); }
     setSave({ state: 'saved', at: res.savedAt });
@@ -79,7 +88,10 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
     content: initial.content.doc,
     immediatelyRender: false,
     editorProps: { attributes: { class: 'text-on-surface', 'aria-label': 'Message', 'aria-multiline': 'true', role: 'textbox' } },
-    onUpdate: ({ editor: e }) => update((d) => ({ ...d, content: { ...d.content, doc: e.getJSON() } })),
+    onUpdate: ({ editor: e }) => {
+      const doc = JSON.parse(JSON.stringify(e.getJSON())); // plain JSON only, so it can go to server actions
+      update((d) => ({ ...d, content: { ...d.content, doc } }));
+    },
   });
 
   const t = draft.template;
@@ -181,7 +193,12 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
             </Section>
           )}
 
-          {renderSend?.({ draft, dirty, tested, save: doSave })}
+          {renderSend?.({
+            draft, dirty, tested, save: doSave,
+            // Who it goes to doesn't change the email, so it doesn't need a new test.
+            setAudience: (audience) => { version.current++; setDraft((d) => (draftRef.current = { ...d, audience })); setDirty(true); },
+            markTested: () => setTested(true),
+          })}
         </div>
 
         {renderPreview && <div className="min-w-0 large:sticky large:top-6">{renderPreview(draft)}</div>}
