@@ -10,7 +10,8 @@ import { newsletterConfig } from './config';
  */
 export const MAX_VERSIONS_PER_CALL = 1000;
 
-export type Version = { email: string; name?: string | null; params: Record<string, string> };
+/** One person. subject: their own subject line (when it has their name in it), else the shared one. */
+export type Version = { email: string; name?: string | null; params: Record<string, string>; subject?: string };
 export type SendResult =
   | { ok: true; messageIds: string[] }
   | { ok: false; error: string; retryable: boolean };
@@ -29,7 +30,7 @@ export async function brevoSend({ subject, html, text, versions, tags, scheduled
     subject,
     htmlContent: html,
     textContent: text,
-    messageVersions: versions.map((v) => ({ to: [{ email: v.email, ...(v.name ? { name: v.name } : {}) }], params: v.params })),
+    messageVersions: versions.map((v) => ({ to: [{ email: v.email, ...(v.name ? { name: v.name } : {}) }], params: v.params, ...(v.subject && v.subject !== subject ? { subject: v.subject } : {}) })),
     ...(tags?.length ? { tags } : {}),
     // Brevo holds the emails and sends them at this UTC time (a schedule later the same day).
     ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),

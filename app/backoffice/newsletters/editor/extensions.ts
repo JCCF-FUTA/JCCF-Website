@@ -1,6 +1,9 @@
-import { mergeAttributes, Node } from '@tiptap/react';
+import { Extension, mergeAttributes, Node } from '@tiptap/react';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import Image from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
+import { NAME_TOKEN } from '@/lib/newsletter/personalise';
 
 /**
  * The editor's blocks. Each maps 1:1 to a block in lib/newsletter/render.tsx, which is the only thing
@@ -94,6 +97,25 @@ export const EmailImage = Image.extend({
   },
 }).configure({ inline: false, allowBase64: false, HTMLAttributes: { class: 'nl-image' } });
 
+/** Shows [First name] / [Full name] as a tag, so writers can see it was recognised. Text stays plain text. */
+export const NameTokens = Extension.create({
+  name: 'nameTokens',
+  addProseMirrorPlugins: () => [new Plugin({
+    props: {
+      decorations(state) {
+        const found: Decoration[] = [];
+        state.doc.descendants((node, pos) => {
+          if (!node.isText || !node.text) return;
+          for (const m of node.text.matchAll(NAME_TOKEN)) {
+            found.push(Decoration.inline(pos + m.index, pos + m.index + m[0].length, { class: 'nl-name-token' }));
+          }
+        });
+        return DecorationSet.create(state.doc, found);
+      },
+    },
+  })],
+});
+
 export const extensions = [
   StarterKit.configure({
     heading: { levels: [2, 3] },
@@ -108,4 +130,5 @@ export const extensions = [
   GiveBlock,
   ProgrammeCardNode,
   SermonCardNode,
+  NameTokens,
 ];

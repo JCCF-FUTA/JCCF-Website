@@ -1,4 +1,5 @@
-import { imageUploadTicket } from '../actions';
+import { FILE_TYPES, fileExt, MAX_FILE_BYTES, type Attachment } from '@/lib/newsletter/content';
+import { fileUploadTicket, imageUploadTicket } from '../actions';
 
 const MAX_BYTES = 10 * 1024 * 1024; // Cloudinary free plan: 10 MB per image
 
@@ -18,4 +19,21 @@ export async function uploadImage(file: File): Promise<string> {
   const json = (await res.json().catch(() => ({}))) as { public_id?: string; error?: { message?: string } };
   if (!res.ok || !json.public_id) throw new Error(`Upload failed: ${json.error?.message ?? res.statusText}`);
   return `https://res.cloudinary.com/${ticket.cloudName}/image/upload/w_1200,c_limit,q_auto,f_jpg/${json.public_id}`;
+}
+
+/** Upload a document straight from the browser to Supabase Storage; returns it ready for the email. */
+export async function uploadFile(file: File): Promise<Attachment> {
+  if (!FILE_TYPES[fileExt(file.name)]) throw new Error('Attach a PDF, Word, Excel, PowerPoint, text, image or ZIP file.');
+  if (file.size > MAX_FILE_BYTES) throw new Error(`“${file.name}” is over ${MAX_FILE_BYTES / 1024 / 1024} MB. Make it smaller, or share it from Google Drive and add a link.`);
+  const ticket = await fileUploadTicket(file.name, file.size);
+  if (!ticket.ok) throw new Error(ticket.error);
+  const body = new FormData();
+  body.append('cacheControl', '3600');
+  body.append('', file);
+  const res = await fetch(ticket.uploadUrl, { method: 'PUT', body, headers: { 'x-upsert': 'false' } });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+    throw new Error(`Upload failed: ${json.message ?? json.error ?? res.statusText}`);
+  }
+  return { name: file.name, url: ticket.url, size: file.size };
 }

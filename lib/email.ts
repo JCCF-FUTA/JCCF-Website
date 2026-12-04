@@ -1,5 +1,6 @@
 import 'server-only';
 import { Resend } from 'resend';
+import { isEmail } from './api';
 import { SITE } from './site';
 import { supabaseAdmin } from './supabase/admin';
 
@@ -24,13 +25,22 @@ async function send(to: string[], subject: string, text: string, html?: string) 
   if (error) console.error(`[resend] "${subject}" not sent: ${error.message}`);
 }
 
-/** The backoffice accounts (public.executives, the only list), read with the server's secret key. */
-export async function executiveEmails() {
+/**
+ * The backoffice accounts (public.executives, the only list), read with the server's secret key.
+ * A row that isn't a real address (say a leftover "<email>" placeholder) is left out and listed in
+ * `invalid`, so it can't make an email service refuse the whole send.
+ */
+export async function executiveAccounts(): Promise<{ valid: string[]; invalid: string[] }> {
   const db = supabaseAdmin();
-  if (!db) return [];
+  if (!db) return { valid: [], invalid: [] };
   const { data, error } = await db.from('executives').select('email');
-  if (error || !data) return [];
-  return data.map((r) => String(r.email)).filter(Boolean);
+  if (error || !data) return { valid: [], invalid: [] };
+  const all = data.map((r) => String(r.email ?? '').trim()).filter(Boolean);
+  return { valid: all.filter(isEmail), invalid: all.filter((e) => !isEmail(e)) };
+}
+
+export async function executiveEmails() {
+  return (await executiveAccounts()).valid;
 }
 
 const ALERTS = {

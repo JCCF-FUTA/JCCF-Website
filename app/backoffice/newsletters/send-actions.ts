@@ -2,12 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { getSiteSettings } from '@/lib/data';
-import { executiveEmails } from '@/lib/email';
+import { executiveAccounts } from '@/lib/email';
 import { daysToSend, parseOneOffs, resolveAudience } from '@/lib/newsletter/audience';
 import { brevoSend } from '@/lib/newsletter/brevo-send';
 import { newsletterConfig } from '@/lib/newsletter/config';
 import { docText, normaliseDraft, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
+import { fillNames, firstName, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
 import { renderCampaign } from '@/lib/newsletter/render';
 import { lagosToUtc, lagosToday, scheduleProblem } from '@/lib/newsletter/schedule';
@@ -26,7 +27,8 @@ function refresh(id?: string) {
 
 const reasonFor = (a: Audience) => (a.subscribers ? REASON_TEXT.subscribed : a.lists.length ? REASON_TEXT.imported : REASON_TEXT.direct);
 
-export type AudienceInfo = { ok: true; count: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
+/** unnamed: people we have no name for (a [First name] greets them as “friend”). */
+export type AudienceInfo = { ok: true; count: number; unnamed: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
 
 /** Live recipient count for the audience picker and the confirm dialog. Nothing is changed. */
 export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
@@ -39,13 +41,15 @@ export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
     const people = await resolveAudience(admin.sb, a);
     const { invalid, tooMany } = parseOneOffs(audience.emails);
     const { cap, left } = await budgetLeft(db);
-    return { ok: true, count: people.length, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
+    const unnamed = people.filter((p) => !firstName(p.name)).length;
+    return { ok: true, count: people.length, unnamed, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
 }
 
-export type TestResult = { ok: true; to: string[] } | Fail;
+/** skipped: rows in public.executives that aren't real addresses (fix them in Supabase). */
+export type TestResult = { ok: true; to: string[]; skipped: string[] } | Fail;
 
 /**
  * Send the current version to every backoffice account (public.executives), subject prefixed [TEST].
@@ -62,20 +66,30 @@ export async function sendTest(id: string): Promise<TestResult> {
   const d = normaliseDraft(c);
   if (!d.subject.trim()) return { ok: false, error: 'Write a subject first.' };
 
-  const to = await executiveEmails();
-  if (!to.length) return { ok: false, error: 'No backoffice accounts found in public.executives to send the test to.' };
+  const { valid: to, invalid: skipped } = await executiveAccounts();
+  if (!to.length) return { ok: false, error: skipped.length ? `No valid addresses in public.executives (found: ${skipped.join(', ')}).` : 'No backoffice accounts found in public.executives to send the test to.' };
   const { cap } = newsletterConfig();
   const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: to.length });
   if (room !== true) return { ok: false, error: `Today’s allowance of ${cap} emails is used up. Try again tomorrow.` };
 
   const { socials } = await getSiteSettings();
   const { html, text } = await renderCampaign(d, { socials });
+  // Executives who are also contacts get their own name in the test; the rest see “friend”.
+  const { data: named } = await db.from('newsletter_subscribers').select('email, name').in('email', to);
+  const nameOf = new Map((named ?? []).map((r) => [String(r.email).toLowerCase(), r.name as string | null]));
   const res = await brevoSend({
     subject: `[TEST] ${d.subject}`,
     html,
     text,
     tags: [`campaign:${id}`, 'test'],
-    versions: to.map((email) => ({ email, params: { unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, reason: reasonFor(d.audience) } })),
+    versions: to.map((email) => {
+      const name = nameOf.get(email.toLowerCase()) ?? null;
+      return {
+        email,
+        params: { unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, reason: reasonFor(d.audience), ...nameParams(name) },
+        ...(hasNameToken(d.subject) ? { subject: `[TEST] ${fillNames(d.subject, name)}` } : {}),
+      };
+    }),
   });
   if (!res.ok) {
     await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: -to.length }); // give the allowance back
@@ -83,7 +97,7 @@ export async function sendTest(id: string): Promise<TestResult> {
   }
   await db.from('campaigns').update({ status: 'test_sent', test_hash: draftHash(d), tested_at: new Date().toISOString() }).eq('id', id);
   refresh(id);
-  return { ok: true, to };
+  return { ok: true, to, skipped };
 }
 
 export type SendResult = { ok: true; total: number; sent: number; left: number; scheduled?: string; error?: string } | Fail;

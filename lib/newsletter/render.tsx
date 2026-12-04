@@ -1,7 +1,8 @@
 import 'server-only';
 import { Body, Head, Html, Preview, render } from '@react-email/components';
 import { SITE } from '@/lib/site';
-import { OFFICES, REASON_TEXT, safeUrl, youtubeThumb, type DocNode, type Draft, type Mark } from './content';
+import { fileExt, fileLabel, fileSize, OFFICES, REASON_TEXT, safeUrl, youtubeThumb, type Attachment, type DocNode, type Draft, type Mark } from './content';
+import { FIRST_NAME_PARAM, FULL_NAME_PARAM, nameParams, nameTokensToParams } from './personalise';
 
 /**
  * Turns a campaign (TipTap JSON + template fields) into email HTML and plain text, matching
@@ -11,6 +12,8 @@ import { OFFICES, REASON_TEXT, safeUrl, youtubeThumb, type DocNode, type Draft, 
  * Per-recipient values are Brevo params, filled in by Brevo for each person:
  *   {{params.unsubscribe_url}}  their own unsubscribe link
  *   {{params.reason}}           "You're getting this because…" (depends on the audience they came from)
+ *   {{params.first_name}}       from [First name] in the text ("friend" when we have no name)
+ *   {{params.full_name}}        from [Full name]
  */
 
 export const UNSUBSCRIBE_PARAM = '{{params.unsubscribe_url}}';
@@ -31,6 +34,8 @@ type Tone = 'light' | 'dark';
 
 /** Brevo reads {{ }} and {% %} as template code: break them up in anything a person typed. */
 const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
+/** Typed text that may greet the reader: escaped, then [First name] / [Full name] become Brevo params. */
+const say = (s: string) => nameTokensToParams(clean(s));
 
 /**
  * Sermon thumbnail as a 16:9 JPG. Through Cloudinary "fetch" when it's set up (crops YouTube's black bars);
@@ -53,7 +58,7 @@ function Inline({ nodes, tone }: { nodes?: DocNode[]; tone: Tone }) {
       {(nodes ?? []).map((n, i) => {
         if (n.type === 'hardBreak') return <br key={i} />;
         if (n.type !== 'text' || !n.text) return null;
-        let el: React.ReactNode = clean(n.text);
+        let el: React.ReactNode = say(n.text);
         for (const m of n.marks ?? []) el = wrapMark(m, el, tone);
         return <span key={i}>{el}</span>;
       })}
@@ -229,6 +234,34 @@ function Blocks({ doc, tone, x = 28 }: { doc: DocNode; tone: Tone; x?: number })
   return <>{(doc.content ?? []).map((n, i) => <Block key={i} n={n} tone={tone} x={x} />)}</>;
 }
 
+/** Attached files: one bordered row each with the type, name, size and a Download link. */
+function Files({ files, tone, x = 28 }: { files?: Attachment[]; tone: Tone; x?: number }) {
+  const list = (files ?? []).filter((f) => safeUrl(f.url, { image: true }));
+  if (!list.length) return null;
+  const dark = tone === 'dark';
+  return (
+    <>
+      {row(`8px ${x}px 8px`, 'Attached', { fontFamily: TEXT, fontSize: 12, lineHeight: '16px', letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 700, color: dark ? C.grey : C.muted })}
+      {list.map((f, i) => row(`0 ${x}px ${i === list.length - 1 ? 24 : 8}px`, (
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ border: `1px solid ${dark ? C.darkRule : C.line}`, borderRadius: 12 }}><tbody><tr>
+          <td width={52} valign="middle" className="no-text" style={{ padding: '12px 0 12px 14px' }}>
+            <div style={{ width: 44, padding: '9px 0', borderRadius: 8, background: dark ? C.darkRule : C.pale, textAlign: 'center', fontFamily: TEXT, fontSize: 11, lineHeight: '14px', fontWeight: 700, letterSpacing: '.5px', color: dark ? C.white : C.red, textTransform: 'uppercase' }}>
+              {(fileExt(f.name) || 'file').slice(0, 4)}
+            </div>
+          </td>
+          <td valign="middle" style={{ padding: '12px 12px', fontFamily: TEXT }}>
+            <a href={f.url} style={{ fontSize: 15, lineHeight: '21px', fontWeight: 700, color: dark ? C.white : C.ink, textDecoration: 'none', wordBreak: 'break-word' }}>{clean(f.name)}</a>
+            <div style={{ fontSize: 13, lineHeight: '18px', color: dark ? C.grey : C.muted }}>{fileLabel(f.name)}{f.size ? ` · ${fileSize(f.size)}` : ''}</div>
+          </td>
+          <td align="right" valign="middle" className="no-text" style={{ padding: '12px 16px 12px 0', fontFamily: TEXT, whiteSpace: 'nowrap' }}>
+            <a href={f.url} style={{ fontSize: 14, lineHeight: '20px', fontWeight: 700, color: dark ? C.white : C.red, textDecoration: 'underline' }}>Download</a>
+          </td>
+        </tr></tbody></table>
+      ), {}))}
+    </>
+  );
+}
+
 // ───────────── Shell ─────────────
 
 function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; lang?: string; bg: string; children: React.ReactNode }) {
@@ -240,7 +273,7 @@ function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; la
         <link href={FONTS} rel="stylesheet" />
       </Head>
       <Body style={{ margin: 0, padding: 0, background: C.page }}>
-        {preheader && <Preview>{clean(preheader)}</Preview>}
+        {preheader && <Preview>{say(preheader)}</Preview>}
         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ background: C.page }}>
           <tbody><tr><td align="center" style={{ padding: 0 }}>
             <table role="presentation" width={600} cellPadding={0} cellSpacing={0} border={0} style={{ width: '100%', maxWidth: 600, background: bg }}>
@@ -253,9 +286,19 @@ function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; la
   );
 }
 
-const Wordmark = ({ size, color }: { size: number; color: string }) => (
-  <span style={{ fontFamily: DISPLAY, fontSize: size, lineHeight: `${size + 2}px`, letterSpacing: '.5px', color, textTransform: 'uppercase' }}>JCCF&nbsp;FUTA</span>
-);
+/** The round JCCF badge, then "JCCF FUTA". A PNG from the website (Outlook can't show WebP), 160px for sharp phones. */
+const LOGO = `${SITE.url}/brand/jccf-logo-160.png`;
+const Wordmark = ({ size, color }: { size: number; color: string }) => {
+  const logo = Math.round(size * 1.7);
+  return (
+    <table role="presentation" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
+      <td valign="middle" style={{ paddingRight: Math.round(size * 0.45), lineHeight: 0 }}>
+        <img src={LOGO} width={logo} height={logo} alt="" style={{ display: 'block', width: logo, height: logo, border: 0 }} />
+      </td>
+      <td valign="middle" style={{ fontFamily: DISPLAY, fontSize: size, lineHeight: `${size + 2}px`, letterSpacing: '.5px', color, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>JCCF&nbsp;FUTA</td>
+    </tr></tbody></table>
+  );
+};
 
 const Unsubscribe = ({ color }: { color: string }) => <a href={UNSUBSCRIBE_PARAM} style={{ color, textDecoration: 'underline' }}>Unsubscribe</a>;
 
@@ -281,10 +324,10 @@ function Newsletter({ d, date, socials }: { d: Draft; date: Date; socials: Socia
       {hero?.headline ? (
         <tr><td style={{ background: C.dark, padding: '8px 28px 32px' }}>
           <div style={{ fontFamily: DISPLAY, fontSize: 40, lineHeight: '42px', color: C.white, textTransform: 'uppercase' }}>
-            {clean(hero.headline)}
-            {hero.highlight && <><br /><span style={{ color: C.redOnDark }}>{clean(hero.highlight)}</span></>}
+            {say(hero.headline)}
+            {hero.highlight && <><br /><span style={{ color: C.redOnDark }}>{say(hero.highlight)}</span></>}
           </div>
-          {hero.subline && <div style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.lightGrey, paddingTop: 14 }}>{clean(hero.subline)}</div>}
+          {hero.subline && <div style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.lightGrey, paddingTop: 14 }}>{say(hero.subline)}</div>}
         </td></tr>
       ) : null}
       {heroImg && (
@@ -294,6 +337,7 @@ function Newsletter({ d, date, socials }: { d: Draft; date: Date; socials: Socia
       )}
       <tr><td style={{ height: 32, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
       <Blocks doc={d.content.doc} tone="light" />
+      <Files files={d.content.files} tone="light" />
       <tr><td style={{ padding: '8px 28px 32px', fontFamily: TEXT, fontSize: 15, lineHeight: '23px', color: C.ink }}>
         <div style={{ borderTop: `1px solid ${C.rule}`, paddingTop: 24 }}>
           In His service,<br /><strong>{d.signatureOffice === 'Household President' || d.signatureOffice === 'General Secretary' || d.signatureOffice === 'PRO' ? `The ${d.signatureOffice}` : 'The Household Executive'}</strong><br />
@@ -325,6 +369,7 @@ function Letter({ d, date }: { d: Draft; date: Date }) {
       </td></tr>
       <tr><td style={{ height: 28, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
       <Blocks doc={d.content.doc} tone="light" x={32} />
+      <Files files={d.content.files} tone="light" x={32} />
       <tr><td style={{ padding: '8px 32px 36px', fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.ink }}>
         Yours in Christ,<br /><br />
         {d.content.signerName ? <><strong>{clean(d.content.signerName)}</strong><br /></> : null}
@@ -361,6 +406,7 @@ function AnnouncementEmail({ d }: { d: Draft }) {
       )}
       <tr><td style={{ height: 18, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
       <Blocks doc={d.content.doc} tone="dark" />
+      <Files files={d.content.files} tone="dark" />
       {button && a.buttonLabel?.trim() && <tr><td style={{ padding: '12px 28px 40px' }}><PillButton label={a.buttonLabel} href={button} tone="dark" /></td></tr>}
       <tr><td style={{ padding: '22px 28px 26px', borderTop: `1px solid ${C.darkRule}`, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.footGrey }}>
         <a href={SITE.url} style={{ color: C.white, textDecoration: 'underline' }}>jccffuta.org</a> · {REASON_PARAM} <Unsubscribe color={C.unsubOnDark} />
@@ -380,6 +426,8 @@ const TEXT_OPTIONS = {
     { selector: 'td', format: 'block', options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
     { selector: 'div', format: 'block', options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
     { selector: 'img', format: 'skip' },
+    // Visual-only parts (a file's type badge, its second "Download" link): the text version has the name link.
+    { selector: '.no-text', format: 'skip' },
     { selector: 'a', options: { linkBrackets: ['(', ')'], hideLinkHrefIfSameAsText: true } },
   ],
 };
@@ -391,13 +439,18 @@ export async function renderCampaign(d: Draft, { date = new Date(), socials = {}
   const el = d.template === 'letter' ? <Letter d={d} date={date} />
     : d.template === 'announcement' ? <AnnouncementEmail d={d} />
     : <Newsletter d={d} date={date} socials={socials} />;
-  const [html, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
+  const [raw, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
+  // React adds <link rel="preload"> for every image: meaningless in an email, so it's dropped.
+  const html = raw.replace(/<link rel="preload" as="image"[^>]*>/g, '');
   return { html, text: text.replace(/^[\s\u00a0]+$/gm, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n' };
 }
 
 /** Fill the placeholders ourselves (previews in the backoffice, never sent). */
-export function fillParams(s: string, p: { unsubscribe_url: string; reason: string }) {
-  return s.replaceAll(UNSUBSCRIBE_PARAM, p.unsubscribe_url).replaceAll(REASON_PARAM, p.reason);
+export function fillParams(s: string, p: { unsubscribe_url: string; reason: string; first_name: string; full_name: string }) {
+  return s.replaceAll(UNSUBSCRIBE_PARAM, p.unsubscribe_url).replaceAll(REASON_PARAM, p.reason)
+    .replaceAll(FIRST_NAME_PARAM, p.first_name).replaceAll(FULL_NAME_PARAM, p.full_name);
 }
 
-export const PREVIEW_PARAMS = { unsubscribe_url: `${SITE.url}/unsubscribe?t=preview`, reason: REASON_TEXT.subscribed };
+/** A sample reader for previews, so [First name] visibly turns into a name. */
+export const PREVIEW_NAME = 'Tolu Adeyemi';
+export const PREVIEW_PARAMS = { unsubscribe_url: `${SITE.url}/unsubscribe?t=preview`, reason: REASON_TEXT.subscribed, ...nameParams(PREVIEW_NAME) };

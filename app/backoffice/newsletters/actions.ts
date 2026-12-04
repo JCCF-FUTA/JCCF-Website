@@ -1,10 +1,11 @@
 'use server';
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cardOptions, type CardOptions } from '@/lib/newsletter/cards';
-import { normaliseDraft, type Draft } from '@/lib/newsletter/content';
+import { FILE_TYPES, fileExt, MAX_FILE_BYTES, normaliseDraft, type Draft } from '@/lib/newsletter/content';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { draftHash } from '@/lib/newsletter/hash';
 import { getAdmin } from '../guard';
 
@@ -107,6 +108,40 @@ export async function imageUploadTicket(): Promise<UploadTicket> {
   const toSign = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('&');
   const signature = createHash('sha1').update(toSign + secret).digest('hex');
   return { ok: true, cloudName, url: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, fields: { ...params, api_key: apiKey, signature } };
+}
+
+const FILE_BUCKET = 'newsletter-files';
+
+export type FileTicket = { ok: true; uploadUrl: string; url: string } | { ok: false; error: string };
+
+/**
+ * Permission to upload one file to Supabase Storage (bucket "newsletter-files", made on first use).
+ * The browser uploads straight to the returned one-time URL, so big files don't pass through the server.
+ * The bucket is public: anyone with a file's link can download it. Links contain a random id, so they
+ * can't be guessed, but don't attach anything that mustn't leave the Household.
+ */
+export async function fileUploadTicket(name: string, size: number): Promise<FileTicket> {
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: 'Sign in again to upload.' };
+  const db = supabaseAdmin();
+  if (!db) return { ok: false, error: 'File uploads need Supabase (SETUP.md §4).' };
+  const ext = fileExt(name);
+  if (!FILE_TYPES[ext]) return { ok: false, error: 'Attach a PDF, Word, Excel, PowerPoint, text, image or ZIP file.' };
+  if (!(size > 0) || size > MAX_FILE_BYTES) return { ok: false, error: `That file is over ${MAX_FILE_BYTES / 1024 / 1024} MB. Make it smaller (for a PDF, “Reduce file size”) or share it from Google Drive and add a link.` };
+
+  const { error: noBucket } = await db.storage.getBucket(FILE_BUCKET);
+  if (noBucket) {
+    const { error } = await db.storage.createBucket(FILE_BUCKET, { public: true, fileSizeLimit: MAX_FILE_BYTES });
+    if (error && !/already exists/i.test(error.message)) return { ok: false, error: `Couldn’t set up file storage: ${error.message}` };
+  }
+  // Readable file name in the path (and in the download), behind a random folder so links can't be guessed.
+  const base = name.replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'file';
+  const now = new Date();
+  const path = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}/${base}.${ext}`;
+  const { data, error } = await db.storage.from(FILE_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) return { ok: false, error: `Couldn’t start the upload: ${error?.message ?? 'no upload link'}` };
+  const url = db.storage.from(FILE_BUCKET).getPublicUrl(path, { download: name.slice(0, 150) }).data.publicUrl;
+  return { ok: true, uploadUrl: data.signedUrl, url };
 }
 
 /** Programmes and sermons to choose from for the editor's cards and "Fill from a programme". */

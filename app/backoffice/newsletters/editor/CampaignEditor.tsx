@@ -13,6 +13,7 @@ import {
 } from '@/lib/newsletter/content';
 import { saveDraft } from '../actions';
 import { CopyWhatsApp } from '../CopyWhatsApp';
+import { AttachFiles } from './AttachFiles';
 import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockDialog';
 import { CardPicker, type PickerKind } from './CardPicker';
 import { extensions } from './extensions';
@@ -141,7 +142,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
           </Section>
 
           <Section title="Subject and preview text">
-            <Counted label="Subject" value={draft.subject} warnAt={SUBJECT_WARN} warn="Long subjects get cut off on phones."
+            <Counted label="Subject" hint="[First name] works here too." value={draft.subject} warnAt={SUBJECT_WARN} warn="Long subjects get cut off on phones."
               onChange={(v) => update((d) => ({ ...d, subject: v }))} max={200} />
             <Counted label="Preview text" hint="Shown after the subject in the inbox. Don’t repeat the subject." value={draft.preheader} warnAt={PREHEADER_WARN}
               warn="Most inboxes show about 90 characters." onChange={(v) => update((d) => ({ ...d, preheader: v }))} max={300} />
@@ -197,11 +198,15 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
             </Section>
           )}
 
-          <Section title={t === 'announcement' ? 'A few words about it' : 'Message'} intro={t === 'letter' ? 'A letter is text only: no photos or cards, so it reads like a real letter.' : t === 'announcement' ? 'One short paragraph works best.' : undefined}>
+          <Section title={t === 'announcement' ? 'A few words about it' : 'Message'} intro={`${t === 'letter' ? 'A letter is text only: no photos or cards, so it reads like a real letter. ' : t === 'announcement' ? 'One short paragraph works best. ' : ''}Type [First name] or [Full name] (or use “Name”) to greet each person by name.`}>
             <div className="nl-editor overflow-hidden rounded-xl border border-outline">
               {editor && <Toolbar editor={editor} template={t} canUpload={canUpload} />}
               <EditorContent editor={editor} />
             </div>
+          </Section>
+
+          <Section title="Attached files" intro="Optional. A memo, form or programme booklet people can download.">
+            <AttachFiles files={draft.content.files ?? []} onChange={(files) => update((d) => ({ ...d, content: { ...d.content, files } }))} />
           </Section>
 
           {t !== 'announcement' && (
@@ -396,6 +401,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
       <Tool icon="format_italic" label="Italic" active={s.italic} onClick={() => c().toggleItalic().run()} />
       <Tool icon="format_underlined" label="Underline" active={s.underline} onClick={() => c().toggleUnderline().run()} />
       <Tool icon="link" label={s.link ? 'Edit link' : 'Link'} active={s.link} onClick={openLink} />
+      <NameMenu onInsert={(token) => c().insertContent(token).run()} />
       <Sep />
       <Tool icon="format_list_bulleted" label="Bulleted list" active={s.bullet} onClick={() => c().toggleBulletList().run()} />
       <Tool icon="format_list_numbered" label="Numbered list" active={s.ordered} onClick={() => c().toggleOrderedList().run()} />
@@ -444,6 +450,45 @@ function Tool({ icon, label, active, disabled, onClick }: { icon: string; label:
       className={cn('state-layer inline-flex size-10 items-center justify-center rounded-lg disabled:opacity-40', active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
       <Icon name={icon} size={20} />
     </button>
+  );
+}
+
+/** "Name": puts [First name] or [Full name] at the cursor. Each person sees their own name. */
+function NameMenu({ onInsert }: { onInsert: (token: string) => void }) {
+  // Fixed to the viewport, so the editor's rounded (clipped) frame doesn't cut it off. Closes on scroll.
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const close = () => setAt(null);
+  useEffect(() => {
+    if (!at) return;
+    window.addEventListener('scroll', close, { capture: true, once: true });
+    window.addEventListener('resize', close, { once: true });
+    return () => { window.removeEventListener('scroll', close, { capture: true }); window.removeEventListener('resize', close); };
+  }, [at]);
+  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
+    if (at) return close();
+    const r = e.currentTarget.getBoundingClientRect();
+    setAt({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 264)) });
+  }
+  const pick = (token: string) => { close(); onInsert(token); };
+  return (
+    <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && at) { e.stopPropagation(); close(); } }}>
+      <button type="button" onClick={toggle} aria-expanded={!!at} aria-haspopup="true" title="Add the reader’s name"
+        className={cn('state-layer inline-flex h-10 items-center gap-1 rounded-lg px-2 text-label-lg font-semibold', at ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+        <Icon name="person" size={20} /> Name
+      </button>
+      {at && (
+        <div style={at} className="fixed z-30 flex w-64 flex-col rounded-xl border border-outline-variant bg-surface p-1 shadow-lg">
+          {([['[First name]', 'First name', 'Dear Tolu,'], ['[Full name]', 'Full name', 'Dear Tolu Adeyemi,']] as const).map(([token, label, eg]) => (
+            <button key={token} type="button" onClick={() => pick(token)} className="state-layer flex min-h-12 flex-col items-start justify-center rounded-lg px-3 text-left">
+              <span className="text-label-lg font-semibold">{label}</span>
+              <span className="text-body-sm text-on-surface-variant">e.g. “{eg}”</span>
+            </button>
+          ))}
+          <p className="border-t border-outline-variant px-3 py-2 text-body-sm text-on-surface-variant">People without a name on file see “friend”.</p>
+        </div>
+      )}
+    </div>
   );
 }
 

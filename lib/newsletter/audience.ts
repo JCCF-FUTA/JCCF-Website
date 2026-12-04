@@ -17,7 +17,7 @@ async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[
 
 /** Clean up typed one-off addresses: split on commas, spaces or new lines; keep valid ones (max 50). */
 export function parseOneOffs(raw: string | string[]) {
-  const list = (Array.isArray(raw) ? raw : raw.split(/[\s,;]+/)).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const list = (Array.isArray(raw) ? raw : raw.split(/[\s,;]+/)).map((s) => s.replace(/[\u200b-\u200d\u2060\ufeff\u00a0]/g, '').trim().replace(/\.+$/, '').toLowerCase()).filter(Boolean);
   const valid = [...new Set(list.filter((e) => isEmail(e) && e.length <= 254))];
   return { emails: valid.slice(0, MAX_ONE_OFF), invalid: list.filter((e) => !isEmail(e)), tooMany: valid.length > MAX_ONE_OFF };
 }

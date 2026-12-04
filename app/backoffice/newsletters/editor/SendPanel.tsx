@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/Icon';
 import { MAX_ONE_OFF } from '@/lib/newsletter/content';
+import { FALLBACK, usesNames } from '@/lib/newsletter/personalise';
 import { lagosToday, scheduleNote, scheduleProblem } from '@/lib/newsletter/schedule';
 import { audienceInfo, sendNow, sendTest, type AudienceInfo } from '../send-actions';
 import type { SendState } from './CampaignEditor';
@@ -41,7 +42,7 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
     if (s.dirty && !(await s.save())) { setTest({ busy: false, error: 'Couldn’t save the draft first. Check the message at the top of the page.' }); return; }
     if (!id) return;
     const res = await sendTest(id);
-    if (res.ok) { s.markTested(); setTest({ busy: false, ok: `Test sent to ${res.to.join(', ')}. Open it on a phone and check every link.` }); router.refresh(); }
+    if (res.ok) { s.markTested(); setTest({ busy: false, ok: `Test sent to ${res.to.join(', ')}. Open it on a phone and check every link.${res.skipped.length ? ` Skipped ${res.skipped.map((e) => `“${e}”`).join(', ')} in public.executives: not a real address, so fix or delete that row in Supabase.` : ''}` }); router.refresh(); }
     else setTest({ busy: false, error: res.error });
   }
 
@@ -108,13 +109,13 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
       </section>
 
       {confirm && id && info?.ok && (
-        <ConfirmSend id={id} info={info} subject={s.draft.subject} onClose={() => setConfirm(false)} onSent={() => router.refresh()} />
+        <ConfirmSend id={id} info={info} subject={s.draft.subject} named={usesNames(s.draft)} onClose={() => setConfirm(false)} onSent={() => router.refresh()} />
       )}
     </>
   );
 }
 
-function ConfirmSend({ id, info, subject, onClose, onSent }: { id: string; info: Extract<AudienceInfo, { ok: true }>; subject: string; onClose: () => void; onSent: () => void }) {
+function ConfirmSend({ id, info, subject, named, onClose, onSent }: { id: string; info: Extract<AudienceInfo, { ok: true }>; subject: string; named: boolean; onClose: () => void; onSent: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -148,6 +149,12 @@ function ConfirmSend({ id, info, subject, onClose, onSent }: { id: string; info:
           <dd>{later
             ? (info.count > info.cap ? `Up to ${info.cap} at the set time, then up to ${info.cap} each morning` : 'All of it at the set time')
             : info.days > 1 ? `Over ${info.days} days: ${Math.min(info.left, info.count)} now, then up to ${info.cap} each morning` : 'All of it now'}</dd>
+          {named && (<>
+            <dt className="text-on-surface-variant">Names</dt>
+            <dd>{info.unnamed === 0 ? 'Everyone has a name on file'
+              : info.unnamed === info.count ? `Nobody has a name on file, so everyone sees “${FALLBACK}”`
+              : `${info.unnamed} of ${info.count} have no name on file and see “${FALLBACK}”`}</dd>
+          </>)}
         </dl>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-label-lg font-semibold">When</legend>

@@ -17,7 +17,13 @@ export async function readJson(req: Request): Promise<Record<string, unknown> | 
 }
 
 export const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+/**
+ * A plain address email services accept: ASCII, no spaces or invisible characters, no ".." or a dot at
+ * either end of the name part, a real domain. Strict on purpose: Brevo rejects a whole send (every
+ * person in it) over one address it doesn't like, and copied lists often carry hidden characters.
+ */
+const EMAIL = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+export const isEmail = (s: string) => s.length <= 254 && EMAIL.test(s);
 export const isPhone = (s: string) => /^\+?[\d\s()-]{7,20}$/.test(s);
 
 /**

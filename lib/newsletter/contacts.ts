@@ -28,7 +28,8 @@ export function readContactsCsv(text: string): { contacts: Contact[]; rejected: 
   body.slice(0, MAX_IMPORT_ROWS).forEach((cells, i) => {
     const row = first + i;
     const raw = (cells[hasHeader ? emailCol : 0] ?? '').trim();
-    const email = raw.replace(/^mailto:/i, '').toLowerCase();
+    // Copied addresses often carry invisible characters (zero-width or no-break spaces) or a trailing dot.
+    const email = raw.replace(/[\u200b-\u200d\u2060\ufeff\u00a0\s]/g, '').replace(/^mailto:/i, '').replace(/\.+$/, '').toLowerCase();
     const name = nameCol >= 0 ? (cells[nameCol] ?? '').trim().slice(0, 120) || null : null;
     if (!email) return rejected.push({ row, value: cells.join(', ').slice(0, 80), reason: 'No email address' });
     if (!isEmail(email) || email.length > 254) return rejected.push({ row, value: raw.slice(0, 80), reason: 'Not a valid email address' });

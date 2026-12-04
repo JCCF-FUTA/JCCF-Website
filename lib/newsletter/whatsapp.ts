@@ -1,8 +1,10 @@
 import { safeUrl, type DocNode, type Draft, type Mark } from './content';
+import { fillNames } from './personalise';
 
 /**
  * "Copy as WhatsApp text": the same message as plain text WhatsApp understands.
  * *bold*, _italic_, line breaks, every link on its own line, no images. Used in the editor and on sent campaigns.
+ * It goes to a group, so [First name] / [Full name] become “friends” (“Dear [First name],” → “Dear friends,”).
  */
 
 const SITE = 'https://jccffuta.org';
@@ -90,6 +92,8 @@ export function toWhatsApp(d: Draft): string {
     const b = block(n).trim();
     if (b) parts.push(b);
   }
+  const files = (d.content.files ?? []).filter((f) => safeUrl(f.url));
+  if (files.length) parts.push(['*Attached*', ...files.map((f) => `${f.name}:\n${f.url}`)].join('\n'));
   if (d.template === 'announcement') {
     const a = d.content.announcement!;
     const url = safeUrl(a.buttonUrl);
@@ -101,5 +105,5 @@ export function toWhatsApp(d: Draft): string {
     const o = d.signatureOffice;
     parts.push(`In His service,\n${o && o !== 'Household Executive' ? `The ${o}` : 'The Household Executive'}\nJCCF FUTA`);
   }
-  return `${parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+  return `${fillNames(parts.join('\n\n'), null, 'friends').replace(/\n{3,}/g, '\n\n').trim()}\n`;
 }

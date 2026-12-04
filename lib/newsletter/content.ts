@@ -30,8 +30,30 @@ export type AnnouncementFill = Omit<Announcement, 'live'> & { url: string };
 /** YouTube's own thumbnail (the editor preview). Emails use a cropped JPG through Cloudinary when it's set up. */
 export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
 
+/**
+ * A file sent with the message. It's uploaded to Supabase Storage and shown at the end of the email as a
+ * download link (not a real attachment: those make bulk email heavy and more likely to land in spam).
+ */
+export type Attachment = { name: string; url: string; size: number };
+
+/** Files people can attach, by extension, with the label shown in the email. */
+export const FILE_TYPES: Record<string, string> = {
+  pdf: 'PDF', doc: 'Word', docx: 'Word', odt: 'Document', rtf: 'Document', txt: 'Text',
+  xls: 'Excel', xlsx: 'Excel', ods: 'Spreadsheet', csv: 'CSV', ppt: 'PowerPoint', pptx: 'PowerPoint', odp: 'Slides',
+  jpg: 'Image', jpeg: 'Image', png: 'Image', zip: 'ZIP',
+};
+export const FILE_ACCEPT = Object.keys(FILE_TYPES).map((e) => `.${e}`).join(',');
+export const MAX_FILES = 5;
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const fileExt = (name: string) => (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase();
+export const fileLabel = (name: string) => FILE_TYPES[fileExt(name)] ?? 'File';
+export const fileSize = (n: number) =>
+  n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(n >= 10 * 1024 * 1024 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
 export type CampaignContent = {
   doc: DocNode;
+  /** Files shown at the end of the email as download links */
+  files?: Attachment[];
   /** Newsletter: optional dark hero */
   hero?: Hero;
   /** Letter: who signs it (the office is campaigns.signature_office) */
@@ -93,6 +115,10 @@ export function normaliseDraft(row: { template?: string; subject?: string; prehe
       hero: { ...EMPTY_HERO, ...c.hero },
       signerName: c.signerName ?? '',
       announcement: { ...EMPTY_ANNOUNCEMENT, ...c.announcement },
+      files: (Array.isArray(c.files) ? c.files : [])
+        .filter((f): f is Attachment => !!f && typeof f.name === 'string' && typeof f.url === 'string' && /^https:\/\/\S+$/.test(f.url))
+        .map((f) => ({ name: f.name.slice(0, 150), url: f.url, size: Number(f.size) || 0 }))
+        .slice(0, MAX_FILES),
     },
     signatureOffice: (OFFICES as readonly string[]).includes(row.signature_office ?? '') ? (row.signature_office as Office) : null,
     audience: {

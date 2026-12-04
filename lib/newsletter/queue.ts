@@ -2,9 +2,11 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SITE } from '@/lib/site';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { brevoSend, MAX_VERSIONS_PER_CALL } from './brevo-send';
+import { isEmail } from '@/lib/api';
+import { brevoSend, MAX_VERSIONS_PER_CALL, type Version } from './brevo-send';
 import { lagosDay, newsletterConfig } from './config';
 import { REASON_TEXT, type Reason } from './content';
+import { fillNames, hasNameToken, nameParams } from './personalise';
 
 export const unsubscribeUrl = (token: string) => `${SITE.url}/unsubscribe?t=${token}`;
 
@@ -55,42 +57,75 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     }
 
     // Every recipient has a subscriber row (made when the campaign was queued); one without a token
-    // was deleted since, so it isn't sent.
-    const ok = rows.filter((r) => r.unsubscribe_token);
+    // was deleted since, so it isn't sent. An address Brevo would refuse is failed here, not sent:
+    // one bad address makes Brevo refuse the whole batch.
     const orphans = rows.filter((r) => !r.unsubscribe_token);
-    if (orphans.length) {
-      const ids = orphans.map((r) => r.id);
-      await db.rpc('newsletter_release', { p_ids: ids, p_error: 'Removed from subscribers before sending' }); // gives the allowance back
-      await db.from('campaign_recipients').update({ status: 'failed' }).in('id', ids);
-    }
+    const invalid = rows.filter((r) => r.unsubscribe_token && !isEmail(r.email));
+    const ok = rows.filter((r) => r.unsubscribe_token && isEmail(r.email));
+    await failRows(db, orphans.map((r) => r.id), 'Removed from subscribers before sending');
+    await failRows(db, invalid.map((r) => r.id), 'Not a valid email address');
     if (!ok.length) { await finishIfDone(db, campaignId); continue; }
 
     const later = c.scheduled_at && Date.parse(c.scheduled_at) > Date.now() + 120_000 ? (c.scheduled_at as string) : undefined;
-    const res = await brevoSend({
+    const res = await sendSplitting({
       scheduledAt: later,
       subject: c.subject,
       html: c.html_snapshot,
       text: c.text_snapshot ?? '',
       tags: [`campaign:${campaignId}`],
-      versions: ok.map((r) => ({ email: r.email, name: r.name, params: { unsubscribe_url: unsubscribeUrl(r.unsubscribe_token!), reason: REASON_TEXT[r.reason] ?? REASON_TEXT.subscribed } })),
-    });
+    }, ok, (r) => ({
+      email: r.email,
+      name: r.name,
+      params: { unsubscribe_url: unsubscribeUrl(r.unsubscribe_token!), reason: REASON_TEXT[r.reason] ?? REASON_TEXT.subscribed, ...nameParams(r.name) },
+      ...(hasNameToken(c.subject) ? { subject: fillNames(c.subject, r.name) } : {}),
+    }));
 
-    if (!res.ok) {
-      await db.rpc('newsletter_release', { p_ids: ok.map((r) => r.id), p_error: res.error });
+    if (res.sent.length) {
+      await db.rpc('newsletter_mark_sent', { p_ids: res.sent.map((x) => x.row.id), p_message_ids: res.sent.map((x) => x.id) });
+      if (later) await db.from('campaign_recipients').update({ sent_at: later }).in('id', res.sent.map((x) => x.row.id));
+      sent += res.sent.length;
+    }
+    await failRows(db, res.refused.map((r) => r.id), 'Brevo refused this address');
+    if (res.failed.length) {
+      await db.rpc('newsletter_release', { p_ids: res.failed.map((r) => r.id), p_error: res.error });
       await db.from('campaigns').update({ last_error: res.error }).eq('id', campaignId);
       error = res.error;
       break;
     }
-    const ids = res.messageIds.length === ok.length ? res.messageIds : ok.map(() => null);
-    await db.rpc('newsletter_mark_sent', { p_ids: ok.map((r) => r.id), p_message_ids: ids });
-    if (later) await db.from('campaign_recipients').update({ sent_at: later }).in('id', ok.map((r) => r.id));
     await db.from('campaigns').update({ last_error: null }).eq('id', campaignId);
-    sent += ok.length;
     await finishIfDone(db, campaignId);
   }
 
   const { left } = await budgetLeft(db);
   return { sent, batches, left, error };
+}
+
+/** Rows that won't be sent: give the allowance back, then mark them failed with the reason. */
+async function failRows(db: SupabaseClient, ids: number[], why: string) {
+  if (!ids.length) return;
+  await db.rpc('newsletter_release', { p_ids: ids, p_error: why });
+  await db.from('campaign_recipients').update({ status: 'failed', error: why }).in('id', ids);
+}
+
+const REFUSED_ADDRESS = /not valid in to|invalid email|email is not valid/i;
+type Split = { sent: { row: Claimed; id: string | null }[]; refused: Claimed[]; failed: Claimed[]; error?: string };
+
+/**
+ * Send a batch. If Brevo refuses it over an address, send each half separately until the address
+ * (or addresses) it refuses are found, so everyone else still gets the email.
+ */
+async function sendSplitting(base: Omit<Parameters<typeof brevoSend>[0], 'versions'>, rows: Claimed[], version: (r: Claimed) => Version): Promise<Split> {
+  const res = await brevoSend({ ...base, versions: rows.map(version) });
+  if (res.ok) {
+    const ids = res.messageIds.length === rows.length ? res.messageIds : rows.map(() => null);
+    return { sent: rows.map((row, i) => ({ row, id: ids[i] })), refused: [], failed: [] };
+  }
+  if (res.retryable || !REFUSED_ADDRESS.test(res.error)) return { sent: [], refused: [], failed: rows, error: res.error };
+  if (rows.length === 1) return { sent: [], refused: rows, failed: [] };
+  const mid = Math.ceil(rows.length / 2);
+  const a = await sendSplitting(base, rows.slice(0, mid), version);
+  const b = a.failed.length ? { sent: [], refused: [], failed: rows.slice(mid), error: a.error } : await sendSplitting(base, rows.slice(mid), version);
+  return { sent: [...a.sent, ...b.sent], refused: [...a.refused, ...b.refused], failed: [...a.failed, ...b.failed], error: a.error ?? b.error };
 }
 
 /** Mark a campaign sent once nothing is queued or in flight. */
