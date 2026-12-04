@@ -8,10 +8,12 @@
  *     Site photos. The home page uses: "Hero image", "find a fellowship", "watch sermons",
  *     "history", "give". Replace a file (same name) and run this again to change a photo.
  *
- *  2. Fellowship info/Fellowship images/<fellowship>.jpg  →  public/fellowships/photos/<slug>.webp
- *     Name each file after the fellowship: short name ("CYF.jpg") or full name
- *     ("Chapel Youth Fellowship.jpg"). More than one? Add a number: "CYF 2.jpg", "CYF-3.jpg".
- *     The first (un-numbered) photo is the fellowship's main picture.
+ *  2. Fellowship photos  →  public/fellowships/photos/<slug>.webp
+ *     Either a folder per fellowship, named after it, with any number of photos inside (any file names):
+ *       Fellowship info/Fellowship images/LCF/…   (short name, full name, or the name's first word: "ECWA")
+ *     The main picture (cards, page header) is the first landscape photo in the folder; a file whose
+ *     name starts with "cover" or "main" always wins.
+ *     Or single files named after the fellowship: "CYF.jpg", "CYF 2.jpg" (the un-numbered one is the main).
  *
  * Fellowship names come from content/fellowships.csv. Files that match no fellowship are listed.
  */
@@ -58,6 +60,24 @@ function resetDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
+/** Landscape first (they fill cards and headers best), then name order; "cover…"/"main…" files first of all. */
+function coverFirst(dir, files) {
+  const score = (f) => {
+    if (/^(cover|main)\b/i.test(f)) return 0;
+    const { width = 1, height = 1 } = imageSize(path.join(dir, f));
+    return width > height ? 1 : 2;
+  };
+  const scored = files.map((f) => ({ f, s: score(f) }));
+  const best = Math.min(...scored.map((x) => x.s));
+  const i = scored.findIndex((x) => x.s === best);
+  return i > 0 ? [files[i], ...files.filter((_, j) => j !== i)] : files;
+}
+
+const sizes = new Map();
+function imageSize(file) {
+  return sizes.get(file) ?? {};
+}
+
 /* ── fellowships from the sheet ── */
 function readFellowships() {
   const text = fs.readFileSync(path.join(ROOT, 'content', 'fellowships.csv'), 'utf8').replace(/^﻿/, '');
@@ -100,9 +120,27 @@ const run = async () => {
     const plainName = f.name.replace(/\s*\(.*?\)\s*/g, ' ');
     for (const k of [f.shortName, f.name, plainName, `${plainName} ${f.shortName}`, slug]) if (k) index.set(slugify(k), { ...f, slug });
   }
+  // A folder name can also be the first word(s) of the full name ("ECWA" → ECWA Student Ministry), if only one fits.
+  const byFolder = (name) => {
+    const s = slugify(name);
+    if (index.has(s)) return index.get(s);
+    const hits = fellowships.filter((f) => slugify(f.name).startsWith(`${s}-`));
+    return hits.length === 1 ? index.get(slugify(hits[0].name)) : undefined;
+  };
+
   resetDir(OUT_FELLOWSHIP);
   const found = {};
   const unmatched = [];
+  const folders = fs.existsSync(SRC_FELLOWSHIP) ? fs.readdirSync(SRC_FELLOWSHIP, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')) : [];
+  for (const d of folders) {
+    const dir = path.join(SRC_FELLOWSHIP, d.name);
+    const f = byFolder(d.name);
+    if (!f) { unmatched.push(`${d.name}/ (folder)`); continue; }
+    const files = listImages(dir);
+    for (const file of files) sizes.set(path.join(dir, file), await sharp(path.join(dir, file)).rotate().metadata().then((m) => (m.orientation >= 5 ? { width: m.height, height: m.width } : m)));
+    const entry = (found[f.slug] ??= { f, files: [] });
+    entry.files.push(...coverFirst(dir, files).map((file, i) => ({ file: path.join(d.name, file), n: entry.files.length + i + 100 })));
+  }
   for (const file of listImages(SRC_FELLOWSHIP)) {
     const base = path.parse(file).name.trim();
     const numbered = base.match(/^(.*?)[\s_-]*\(?(\d{1,2})\)?$/);

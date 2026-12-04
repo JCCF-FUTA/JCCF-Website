@@ -59,7 +59,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 1. Create a project at sanity.io/manage → note the **Project ID**; dataset `production` → `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET`.
 2. API → CORS origins: add `http://localhost:3000` and `https://jccffuta.org` (allow credentials).
 3. Members: the shared Household account as **Administrator**; anyone else editing content (e.g. the media team) as **Editor**. Only Administrators can publish *Give settings*. Sanity has its own logins, separate from the backoffice list.
-4. API → Webhooks: URL `https://jccffuta.org/api/revalidate`, all document types, create/update/delete, set a secret, and put the same value in `SANITY_REVALIDATE_SECRET`. Published changes then show within a minute.
+4. API → Webhooks: URL `https://www.jccffuta.org/api/revalidate` (with **www**: the bare domain redirects, and webhooks don't follow redirects), all document types, create/update/delete, set a secret, and put the same value in `SANITY_REVALIDATE_SECRET`. Published changes then show within a minute.
 5. API → Tokens → *Add API token*, permission **Editor** → `SANITY_API_WRITE_TOKEN` (server only). The backoffice uses it to edit fellowships and the live banner.
 6. Open `/studio`, fill in **Site settings** and **Give settings**, then add programmes and leaders.
 7. Open `/backoffice/fellowships` and press **Copy all into Sanity** once. That copies `content/fellowships.csv` with logos and photos. From then on, fellowships are added and edited at `/backoffice/fellowships`.
@@ -113,7 +113,7 @@ Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (
 7. First send: write a message → **Send a test** (it goes to the backoffice accounts). Open the test on a phone and press its **Unsubscribe** link: it must open `jccffuta.org/unsubscribe?t=test` ("This link is from a test email"). If it shows `{{params…}}` instead, stop and tell the developer.
 
 8. **Tracking (delivered, estimated views, clicks, bounces).** Make a long random string (for example `openssl rand -hex 32`) and save it as `BREVO_WEBHOOK_SECRET` in Vercel and `.env.local`. Then in Brevo: Transactional → Settings → **Webhook** → *Add a new webhook*:
-   - URL: `https://jccffuta.org/api/webhooks/brevo?token=` followed by the same string
+   - URL: `https://www.jccffuta.org/api/webhooks/brevo?token=` followed by the same string
    - Events: tick **Sent, Delivered, Opened, First opening, Clicked, Soft bounce, Hard bounce, Invalid email, Deferred, Complaint (spam), Unsubscribed, Blocked, Error**
    - Save, then send a test from the backoffice: the webhook's log in Brevo should show `200`. A `401` means the token in the URL doesn't match `BREVO_WEBHOOK_SECRET`; a `503` means the variable isn't set in Vercel yet (redeploy after adding it).
 9. Check that open and click tracking is on for transactional email (Transactional → Settings → *Tracking*: both ticked). Opens are shown as **Estimated views**: Apple Mail and some image proxies open every email by themselves, and some apps block the count. Clicks, deliveries, bounces and unsubscribes are exact.
@@ -164,7 +164,7 @@ A Sermon or Gallery album can show one Telegram channel post. In the Studio, fil
 ## 10. Paystack (online giving)
 
 1. Apply with the JCCF registration documents (see the PRD risks). Put the **secret key** in `PAYSTACK_SECRET_KEY`.
-2. Settings → API Keys & Webhooks → webhook URL `https://jccffuta.org/api/give/webhook`. Each successful charge is recorded in Supabase `payments`.
+2. Settings → API Keys & Webhooks → webhook URL `https://www.jccffuta.org/api/give/webhook`. Each successful charge is recorded in Supabase `payments`.
 3. Givers return to `/give/thanks`, which verifies the payment on the server.
 
 ## 11. Backups (weekly, encrypted, private repo)

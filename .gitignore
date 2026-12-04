@@ -12,3 +12,6 @@ next-env.d.ts
 npm-debug.log*
 # duplicate download of DESIGN.md
 DESIGN (1).md
+
+# Raw messages from fellowships (internal reports, account numbers): kept locally, not published
+Fellowship info/Original messages/

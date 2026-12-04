@@ -9,7 +9,10 @@
     "typecheck": "tsc --noEmit",
     "theme": "node generate-theme.mjs",
     "icons": "node scripts/build-icons.mjs",
-    "photos": "node scripts/build-photos.mjs"
+    "photos": "node scripts/build-photos.mjs",
+    "fellowships": "node scripts/build-fellowships.mjs",
+    "predev": "node scripts/build-fellowships.mjs",
+    "prebuild": "node scripts/build-fellowships.mjs"
   },
   "devDependencies": {
     "@material-symbols/svg-400": "^0.49.0",

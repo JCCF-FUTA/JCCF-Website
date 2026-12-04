@@ -5,7 +5,7 @@ import { parseBody } from 'next-sanity/webhook';
 
 /**
  * Sanity webhook → on-demand revalidation (PRD F1: changes live within 60 s).
- * Sanity → API → Webhooks: URL https://jccffuta.org/api/revalidate, trigger on create/update/delete,
+ * Sanity → API → Webhooks: URL https://www.jccffuta.org/api/revalidate, trigger on create/update/delete,
  * secret = SANITY_REVALIDATE_SECRET.
  */
 export async function POST(req: NextRequest) {
