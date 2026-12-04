@@ -211,7 +211,7 @@ Durations (CSS vars `--md-dur-*`): short 50–200ms (hover, press, chip), medium
 | M6 | **Pinned horizontal scroll** | Mission section pins; cards travel horizontally as the user scrolls; progress bar fills | Vision & mission | **No** — swipe carousel with scroll-snap |
 | M7 | **Parallax** | Background image `yPercent -12→12` scrubbed | Hero, photo bands, give band | **No** |
 | M8 | **Marquee** | Fellowship names scroll endlessly (40s), pause on hover/focus | Fellowships strip | Yes |
-| M9 | **Smart header** | Transparent over hero; solid `surface/85 + backdrop-blur` + elev-2 after 80px; hides on scroll down, returns on scroll up (300ms) | Header | Yes |
+| M9 | **Smart header** | Transparent over hero; solid `surface/85 + backdrop-blur` + elev-2 after 80px; stays fixed at the top (Dec 2026: no longer hides on scroll down) | Header | Yes |
 | M10 | **Card hover** | Lift 4px, image scale 1.05, arrow nudges 4px right, 300ms standard | All cards | Hover devices only |
 | M11 | **Underline sweep** | `scaleX 0→1` red bar under the highlighted word, 600ms | Titles, active nav | Yes |
 | M12 | **Live pulse** | Red dot with expanding ring, 1.6s loop | Live badge, live banner | Yes |

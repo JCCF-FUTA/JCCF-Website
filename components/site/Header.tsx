@@ -14,13 +14,11 @@ import { LiveBanner } from './LiveBanner';
 
 type Socials = SiteSettings['socials'];
 
-/** Top app bar + live banner + navigation drawer (DESIGN §C01, C02, C24; motion M9). */
+/** Top app bar + live banner + navigation drawer (DESIGN §C01, C02, C24). Always stays at the top; turns solid once scrolled. */
 export function Header({ live, socials }: { live: LiveStatus; socials: Socials }) {
   const pathname = usePathname();
   const [solid, setSolid] = useState(false);
-  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
-  const lastY = useRef(0);
 
   useEffect(() => {
     let ticking = false;
@@ -28,11 +26,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
-        const y = window.scrollY;
-        setSolid(y > 80);
-        setHidden(y > 240 && y > lastY.current + 4);
-        if (y < lastY.current - 4 || y < 240) setHidden(false);
-        lastY.current = y;
+        setSolid(window.scrollY > 80);
         ticking = false;
       });
     };
@@ -48,12 +42,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
 
   return (
     <>
-      <div
-        className={cn(
-          'fixed inset-x-0 top-0 z-50 transition-transform duration-300',
-          hidden && !open ? '-translate-y-full ease-emphasized-accelerate' : 'translate-y-0 ease-emphasized-decelerate',
-        )}
-      >
+      <div className="fixed inset-x-0 top-0 z-50">
         {live.live && <LiveBanner title={live.title} />}
         <header
           className={cn(

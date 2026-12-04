@@ -335,7 +335,7 @@ History: MFMCF FUTA celebrated its 25th anniversary from 30 June to 6 July 2025.
 Meetings:
 - Sunday 8:00 AM
 - Tuesday 6:00 PM
-- Friday 6:00 PM
+- Thursday 6:00 PM
 - Saturday 7:00 AM Power Must Change Hands (first Saturday of the month)
 Venue: Eagles Auditorium, FUTA Northgate
 Phone: +234 906 418 6783
