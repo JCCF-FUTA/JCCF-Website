@@ -53,7 +53,7 @@ export type TestResult = { ok: true; to: string[]; skipped: string[] } | Fail;
 
 /**
  * Send the current version to every backoffice account (public.executives), subject prefixed [TEST].
- * Sending for real is allowed only while the draft is exactly what was tested.
+ * Optional: the editor says whether this exact version was tested, but sending doesn't require it.
  */
 export async function sendTest(id: string): Promise<TestResult> {
   const admin = await getAdmin();
@@ -121,7 +121,6 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
   if (error) return { ok: false, error: error.message };
   if (!c || !['draft', 'test_sent'].includes(c.status)) return { ok: false, error: 'This message has already been sent.' };
   const d = normaliseDraft(c);
-  if (c.status !== 'test_sent' || c.test_hash !== draftHash(d)) return { ok: false, error: 'Send a test of this version first. Any change after a test needs a new test.' };
   if (!d.subject.trim()) return { ok: false, error: 'Write a subject first.' };
   if (!docText(d.content.doc).trim() && d.template !== 'announcement') return { ok: false, error: 'The message is empty.' };
 
@@ -131,7 +130,7 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
   } catch (e) {
     return { ok: false, error: `Couldn’t build the recipient list: ${(e as Error).message}` };
   }
-  if (!people.length) return { ok: false, error: 'Nobody to send to. Choose who gets it.' };
+  if (!people.length) return { ok: false, error: 'Nobody to send to. Under “Who gets it”, tick an email list or add addresses.' };
   if (typedCount !== people.length) return { ok: false, error: `The list now has ${people.length} people. Type ${people.length} to confirm.` };
 
   const { socials } = await getSiteSettings();
@@ -145,11 +144,11 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
     );
     if (e) return { ok: false, error: `Couldn’t queue the recipients: ${e.message}` };
   }
-  // Only one click wins: the update matches only while the campaign is still 'test_sent'.
+  // Only one click wins: the update matches only while the campaign is still a draft (tested or not).
   const { data: started } = await db.from('campaigns').update({
     status: at ? 'scheduled' : 'sending', scheduled_at: at, html_snapshot: html, text_snapshot: text, total_recipients: people.length,
     sent_started_at: at ? null : new Date().toISOString(), last_error: null,
-  }).eq('id', id).eq('status', 'test_sent').select('id');
+  }).eq('id', id).in('status', ['draft', 'test_sent']).select('id');
   if (!started?.length) return { ok: false, error: 'This message is already sending.' };
 
   // Now, or a schedule for later today: hand the first batch over straight away (Brevo holds a scheduled one).

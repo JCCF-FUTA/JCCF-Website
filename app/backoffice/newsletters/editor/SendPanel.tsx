@@ -49,11 +49,23 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
   const count = info?.ok ? info.count : null;
   const why = !id ? 'Preview: sending needs Supabase.'
     : !canSend ? 'Sending needs Brevo (BREVO_API_KEY).'
-    : s.dirty ? 'Save your changes, then send a test.'
-    : !s.tested ? 'Send a test of this version first.'
-    : count === 0 ? 'Choose who gets it.'
+    : count === 0 ? (a.subscribers && !a.lists.length && !a.emails.length
+      ? 'Nobody to send to: there are no active newsletter subscribers yet. Under “Who gets it”, tick an email list or add addresses.'
+      : 'Nobody to send to. Under “Who gets it”, tick an email list or add addresses.')
     : count == null ? 'Counting recipients…'
     : '';
+  const [opening, setOpening] = useState(false);
+
+  // Unsaved changes are saved first, so what's sent is exactly what's on screen.
+  async function onSend() {
+    if (s.dirty) {
+      setOpening(true);
+      const saved = await s.save();
+      setOpening(false);
+      if (!saved) { setTest({ busy: false, error: 'Couldn’t save the draft. Check the message at the top of the page.' }); return; }
+    }
+    setConfirm(true);
+  }
 
   return (
     <>
@@ -89,33 +101,33 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
-        <h2 className="text-title-md font-semibold">Test, then send</h2>
-        <p className="text-body-md text-on-surface-variant">The test goes to the backoffice accounts with “[TEST]” in the subject. Any change after a test needs a new one.</p>
+        <h2 className="text-title-md font-semibold">Send</h2>
+        <p className="text-body-md text-on-surface-variant">Optional: send a test first. It goes to the backoffice accounts with “[TEST]” in the subject, so you can check it on a phone.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onTest} disabled={test.busy || !canSend}
             className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold disabled:opacity-50">
             <Icon name={test.busy ? 'progress_activity' : 'forward_to_inbox'} size={20} className={test.busy ? 'animate-spin' : undefined} />
             {s.tested ? 'Send another test' : 'Send a test'}
           </button>
-          <button type="button" onClick={() => setConfirm(true)} disabled={!!why}
+          <button type="button" onClick={onSend} disabled={!!why || opening}
             className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
-            <Icon name="send" size={20} /> Send{count ? ` to ${count}` : ''}…
+            <Icon name={opening ? 'progress_activity' : 'send'} size={20} className={opening ? 'animate-spin' : undefined} /> Send{count ? ` to ${count}` : ''}…
           </button>
         </div>
-        {why && <p className="text-body-sm text-on-surface-variant">{why}</p>}
+        {why && <p className="text-body-md text-on-surface-variant">{why}</p>}
         {s.tested && !s.dirty && <p className="flex items-center gap-1.5 text-body-md text-[#0b5a28]"><Icon name="check_circle" size={20} /> This version has been tested.</p>}
         {test.ok && <p role="status" className="text-body-md">{test.ok}</p>}
         {test.error && <p role="alert" className="text-body-md text-error">{test.error}</p>}
       </section>
 
       {confirm && id && info?.ok && (
-        <ConfirmSend id={id} info={info} subject={s.draft.subject} named={usesNames(s.draft)} onClose={() => setConfirm(false)} onSent={() => router.refresh()} />
+        <ConfirmSend id={id} info={info} subject={s.draft.subject} named={usesNames(s.draft)} tested={s.tested} onClose={() => setConfirm(false)} onSent={() => router.refresh()} />
       )}
     </>
   );
 }
 
-function ConfirmSend({ id, info, subject, named, onClose, onSent }: { id: string; info: Extract<AudienceInfo, { ok: true }>; subject: string; named: boolean; onClose: () => void; onSent: () => void }) {
+function ConfirmSend({ id, info, subject, named, tested, onClose, onSent }: { id: string; info: Extract<AudienceInfo, { ok: true }>; subject: string; named: boolean; tested: boolean; onClose: () => void; onSent: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -149,6 +161,8 @@ function ConfirmSend({ id, info, subject, named, onClose, onSent }: { id: string
           <dd>{later
             ? (info.count > info.cap ? `Up to ${info.cap} at the set time, then up to ${info.cap} each morning` : 'All of it at the set time')
             : info.days > 1 ? `Over ${info.days} days: ${Math.min(info.left, info.count)} now, then up to ${info.cap} each morning` : 'All of it now'}</dd>
+          <dt className="text-on-surface-variant">Test</dt>
+          <dd>{tested ? 'This version was tested' : 'Not tested (optional)'}</dd>
           {named && (<>
             <dt className="text-on-surface-variant">Names</dt>
             <dd>{info.unnamed === 0 ? 'Everyone has a name on file'
