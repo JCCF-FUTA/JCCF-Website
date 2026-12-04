@@ -44,13 +44,14 @@ export const viewport: Viewport = {
 
 /**
  * Runs before paint: enables motion start states only when motion is allowed (DESIGN §8.4). If the motion script hasn't
- * started within 2.5 s (slow network), content is simply shown.
+ * started within 2.5 s (slow network), content is simply shown. It adds a class to <html> before React loads, hence
+ * suppressHydrationWarning on that one element (it only covers its own attributes, not the tree).
  */
 const headScript = `(function(){try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){var h=document.documentElement;h.classList.add('js-motion');setTimeout(function(){if(!window.__jccfMotion)h.classList.remove('js-motion')},2500)}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-NG" className={`${anton.variable} ${jakarta.variable}`}>
+    <html lang="en-NG" className={`${anton.variable} ${jakarta.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: headScript }} />
       </head>
