@@ -7,10 +7,10 @@ import { Notice } from '../../ui';
 import { Budget } from '../Budget';
 import { subscriberCounts } from '../data';
 import { EditorScreen } from '../editor/EditorScreen';
-import { CampaignDetail, type CampaignRow } from './CampaignDetail';
+import { CampaignDetail, type CampaignRow, type DetailSearch } from './CampaignDetail';
 
 /** One campaign: the editor while it's a draft, then its sending progress and what went out. */
-export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<DetailSearch> }) {
   const { id } = await params;
   const { sb } = await requireExecutive();
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -18,7 +18,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   if (error) return <Notice tone="warn" title="This message couldn’t be loaded">{error.message}</Notice>;
   if (!c) notFound();
 
-  if (c.status !== 'draft' && c.status !== 'test_sent') return <CampaignDetail c={c as CampaignRow} sb={sb} />;
+  if (c.status !== 'draft' && c.status !== 'test_sent') return <CampaignDetail c={c as CampaignRow} sb={sb} search={await searchParams} />;
 
   const draft = normaliseDraft(c);
   const [{ total }, aud] = await Promise.all([

@@ -17,6 +17,8 @@ export const integrations = {
   resend: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM),
   /** Brevo delivers the newsletters written in /backoffice/newsletters (transactional API) */
   brevo: Boolean(process.env.BREVO_API_KEY),
+  /** Delivery, views and clicks from Brevo's webhook (/api/webhooks/brevo?token=…) */
+  brevoWebhook: Boolean(process.env.BREVO_WEBHOOK_SECRET),
   /** Optional: also keep a copy of the subscriber list in a Brevo contact list */
   brevoList: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_LIST_ID),
   /** Image uploads in the newsletter editor */

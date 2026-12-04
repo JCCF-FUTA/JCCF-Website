@@ -36,7 +36,7 @@ Other scripts: `npm run build`, `npm run typecheck`, `npm run theme -- "#FA0404"
 
 ## Setting up the services
 
-Step by step in **[SETUP.md](SETUP.md)**: domain and Cloudflare (DNS, Email Routing, Turnstile), Vercel, Sanity, Supabase (run migrations `0001` to `0004` in order), Resend, Brevo, YouTube, Cloudinary, Telegram, Paystack and weekly backups. Every variable is listed in `.env.example`.
+Step by step in **[SETUP.md](SETUP.md)**: domain and Cloudflare (DNS, Email Routing, Turnstile), Vercel, Sanity, Supabase (run migrations `0001` to `0005` in order), Resend, Brevo, YouTube, Cloudinary, Telegram, Paystack and weekly backups. Every variable is listed in `.env.example`.
 
 ---
 

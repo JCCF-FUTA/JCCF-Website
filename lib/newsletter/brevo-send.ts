@@ -50,7 +50,9 @@ export async function brevoSend({ subject, html, text, versions, tags }: { subje
     }
     if (res.ok) {
       const json = (await res.json().catch(() => ({}))) as { messageId?: string; messageIds?: string[] };
-      return { ok: true, messageIds: json.messageIds ?? (json.messageId ? [json.messageId] : []) };
+      // Stored without the <> Brevo puts around them, to match its webhooks' "message-id".
+      const ids = json.messageIds ?? (json.messageId ? [json.messageId] : []);
+      return { ok: true, messageIds: ids.map((id) => id.replace(/^<|>$/g, '')) };
     }
     const detail = (await res.text().catch(() => '')).slice(0, 300);
     const retryable = res.status === 429 || res.status >= 500;

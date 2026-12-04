@@ -6,22 +6,26 @@ import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { createCampaign } from './actions';
 import { Budget } from './Budget';
 import { subscriberCounts } from './data';
-import { STATUS } from './status';
+import { EMPTY_STATS, pct, STATS_COLUMNS, STATUS, type Stats } from './status';
 
 type Row = { id: string; subject: string; template: Template; status: string; created_at: string; updated_at: string; sent_started_at: string | null; total_recipients: number | null };
-type Stats = { campaign_id: string; sent: number; waiting: number; failed: number };
 
 /** Every newsletter, letter and announcement: drafts first, then the sent history. */
-export default async function NewslettersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+const field = 'h-10 rounded-lg border border-outline bg-surface px-3 text-body-md text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px]';
+
+export default async function NewslettersPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string }> }) {
   const { sb, preview } = await requireExecutive();
-  const { error: createError } = await searchParams;
+  const { error: createError, status: rawStatus } = await searchParams;
+  const status = rawStatus && rawStatus in STATUS ? rawStatus : '';
+  let cq = sb?.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients');
+  if (cq && status) cq = cq.eq('status', status);
   const [{ total }, res] = await Promise.all([
     subscriberCounts(sb),
-    sb ? sb.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients').order('created_at', { ascending: false }).limit(100) : null,
+    cq ? cq.order('created_at', { ascending: false }).limit(100) : null,
   ]);
   const rows = (res?.data ?? []) as Row[];
   const started = rows.filter((c) => c.sent_started_at).map((c) => c.id);
-  const statsRes = sb && started.length ? await sb.from('campaign_stats').select('campaign_id, sent, waiting, failed').in('campaign_id', started) : null;
+  const statsRes = sb && started.length ? await sb.from('campaign_stats').select(STATS_COLUMNS).in('campaign_id', started) : null;
   const stats = new Map(((statsRes?.data ?? []) as Stats[]).map((s) => [s.campaign_id, s]));
 
   return (
@@ -35,14 +39,28 @@ export default async function NewslettersPage({ searchParams }: { searchParams: 
       {res?.error && <Notice tone="warn" title="Messages couldn’t be loaded">{res.error.message}. Run <code>supabase/migrations/0003_newsletter_tool.sql</code> in the Supabase SQL editor.</Notice>}
       {createError && <Notice tone="warn" title="Couldn’t start a new message">{createError}</Notice>}
 
-      {!rows.length ? (
+      <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter messages">
+        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+          Status
+          <select name="status" defaultValue={status} className={field}>
+            <option value="">All messages</option>
+            {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l.label}</option>)}
+          </select>
+        </label>
+        <AdminButton icon="filter_list" variant="outlined">Filter</AdminButton>
+        {status && <AdminButton href="/backoffice/newsletters" variant="text">Clear</AdminButton>}
+      </form>
+
+      {!rows.length && status ? (
+        <Empty>No {STATUS[status].label.toLowerCase()} messages.</Empty>
+      ) : !rows.length ? (
         <Empty>{preview ? 'Preview: messages appear here once Supabase is connected. “New message” opens the editor to try.' : 'No messages yet. Press “New message” to write the first one.'}</Empty>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface">
           <table className="w-full text-left text-body-md">
             <thead>
               <tr className="border-b border-outline-variant text-on-surface-variant">
-                {['Subject', 'Template', 'Status', 'Date', 'Sent'].map((h) => <th key={h} className="p-3 font-semibold">{h}</th>)}
+                {['Subject', 'Template', 'Status', 'Date', 'Sent', 'Delivered', 'Est. views', 'Clicked', 'Bounced', 'Unsubscribed'].map((h) => <th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -53,6 +71,7 @@ export default async function NewslettersPage({ searchParams }: { searchParams: 
                   <td className="p-3"><StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill></td>
                   <td className="p-3 whitespace-nowrap">{when(c.sent_started_at ?? c.updated_at)}</td>
                   <td className="p-3 whitespace-nowrap tabular-nums"><SentCell total={c.total_recipients} s={stats.get(c.id)} /></td>
+                  <Rates s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} />
                 </tr>
               ))}
             </tbody>
@@ -72,6 +91,22 @@ function SentCell({ total, s }: { total: number | null; s?: Stats }) {
     <>
       {sent === total ? sent : <>{sent} <span className="text-on-surface-variant">of {total}</span></>}
       {extra && <span className="block text-body-sm text-on-surface-variant">{extra}</span>}
+    </>
+  );
+}
+
+/** Delivered, estimated views and clicks as a share of what was delivered (or sent); bounces and unsubscribes of what was sent. */
+function Rates({ s }: { s?: Omit<Stats, 'campaign_id'> }) {
+  if (!s || !s.sent) return <>{[0, 1, 2, 3, 4].map((i) => <td key={i} className="p-3 text-on-surface-variant">–</td>)}</>;
+  const base = s.delivered || s.sent;
+  const cell = (v: string, sub?: string) => <td className="p-3 whitespace-nowrap tabular-nums">{v}{sub && <span className="block text-body-sm text-on-surface-variant">{sub}</span>}</td>;
+  return (
+    <>
+      {cell(pct(s.delivered, s.sent))}
+      {cell(pct(s.views, base))}
+      {cell(pct(s.clickers, base), s.clicks ? `${s.clicks} click${s.clicks === 1 ? '' : 's'}` : undefined)}
+      {cell(String(s.bounced))}
+      {cell(String(s.unsubscribed))}
     </>
   );
 }

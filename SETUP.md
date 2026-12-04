@@ -69,7 +69,7 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 The backoffice (`/backoffice`) has no passwords. People sign in **with Google**, and only Google accounts listed in the Supabase table `public.executives` get in. That table is the only list: the emails are never written in the code. Today it holds three accounts: the **shared JCCF FUTA Household Google account**, the **official PRO Google account** (it passes from PRO to PRO; never a personal account), and the **developer's**. Everyone on the list sees everything (there are no roles). Anyone else who signs in with Google sees "This account isn't on the list".
 
 **a. Database**
-1. Create a project (free) → **SQL Editor** → **New query** → paste all of `supabase/migrations/0001_init.sql` → **Run**. Then a new query with `0002_newsletters.sql` → **Run**, another with `0003_newsletter_tool.sql` → **Run**, and another with `0004_grants.sql` → **Run**. In that order. `0003` and later are safe to run again. If a backoffice page says “permission denied for table …”, run `0004_grants.sql` (newer Supabase projects don’t give the API access to new tables by default; row-level security still limits every table to executives).
+1. Create a project (free) → **SQL Editor** → **New query** → paste all of `supabase/migrations/0001_init.sql` → **Run**. Then a new query with `0002_newsletters.sql` → **Run**, another with `0003_newsletter_tool.sql` → **Run**, and another with `0004_grants.sql` → **Run**, then `0005_newsletter_tracking.sql` → **Run**. In that order. `0003` and later are safe to run again. If a backoffice page says “permission denied for table …”, run `0004_grants.sql` (newer Supabase projects don’t give the API access to new tables by default; row-level security still limits every table to executives).
 2. Project Settings → API Keys → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`) and `SUPABASE_SECRET_KEY` (`sb_secret_…`, server only). Older projects' `anon` and `service_role` keys also work, as `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
 
 **b. Google sign-in** (do this signed in to Google as the shared Household account, so the setup stays with JCCF)
@@ -112,7 +112,13 @@ Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (
 6. Optional: `BREVO_LIST_ID`. Only if you also want Brevo to keep a copy of the subscriber list (Contacts → Lists → the list's ID). Sending doesn't use it.
 7. First send: write a message → **Send a test** (it goes to the backoffice accounts). Open the test on a phone and press its **Unsubscribe** link: it must open `jccffuta.org/unsubscribe?t=test` ("This link is from a test email"). If it shows `{{params…}}` instead, stop and tell the developer.
 
-Each email's footer has the person's own unsubscribe link (`/unsubscribe`). Unsubscribed, bounced and spam-marked addresses are never emailed again.
+8. **Tracking (delivered, estimated views, clicks, bounces).** Make a long random string (for example `openssl rand -hex 32`) and save it as `BREVO_WEBHOOK_SECRET` in Vercel and `.env.local`. Then in Brevo: Transactional → Settings → **Webhook** → *Add a new webhook*:
+   - URL: `https://jccffuta.org/api/webhooks/brevo?token=` followed by the same string
+   - Events: tick **Sent, Delivered, Opened, First opening, Clicked, Soft bounce, Hard bounce, Invalid email, Deferred, Complaint (spam), Unsubscribed, Blocked, Error**
+   - Save, then send a test from the backoffice: the webhook's log in Brevo should show `200`. A `401` means the token in the URL doesn't match `BREVO_WEBHOOK_SECRET`; a `503` means the variable isn't set in Vercel yet (redeploy after adding it).
+9. Check that open and click tracking is on for transactional email (Transactional → Settings → *Tracking*: both ticked). Opens are shown as **Estimated views**: Apple Mail and some image proxies open every email by themselves, and some apps block the count. Clicks, deliveries, bounces and unsubscribes are exact.
+
+Each email's footer has the person's own unsubscribe link (`/unsubscribe`). Unsubscribed, bounced and spam-marked addresses are never emailed again; a hard bounce or a spam report through the webhook marks the address automatically.
 
 ## 7. YouTube (video sermons)
 
