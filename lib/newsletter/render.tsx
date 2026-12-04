@@ -1,7 +1,7 @@
 import 'server-only';
 import { Body, Head, Html, Preview, render } from '@react-email/components';
 import { SITE } from '@/lib/site';
-import { OFFICES, REASON_TEXT, safeUrl, type DocNode, type Draft, type Mark } from './content';
+import { OFFICES, REASON_TEXT, safeUrl, youtubeThumb, type DocNode, type Draft, type Mark } from './content';
 
 /**
  * Turns a campaign (TipTap JSON + template fields) into email HTML and plain text, matching
@@ -31,6 +31,16 @@ type Tone = 'light' | 'dark';
 
 /** Brevo reads {{ }} and {% %} as template code: break them up in anything a person typed. */
 const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
+
+/**
+ * Sermon thumbnail as a 16:9 JPG. Through Cloudinary "fetch" when it's set up (crops YouTube's black bars);
+ * otherwise YouTube's own image. Cloudinary must allow fetched URLs (SETUP.md §8).
+ */
+function sermonThumb(id: string) {
+  const yt = youtubeThumb(id);
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  return cloud ? `https://res.cloudinary.com/${encodeURIComponent(cloud)}/image/fetch/c_fill,ar_16:9,w_640,q_auto,f_jpg/${yt}` : yt;
+}
 
 const dateLong = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 const monthYear = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', month: 'long', year: 'numeric' }).format(d);
@@ -150,6 +160,58 @@ function Block({ n, tone, x }: { n: DocNode; tone: Tone; x: number }) {
           </td>
         </tr></tbody></table>
       ));
+    }
+    case 'programmeCard': {
+      const a = n.attrs ?? {};
+      const href = safeUrl(a.url);
+      if (!a.title) return null;
+      return row(pad(0, 12), (
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ border: `1px solid ${tone === 'dark' ? C.darkRule : C.line}`, borderRadius: 16 }}><tbody><tr>
+          <td width={84} valign="top" style={{ padding: '16px 0 16px 16px' }}>
+            <table role="presentation" cellPadding={0} cellSpacing={0} border={0} style={{ background: C.red, borderRadius: 12 }}><tbody><tr>
+              <td align="center" style={{ width: 68, padding: '10px 0' }}>
+                <div style={{ fontFamily: DISPLAY, fontSize: 28, lineHeight: '30px', color: C.white }}>{clean(String(a.day ?? ''))}</div>
+                <div style={{ fontFamily: TEXT, fontSize: 11, lineHeight: '14px', letterSpacing: '1px', color: C.white, textTransform: 'uppercase', fontWeight: 700 }}>{clean(String(a.month ?? ''))}</div>
+              </td>
+            </tr></tbody></table>
+          </td>
+          <td valign="top" style={{ padding: '16px 16px 16px 14px', fontFamily: TEXT }}>
+            <div style={{ fontSize: 17, lineHeight: '24px', fontWeight: 700, color: tone === 'dark' ? C.white : C.ink }}>{clean(String(a.title))}</div>
+            {a.line ? <div style={{ fontSize: 14, lineHeight: '21px', color: tone === 'dark' ? C.grey : C.muted, paddingTop: 2 }}>{clean(String(a.line))}</div> : null}
+            {href && <div style={{ paddingTop: 10 }}><a href={href} style={{ fontSize: 14, fontWeight: 700, color: tone === 'dark' ? C.white : C.red, textDecoration: 'none' }}>See details →</a></div>}
+          </td>
+        </tr></tbody></table>
+      ));
+    }
+    case 'sermonCard': {
+      const a = n.attrs ?? {};
+      const href = safeUrl(a.url);
+      const audio = safeUrl(a.audioUrl);
+      const id = /^[\w-]{6,20}$/.test(String(a.youtubeId ?? '')) ? String(a.youtubeId) : '';
+      if (!a.title) return null;
+      const title = clean(String(a.title));
+      const link = { color: tone === 'dark' ? C.white : C.red, fontWeight: 700, textDecoration: 'none' } as const;
+      const thumb = id && (
+        <img src={sermonThumb(id)} width={600 - 2 * x} alt={`Watch: ${title}`} style={{ display: 'block', width: '100%', maxWidth: 600 - 2 * x, height: 'auto', border: 0, borderRadius: 16 }} />
+      );
+      return (
+        <>
+          {thumb && row(pad(0, 8), href ? <a href={href} style={{ display: 'block', textDecoration: 'none' }}>{thumb}</a> : thumb)}
+          {row(pad(4, 20), (
+            <>
+              <div style={{ fontSize: 17, lineHeight: '24px', fontWeight: 700, color: tone === 'dark' ? C.white : C.ink }}>{title}</div>
+              {(a.preacher || a.duration) ? <div style={{ fontSize: 14, lineHeight: '21px', color: tone === 'dark' ? C.grey : C.muted, paddingTop: 2 }}>{clean([a.preacher, a.duration].filter(Boolean).join(' · '))}</div> : null}
+              {(href || audio) && (
+                <div style={{ fontSize: 14, lineHeight: '21px', paddingTop: 6 }}>
+                  {href && <a href={href} style={link}>▶&nbsp;Watch</a>}
+                  {href && audio && <span style={{ color: tone === 'dark' ? C.grey : C.muted }}> · </span>}
+                  {audio && <a href={audio} style={link}>Listen to audio</a>}
+                </div>
+              )}
+            </>
+          ), { fontFamily: TEXT })}
+        </>
+      );
     }
     case 'giveBlock':
       return (

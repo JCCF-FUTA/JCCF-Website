@@ -143,6 +143,8 @@ Free plan, no card: **25 credits a month**, shared between storage and delivery 
 
 The sermon page plays the file with the browser's own player (nothing downloads until someone presses play) and has a *Download MP3* button.
 
+**Sermon cards in newsletters.** The editor's *Sermon* block shows the YouTube thumbnail, cropped to 16:9 as a JPG through Cloudinary's *fetch* feature. In Settings → Security, make sure **Fetched URL** is not ticked under *Restricted media types* (and, if *Allowed fetch domains* is filled in, add `i.ytimg.com`). If fetch is blocked, the email shows a broken image: send a test after the first sermon card.
+
 ## 9. Telegram (optional)
 
 A Sermon or Gallery album can show one Telegram channel post. In the Studio, fill *Telegram post* with the part after `t.me/` in the post's link, e.g. `jccffuta/123`. Never paste a Telegram file download link: they expire.

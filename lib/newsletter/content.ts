@@ -20,6 +20,16 @@ export type DocNode = { type: string; attrs?: Record<string, unknown>; content?:
 export type Hero = { headline: string; highlight: string; subline: string; imageUrl: string; imageAlt: string };
 export type Announcement = { weekday: string; date: string; title: string; time: string; venue: string; live: string; buttonLabel: string; buttonUrl: string };
 
+/** Programme block: copied from Sanity when inserted (date block, title, "date · time · venue", link). */
+export type ProgrammeCard = { slug: string; title: string; day: string; month: string; line: string; url: string };
+/** Sermon block: thumbnail from YouTube, title, preacher, length, "Listen to audio" when there is audio. */
+export type SermonCard = { title: string; preacher: string; duration: string; youtubeId: string; url: string; audioUrl: string };
+/** What "Fill from a programme" puts into an announcement. */
+export type AnnouncementFill = Omit<Announcement, 'live'> & { url: string };
+
+/** YouTube's own thumbnail (the editor preview). Emails use a cropped JPG through Cloudinary when it's set up. */
+export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+
 export type CampaignContent = {
   doc: DocNode;
   /** Newsletter: optional dark hero */
@@ -111,5 +121,6 @@ export function docText(n: DocNode): string {
   if (n.text) return n.text;
   if (n.type === 'scripture') return `${n.attrs?.text ?? ''} ${n.attrs?.reference ?? ''}`;
   if (n.type === 'emailButton') return String(n.attrs?.label ?? '');
+  if (n.type === 'programmeCard' || n.type === 'sermonCard') return String(n.attrs?.title ?? '');
   return (n.content ?? []).map(docText).join(n.type === 'doc' ? '\n' : ' ');
 }

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { cardOptions, type CardOptions } from '@/lib/newsletter/cards';
 import { normaliseDraft, type Draft } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { getAdmin } from '../guard';
@@ -82,4 +83,15 @@ export async function imageUploadTicket(): Promise<UploadTicket> {
   const toSign = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('&');
   const signature = createHash('sha1').update(toSign + secret).digest('hex');
   return { ok: true, cloudName, url: `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, fields: { ...params, api_key: apiKey, signature } };
+}
+
+/** Programmes and sermons to choose from for the editor's cards and "Fill from a programme". */
+export async function listCards(): Promise<({ ok: true } & CardOptions) | { ok: false; error: string }> {
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: 'You were signed out. Sign in again in another tab.' };
+  try {
+    return { ok: true, ...(await cardOptions()) };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t load programmes and sermons: ${(e as Error).message}` };
+  }
 }

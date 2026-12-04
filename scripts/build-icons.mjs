@@ -19,6 +19,7 @@ const ICONS = [
   'filter_list', 'theater_comedy', 'image', 'login', 'inbox', 'refresh', 'progress_activity', 'open_in_new', 'add', 'language', 'pause', 'dashboard', 'edit', 'send', 'visibility', 'delete', 'web',
   'upload', 'format_bold', 'format_italic', 'format_underlined', 'format_list_bulleted', 'format_list_numbered', 'link', 'link_off',
   'format_quote', 'horizontal_rule', 'undo', 'redo', 'format_h2', 'format_h3', 'buttons_alt', 'desktop_windows', 'mobile', 'cancel', 'forward_to_inbox', 'drafts',
+  'play_circle', 'list_alt', 'group_add', 'merge', 'schedule_send', 'person_remove', 'history',
 ];
 
 // Filled variants (selected states) only where needed, to keep the client bundle small.

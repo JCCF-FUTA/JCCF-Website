@@ -52,6 +52,41 @@ export const GiveBlock = Node.create({
   ],
 });
 
+/** A programme from Sanity: date block, title, "date · time · venue", "See details →" */
+export const ProgrammeCardNode = Node.create({
+  name: 'programmeCard',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({ slug: { default: '' }, title: { default: '' }, day: { default: '' }, month: { default: '' }, line: { default: '' }, url: { default: '' } }),
+  parseHTML: () => [{ tag: 'div[data-programme-card]' }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    'div', mergeAttributes(HTMLAttributes, { 'data-programme-card': '', class: 'nl-block nl-card' }),
+    ['span', { class: 'nl-date' }, ['span', { class: 'nl-date-day' }, node.attrs.day], ['span', { class: 'nl-date-month' }, node.attrs.month]],
+    ['span', { class: 'nl-card-text' }, ['strong', {}, node.attrs.title || 'Programme'], ['span', { class: 'nl-meta' }, node.attrs.line], ['span', { class: 'nl-card-link' }, 'See details →']],
+  ],
+});
+
+/** A sermon: YouTube thumbnail, title, preacher · length, "Listen to audio" when there is audio */
+export const SermonCardNode = Node.create({
+  name: 'sermonCard',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => ({ title: { default: '' }, preacher: { default: '' }, duration: { default: '' }, youtubeId: { default: '' }, url: { default: '' }, audioUrl: { default: '' } }),
+  parseHTML: () => [{ tag: 'div[data-sermon-card]' }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    'div', mergeAttributes(HTMLAttributes, { 'data-sermon-card': '', class: 'nl-block nl-card nl-sermon' }),
+    node.attrs.youtubeId
+      ? ['img', { src: `https://i.ytimg.com/vi/${encodeURIComponent(node.attrs.youtubeId)}/mqdefault.jpg`, alt: '', class: 'nl-thumb' }]
+      : ['span', { class: 'nl-thumb' }],
+    ['span', { class: 'nl-card-text' },
+      ['strong', {}, node.attrs.title || 'Sermon'],
+      ['span', { class: 'nl-meta' }, [node.attrs.preacher, node.attrs.duration].filter(Boolean).join(' · ') || ' '],
+      ['span', { class: 'nl-card-link' }, node.attrs.audioUrl ? '▶ Watch · Listen to audio' : '▶ Watch']],
+  ],
+});
+
 /** Cloudinary image, alt text required, optional link */
 export const EmailImage = Image.extend({
   addAttributes() {
@@ -71,4 +106,6 @@ export const extensions = [
   EmailButton,
   Scripture,
   GiveBlock,
+  ProgrammeCardNode,
+  SermonCardNode,
 ];

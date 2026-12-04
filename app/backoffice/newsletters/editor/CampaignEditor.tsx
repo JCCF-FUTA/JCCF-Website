@@ -13,6 +13,7 @@ import {
 } from '@/lib/newsletter/content';
 import { saveDraft } from '../actions';
 import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockDialog';
+import { CardPicker, type PickerKind } from './CardPicker';
 import { extensions } from './extensions';
 import { uploadImage } from './upload';
 
@@ -99,6 +100,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
   const t = draft.template;
   const setHero = (k: keyof Hero, v: string) => update((d) => ({ ...d, content: { ...d.content, hero: { ...d.content.hero!, [k]: v } } }));
   const setAnn = (k: keyof Announcement, v: string) => update((d) => ({ ...d, content: { ...d.content, announcement: { ...d.content.announcement!, [k]: v } } }));
+  const [filling, setFilling] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,6 +158,26 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
 
           {t === 'announcement' && (
             <Section title="The programme" intro="Big and clear: the date is the first thing people see.">
+              <button type="button" onClick={() => setFilling(true)}
+                className="state-layer inline-flex h-10 items-center gap-1.5 self-start rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold">
+                <Icon name="event" size={20} /> Fill from a programme
+              </button>
+              {filling && (
+                <CardPicker kind="programme" title="Fill from a programme" onClose={() => setFilling(false)}
+                  onPickProgramme={(p) => {
+                    setFilling(false);
+                    const f = p.fill;
+                    update((d) => ({
+                      ...d,
+                      subject: d.subject.trim() ? d.subject : p.title,
+                      preheader: d.preheader.trim() ? d.preheader : p.line,
+                      content: {
+                        ...d.content,
+                        announcement: { ...d.content.announcement!, weekday: f.weekday, date: f.date, title: f.title, time: f.time, venue: f.venue, buttonLabel: f.buttonLabel, buttonUrl: f.buttonUrl },
+                      },
+                    }));
+                  }} />
+              )}
               <div className="grid gap-4 medium:grid-cols-2">
                 <TextField label="Day" value={draft.content.announcement!.weekday} onChange={(v) => setAnn('weekday', v)} max={20} placeholder="Sunday" />
                 <TextField label="Date" value={draft.content.announcement!.date} onChange={(v) => setAnn('date', v)} max={12} placeholder="17 Jan" hint="Short, so it fits big: “17 Jan”." />
@@ -294,9 +316,11 @@ function HeroImage({ hero, canUpload, onChange }: { hero: Hero; canUpload: boole
 
 type Dialog = { kind: DialogKind; initial: DialogValues; editing: boolean } | null;
 const BLOCK_KIND: Record<string, DialogKind> = { emailButton: 'button', scripture: 'scripture', image: 'image' };
+const CARD_KIND: Record<string, PickerKind> = { programmeCard: 'programme', sermonCard: 'sermon' };
 
 function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Template; canUpload: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [picker, setPicker] = useState<{ kind: PickerKind; editing: boolean } | null>(null);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => {
@@ -307,7 +331,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
         bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'),
         bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
         link: e.isActive('link'), canUndo: e.can().undo(), canRedo: e.can().redo(),
-        block: node && (BLOCK_KIND[node.type.name] || node.type.name === 'giveBlock') ? { type: node.type.name, attrs: node.attrs } : null,
+        block: node && (BLOCK_KIND[node.type.name] || CARD_KIND[node.type.name] || node.type.name === 'giveBlock') ? { type: node.type.name, attrs: node.attrs } : null,
       };
     },
   });
@@ -326,6 +350,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
   }
   function editBlock() {
     if (!s.block) return;
+    if (CARD_KIND[s.block.type]) { setPicker({ kind: CARD_KIND[s.block.type], editing: true }); return; }
     const kind = BLOCK_KIND[s.block.type];
     if (!kind) return;
     setDialog({ kind, initial: Object.fromEntries(Object.entries(s.block.attrs).map(([k, v]) => [k, v == null ? '' : String(v)])), editing: true });
@@ -343,6 +368,12 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
       : { src: v.src, alt: v.alt, href: v.href || null };
     const type = d.kind === 'button' ? 'emailButton' : d.kind;
     if (d.editing) c().updateAttributes(type, attrs).run();
+    else insertBlock({ type, attrs });
+  }
+  function onPickCard(type: 'programmeCard' | 'sermonCard', attrs: Record<string, string>) {
+    const editing = picker?.editing;
+    setPicker(null);
+    if (editing) c().updateAttributes(type, attrs).run();
     else insertBlock({ type, attrs });
   }
   function onRemove() {
@@ -374,21 +405,28 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
         <Tool icon="buttons_alt" label="Button" onClick={() => setDialog({ kind: 'button', initial: {}, editing: false })} />
         <Tool icon="menu_book" label="Scripture" onClick={() => setDialog({ kind: 'scripture', initial: {}, editing: false })} />
         <Tool icon="volunteer_activism" label="Give button" onClick={() => insertBlock({ type: 'giveBlock' })} />
+        <Tool icon="event" label="Programme" onClick={() => setPicker({ kind: 'programme', editing: false })} />
+        <Tool icon="play_circle" label="Sermon" onClick={() => setPicker({ kind: 'sermon', editing: false })} />
       </>)}
       <Sep />
       <Tool icon="undo" label="Undo" disabled={!s.canUndo} onClick={() => c().undo().run()} />
       <Tool icon="redo" label="Redo" disabled={!s.canRedo} onClick={() => c().redo().run()} />
       {s.block && (
         <div className="ml-auto flex gap-1">
-          {BLOCK_KIND[s.block.type] && (
+          {(BLOCK_KIND[s.block.type] || CARD_KIND[s.block.type]) && (
             <button type="button" onClick={editBlock} className="state-layer inline-flex h-10 items-center gap-1 rounded-full bg-primary px-3 text-label-lg font-semibold text-on-primary">
-              <Icon name="edit" size={20} /> Edit block
+              <Icon name="edit" size={20} /> {CARD_KIND[s.block.type] ? 'Choose another' : 'Edit block'}
             </button>
           )}
           <button type="button" onClick={() => c().deleteSelection().run()} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error">
             <Icon name="delete" size={20} /> Remove
           </button>
         </div>
+      )}
+      {picker && (
+        <CardPicker kind={picker.kind} title={`${picker.editing ? 'Choose another' : 'Add a'} ${picker.kind}`} onClose={() => setPicker(null)}
+          onPickProgramme={({ slug, title, day, month, line, url }) => onPickCard('programmeCard', { slug, title, day, month, line, url })}
+          onPickSermon={({ title, preacher, duration, youtubeId, url, audioUrl }) => onPickCard('sermonCard', { title, preacher, duration, youtubeId, url, audioUrl })} />
       )}
       {dialog && (
         <BlockDialog kind={dialog.kind} initial={dialog.initial} editing={dialog.editing} canUpload={canUpload}
