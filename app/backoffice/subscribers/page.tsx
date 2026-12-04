@@ -3,11 +3,10 @@ import { integrations } from '@/lib/integrations';
 import { sourceLabel } from '@/lib/newsletter/contacts';
 import { requireExecutive, when } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { ConfirmButton } from '../ConfirmButton';
 import { AddSubscriber, ImportContacts } from './SubscriberForms';
 import { RowActions } from './RowActions';
 import { SyncButton } from './SyncButton';
-import { deleteList } from './actions';
+import { LIST_KINDS } from '@/lib/newsletter/lists';
 
 type Row = { id: number; email: string; name: string | null; source: string | null; status: string; on_newsletter: boolean; created_at: string; unsubscribed_at: string | null };
 type Search = { q?: string; status?: string; list?: string; source?: string; page?: string };
@@ -30,7 +29,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
   let total = 0;
   let active: number | null = null;
   let unsynced = 0;
-  let lists: { id: string; name: string; created_at: string; audience_members: { count: number }[] }[] = [];
+  let listCount = 0;
   let dbError = '';
   if (sb) {
     let query = sb.from('newsletter_subscribers').select('id, email, name, source, status, on_newsletter, created_at, unsubscribed_at', { count: 'exact' });
@@ -44,14 +43,14 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
       query.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
       sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true),
       integrations.brevoList ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).is('brevo_synced_at', null).eq('status', 'active').eq('on_newsletter', true) : null,
-      sb.from('audiences').select('id, name, created_at, audience_members(count)').eq('kind', 'imported').order('created_at', { ascending: false }),
+      sb.from('audiences').select('id', { count: 'exact', head: true }).in('kind', [...LIST_KINDS]),
     ]);
     if (res.error) dbError = res.error.message;
     rows = (res.data ?? []) as Row[];
     total = res.count ?? 0;
     active = act.error ? null : act.count ?? 0;
     unsynced = sync?.count ?? 0;
-    lists = (aud.data ?? []) as typeof lists;
+    listCount = aud.count ?? 0;
   }
 
   const qs = (over: Partial<Search>) => {
@@ -137,7 +136,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
                 {rows.map((s) => (
                   <tr key={s.id} className="border-b border-outline-variant last:border-0">
                     <td className="p-3">
-                      <span className="break-all">{s.email}</span>
+                      <Link href={`/backoffice/subscribers/${s.id}`} className="break-all font-semibold text-primary">{s.email}</Link>
                       {s.name && <span className="block text-body-sm text-on-surface-variant">{s.name}</span>}
                     </td>
                     <td className="p-3">
@@ -161,24 +160,13 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
         </div>
       )}
 
-      {lists.length > 0 && (
-        <Panel title="Saved lists">
-          <p className="mb-4 text-body-md text-on-surface-variant">Imported for letters. People on these lists don’t get the newsletter. Pick a list as the audience when you write a message.</p>
-          <ul className="flex flex-col divide-y divide-outline-variant">
-            {lists.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="font-semibold">{l.name}</p>
-                  <p className="text-body-sm text-on-surface-variant">{l.audience_members[0]?.count ?? 0} people · imported {when(l.created_at)}</p>
-                </div>
-                <form action={deleteList.bind(null, l.id)}>
-                  <ConfirmButton question={`Delete the list “${l.name}”? The people stay in your contacts, and anyone who unsubscribed stays unsubscribed.`} icon="delete">Delete list</ConfirmButton>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      <Panel title="Email lists">
+        <p className="mb-4 text-body-md text-on-surface-variant">
+          {listCount ? `${listCount} list${listCount === 1 ? '' : 's'} for letters to smaller groups. ` : 'Groups for letters to smaller groups, such as unit coordinators. '}
+          People on a list don’t get the newsletter unless they’re subscribed too.
+        </p>
+        <AdminButton href="/backoffice/lists" icon="list_alt" variant="outlined">{listCount ? 'Open email lists' : 'Make a list'}</AdminButton>
+      </Panel>
 
       <p className="text-body-sm text-on-surface-variant">
         Unsubscribed, bounced and spam-marked addresses are kept so they are never emailed again. <Link href="/backoffice/newsletters" className="font-semibold text-primary">Write a newsletter</Link>

@@ -10,6 +10,7 @@ import { docText, normaliseDraft, REASON_TEXT, type Audience } from '@/lib/newsl
 import { draftHash } from '@/lib/newsletter/hash';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
 import { renderCampaign } from '@/lib/newsletter/render';
+import { lagosToUtc, lagosToday, scheduleProblem } from '@/lib/newsletter/schedule';
 import { SITE } from '@/lib/site';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdmin } from '../guard';
@@ -85,17 +86,23 @@ export async function sendTest(id: string): Promise<TestResult> {
   return { ok: true, to };
 }
 
-export type SendResult = { ok: true; total: number; sent: number; left: number; error?: string } | Fail;
+export type SendResult = { ok: true; total: number; sent: number; left: number; scheduled?: string; error?: string } | Fail;
 
 /**
- * Send for real. Freezes the email (html_snapshot/text_snapshot), queues every recipient, and sends the
- * first batch straight away. The daily cron (and "Send next batch now") sends the rest within the cap.
+ * Send for real, now or at a set time (Lagos). Freezes the email (html_snapshot/text_snapshot) and queues
+ * every recipient. "Now" sends the first batch straight away; the daily cron (and "Send next batch now")
+ * sends the rest within the cap. A schedule waits as 'scheduled' until its day (lib/newsletter/schedule.ts).
  */
-export async function sendNow(id: string, typedCount: number): Promise<SendResult> {
+export async function sendNow(id: string, typedCount: number, schedule?: { date: string; time: string }): Promise<SendResult> {
   const admin = await getAdmin();
   if (!admin) return SIGNED_OUT;
   const db = supabaseAdmin();
   if (!db) return NO_DB;
+  if (schedule) {
+    const problem = scheduleProblem(schedule.date, schedule.time);
+    if (problem) return { ok: false, error: problem };
+  }
+  const at = schedule ? lagosToUtc(schedule.date, schedule.time)!.toISOString() : null;
   const { data: c, error } = await db.from('campaigns').select('*').eq('id', id).maybeSingle();
   if (error) return { ok: false, error: error.message };
   if (!c || !['draft', 'test_sent'].includes(c.status)) return { ok: false, error: 'This message has already been sent.' };
@@ -114,7 +121,7 @@ export async function sendNow(id: string, typedCount: number): Promise<SendResul
   if (typedCount !== people.length) return { ok: false, error: `The list now has ${people.length} people. Type ${people.length} to confirm.` };
 
   const { socials } = await getSiteSettings();
-  const { html, text } = await renderCampaign(d, { socials, date: new Date() });
+  const { html, text } = await renderCampaign(d, { socials, date: at ? new Date(at) : new Date() });
 
   // Queue everyone first. The queue only sends for campaigns marked 'sending', so nothing goes out yet.
   for (let i = 0; i < people.length; i += 500) {
@@ -126,14 +133,19 @@ export async function sendNow(id: string, typedCount: number): Promise<SendResul
   }
   // Only one click wins: the update matches only while the campaign is still 'test_sent'.
   const { data: started } = await db.from('campaigns').update({
-    status: 'sending', html_snapshot: html, text_snapshot: text, total_recipients: people.length,
-    sent_started_at: new Date().toISOString(), last_error: null,
+    status: at ? 'scheduled' : 'sending', scheduled_at: at, html_snapshot: html, text_snapshot: text, total_recipients: people.length,
+    sent_started_at: at ? null : new Date().toISOString(), last_error: null,
   }).eq('id', id).eq('status', 'test_sent').select('id');
   if (!started?.length) return { ok: false, error: 'This message is already sending.' };
 
-  const run = await processNewsletterQueue({ maxBatches: 2 });
+  // Now, or a schedule for later today: hand the first batch over straight away (Brevo holds a scheduled one).
+  if (!at || schedule!.date === lagosToday()) {
+    const run = await processNewsletterQueue({ maxBatches: 2 });
+    refresh(id);
+    return { ok: true, total: people.length, sent: run.sent, left: run.left, scheduled: at ?? undefined, error: run.error };
+  }
   refresh(id);
-  return { ok: true, total: people.length, sent: run.sent, left: run.left, error: run.error };
+  return { ok: true, total: people.length, sent: 0, left: 0, scheduled: at };
 }
 
 /** "Send next batch now": same as the daily run, within today's allowance. */

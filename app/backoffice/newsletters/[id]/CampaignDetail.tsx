@@ -3,15 +3,18 @@ import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Icon } from '@/components/ui/Icon';
 import { integrations } from '@/lib/integrations';
-import { TEMPLATES, type Template } from '@/lib/newsletter/content';
+import { normaliseDraft, TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { newsletterConfig } from '@/lib/newsletter/config';
 import { budgetLeft } from '@/lib/newsletter/queue';
 import { fillParams, PREVIEW_PARAMS } from '@/lib/newsletter/render';
+import { toWhatsApp } from '@/lib/newsletter/whatsapp';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ConfirmButton } from '../../ConfirmButton';
 import { when } from '../../guard';
 import { AdminButton, Empty, Notice, Panel, StatusPill } from '../../ui';
+import { duplicateCampaign } from '../actions';
 import { Budget } from '../Budget';
+import { CopyWhatsApp } from '../CopyWhatsApp';
 import { cancelCampaign, sendNextBatch } from '../send-actions';
 import { EMPTY_STATS, pct, RECIPIENT_STATUS, STATS_COLUMNS, STATUS, type Stats } from '../status';
 import { AsSent } from './AsSent';
@@ -19,7 +22,7 @@ import { AsSent } from './AsSent';
 export type CampaignRow = {
   id: string; subject: string; template: Template; status: string; total_recipients: number | null; last_error: string | null;
   sent_started_at: string | null; sent_finished_at: string | null; created_by: string | null; html_snapshot: string | null; text_snapshot: string | null;
-  scheduled_at: string | null;
+  scheduled_at: string | null; preheader: string; content: unknown; signature_office: string | null; audience: unknown;
 };
 export type DetailSearch = { q?: string; rs?: string; p?: string };
 
@@ -74,6 +77,9 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
   const { left } = budget;
   const { cap } = newsletterConfig();
   const sending = c.status === 'sending';
+  const scheduled = c.status === 'scheduled';
+  const atBrevo = !!c.scheduled_at && Date.parse(c.scheduled_at) > Date.now() && (sending || c.status === 'sent' || c.status === 'cancelled');
+  const whatsapp = toWhatsApp(normaliseDraft(c));
   const progress = total ? Math.round((n.sent / total) * 100) : 0;
   const daysLeft = n.waiting ? Math.ceil(Math.max(0, n.waiting - left) / cap) : 0;
   const qs = (over: DetailSearch) => {
@@ -112,8 +118,33 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
             {c.created_by && <> · by {c.created_by}</>}
           </p>
         </div>
-        <Budget sb={sb} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Budget sb={sb} />
+          <CopyWhatsApp text={whatsapp} />
+          <form action={duplicateCampaign.bind(null, c.id)}><AdminButton icon="content_copy" variant="outlined">Duplicate</AdminButton></form>
+        </div>
       </div>
+
+      {scheduled && c.scheduled_at && (
+        <Panel title="Scheduled">
+          <p className="text-body-lg">Goes out <strong>{when(c.scheduled_at)}</strong> to {total} {total === 1 ? 'person' : 'people'}.</p>
+          <p className="mt-1 text-body-md text-on-surface-variant">
+            {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.scheduled_at)) < '09:00'
+              ? 'Before 9 AM, so it goes with the morning run between 8 and 9 AM that day.'
+              : 'The morning run that day hands it to Brevo, which sends it at exactly this time.'}
+            {total > cap ? ` Up to ${cap} go that day; the rest follow on the next mornings.` : ''}
+          </p>
+          <form action={cancelCampaign.bind(null, c.id)} className="mt-4">
+            <ConfirmButton question="Cancel this scheduled send? Nobody gets it. You can duplicate it later to send again." icon="cancel" className="text-error">Cancel this send</ConfirmButton>
+          </form>
+        </Panel>
+      )}
+
+      {atBrevo && c.scheduled_at && (
+        <Notice title={`With Brevo for ${when(c.scheduled_at)}`}>
+          The emails handed over are held by Brevo and go out at that time. They can’t be called back from here{sending ? '; “Cancel the rest” only stops the ones still waiting' : ''}.
+        </Notice>
+      )}
 
       {c.last_error && sending && (
         <Notice tone="warn" title="The last batch didn’t go out">
@@ -207,7 +238,7 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
                     {recipients.map((r) => (
                       <tr key={r.id} className="border-b border-outline-variant align-top last:border-0">
                         <td className="p-3">
-                          <span className="break-all">{r.email}</span>
+                          {r.subscriber_id ? <Link href={`/backoffice/subscribers/${r.subscriber_id}`} className="break-all font-semibold text-primary">{r.email}</Link> : <span className="break-all">{r.email}</span>}
                           {r.name && <span className="block text-body-sm text-on-surface-variant">{r.name}</span>}
                           {r.error && <span className="block text-body-sm text-on-surface-variant">{r.error}</span>}
                         </td>

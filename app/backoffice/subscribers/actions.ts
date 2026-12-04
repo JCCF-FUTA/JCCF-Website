@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { isEmail } from '@/lib/api';
 import { addToBrevo } from '@/lib/brevo';
 import { addToNewsletter, readContactsCsv, saveList, type Rejected } from '@/lib/newsletter/contacts';
@@ -78,11 +79,12 @@ export async function importContacts(_: ImportState, form: FormData): Promise<Im
 }
 
 /** Delete someone completely. To stop emailing them but remember that, use Unsubscribe instead. */
-export async function removeSubscriber(id: number) {
+export async function removeSubscriber(id: number, backToList = false) {
   const admin = await getAdmin();
   if (!admin?.sb) return;
   await admin.sb.from('newsletter_subscribers').delete().eq('id', id);
   refresh();
+  if (backToList) redirect('/backoffice/subscribers');
 }
 
 /** Mark someone unsubscribed (they are never emailed again unless they subscribe on the website). */
@@ -117,12 +119,4 @@ export async function syncToBrevo(_: SyncState): Promise<SyncState> {
   refresh();
   if (firstError && !added) return { error: `Brevo refused: ${firstError}` };
   return { ok: `Copied ${added} to the Brevo list.${firstError ? ` Some failed: ${firstError}` : ''}${data.length === 200 ? ' Press again for the next 200.' : ''}` };
-}
-
-/** Delete a saved (imported) list. The people's subscriber records and unsubscribes are kept. */
-export async function deleteList(id: string) {
-  const admin = await getAdmin();
-  if (!admin?.sb) return;
-  await admin.sb.from('audiences').delete().eq('id', id).eq('kind', 'imported');
-  refresh();
 }

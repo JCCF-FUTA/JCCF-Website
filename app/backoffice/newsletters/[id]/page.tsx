@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { integrations } from '@/lib/integrations';
 import { normaliseDraft } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
+import { LIST_KINDS } from '@/lib/newsletter/lists';
 import { requireExecutive } from '../../guard';
 import { Notice } from '../../ui';
 import { Budget } from '../Budget';
@@ -23,7 +24,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const draft = normaliseDraft(c);
   const [{ total }, aud] = await Promise.all([
     subscriberCounts(sb),
-    sb.from('audiences').select('id, name, audience_members(count)').eq('kind', 'imported').order('created_at', { ascending: false }),
+    sb.from('audiences').select('id, name, audience_members(count)').in('kind', [...LIST_KINDS]).order('created_at', { ascending: false }),
   ]);
   const lists = ((aud.data ?? []) as { id: string; name: string; audience_members: { count: number }[] }[])
     .map((l) => ({ id: l.id, name: l.name, count: l.audience_members[0]?.count ?? 0 }));

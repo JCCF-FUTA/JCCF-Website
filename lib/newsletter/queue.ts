@@ -32,9 +32,13 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
   let batches = 0;
   let error: string | undefined;
 
-  // Scheduled campaigns whose time has come start sending now.
-  await db.from('campaigns').update({ status: 'sending', sent_started_at: new Date().toISOString() })
-    .eq('status', 'scheduled').lte('scheduled_at', new Date().toISOString());
+  // Scheduled campaigns due today (Lagos) start now. Emails for a later time today are handed to Brevo
+  // with that time (scheduledAt), so they go out on time even though this only runs once a morning.
+  const endOfToday = new Date(`${lagosDay()}T23:59:59+01:00`).toISOString();
+  const { data: due } = await db.from('campaigns').select('id, scheduled_at').eq('status', 'scheduled').lte('scheduled_at', endOfToday);
+  for (const d of due ?? []) {
+    await db.from('campaigns').update({ status: 'sending', sent_started_at: d.scheduled_at }).eq('id', d.id).eq('status', 'scheduled');
+  }
 
   for (; batches < maxBatches; batches++) {
     const { data, error: claimError } = await db.rpc('newsletter_claim_batch', { p_cap: cap, p_max: MAX_VERSIONS_PER_CALL });
@@ -43,7 +47,7 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     if (!rows.length) break;
     const campaignId = rows[0].campaign_id;
 
-    const { data: c } = await db.from('campaigns').select('subject, html_snapshot, text_snapshot').eq('id', campaignId).maybeSingle();
+    const { data: c } = await db.from('campaigns').select('subject, html_snapshot, text_snapshot, scheduled_at').eq('id', campaignId).maybeSingle();
     if (!c?.html_snapshot) {
       await db.rpc('newsletter_release', { p_ids: rows.map((r) => r.id), p_error: 'The frozen email is missing.' });
       error = 'A sending campaign has no frozen email.';
@@ -61,7 +65,9 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     }
     if (!ok.length) { await finishIfDone(db, campaignId); continue; }
 
+    const later = c.scheduled_at && Date.parse(c.scheduled_at) > Date.now() + 120_000 ? (c.scheduled_at as string) : undefined;
     const res = await brevoSend({
+      scheduledAt: later,
       subject: c.subject,
       html: c.html_snapshot,
       text: c.text_snapshot ?? '',
@@ -77,6 +83,7 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     }
     const ids = res.messageIds.length === ok.length ? res.messageIds : ok.map(() => null);
     await db.rpc('newsletter_mark_sent', { p_ids: ok.map((r) => r.id), p_message_ids: ids });
+    if (later) await db.from('campaign_recipients').update({ sent_at: later }).in('id', ok.map((r) => r.id));
     await db.from('campaigns').update({ last_error: null }).eq('id', campaignId);
     sent += ok.length;
     await finishIfDone(db, campaignId);

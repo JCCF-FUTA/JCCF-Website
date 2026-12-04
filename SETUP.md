@@ -118,6 +118,10 @@ Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (
    - Save, then send a test from the backoffice: the webhook's log in Brevo should show `200`. A `401` means the token in the URL doesn't match `BREVO_WEBHOOK_SECRET`; a `503` means the variable isn't set in Vercel yet (redeploy after adding it).
 9. Check that open and click tracking is on for transactional email (Transactional → Settings → *Tracking*: both ticked). Opens are shown as **Estimated views**: Apple Mail and some image proxies open every email by themselves, and some apps block the count. Clicks, deliveries, bounces and unsubscribes are exact.
 
+**Scheduling.** In the confirm dialog choose *At a set time* (Lagos time). The daily job runs once a morning, between 8 and 9 AM (Vercel's free plan). On the scheduled day it hands the emails to Brevo with the exact time, so any time after 9 AM is exact; earlier times go out with the morning run. A schedule for later today is handed over as soon as you confirm. A scheduled send can be cancelled until its day; once Brevo holds the emails they can't be called back from the dashboard.
+
+**Email lists** (`/backoffice/lists`): groups for letters to fewer people, such as unit coordinators. Make a list, add people by typing or pasting addresses, from a CSV, from another list, or all subscribers; combine lists into a new one. Each person's page (click an address on Subscribers) shows their lists and every message they got. Being on a list never overrides an unsubscribe.
+
 Each email's footer has the person's own unsubscribe link (`/unsubscribe`). Unsubscribed, bounced and spam-marked addresses are never emailed again; a hard bounce or a spam report through the webhook marks the address automatically.
 
 ## 7. YouTube (video sermons)

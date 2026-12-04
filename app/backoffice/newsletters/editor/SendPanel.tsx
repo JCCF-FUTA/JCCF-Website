@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/Icon';
 import { MAX_ONE_OFF } from '@/lib/newsletter/content';
+import { lagosToday, scheduleNote, scheduleProblem } from '@/lib/newsletter/schedule';
 import { audienceInfo, sendNow, sendTest, type AudienceInfo } from '../send-actions';
 import type { SendState } from './CampaignEditor';
 import { field } from './BlockDialog';
@@ -63,7 +64,7 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
         </label>
         {lists.length > 0 && (
           <fieldset className="flex flex-col">
-            <legend className="mb-1 text-label-lg font-semibold">Saved lists</legend>
+            <legend className="mb-1 text-label-lg font-semibold">Email lists</legend>
             {lists.map((l) => (
               <label key={l.id} className="flex min-h-12 items-center gap-3 text-body-md">
                 <input type="checkbox" checked={a.lists.includes(l.id)} onChange={() => toggleList(l.id)} className="size-5 shrink-0 accent-primary" />
@@ -118,15 +119,20 @@ function ConfirmSend({ id, info, subject, onClose, onSent }: { id: string; info:
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [later, setLater] = useState(false);
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('18:00');
   useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
   const match = Number(typed.replace(/[\s,]/g, '')) === info.count;
+  const today = lagosToday();
+  const problem = later ? scheduleProblem(date, time) : '';
 
   async function go(e: React.FormEvent) {
     e.preventDefault();
-    if (!match) return;
+    if (!match || problem) return;
     setBusy(true);
     setError('');
-    const res = await sendNow(id, info.count);
+    const res = await sendNow(id, info.count, later ? { date, time } : undefined);
     if (!res.ok) { setBusy(false); setError(res.error); return; }
     onSent();
   }
@@ -139,17 +145,42 @@ function ConfirmSend({ id, info, subject, onClose, onSent }: { id: string; info:
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md">
           <dt className="text-on-surface-variant">Recipients</dt><dd className="font-semibold tabular-nums">{info.count}</dd>
           <dt className="text-on-surface-variant">Timing</dt>
-          <dd>{info.days > 1 ? `Over ${info.days} days: ${Math.min(info.left, info.count)} now, then up to ${info.cap} each morning` : 'All of it now'}</dd>
+          <dd>{later
+            ? (info.count > info.cap ? `Up to ${info.cap} at the set time, then up to ${info.cap} each morning` : 'All of it at the set time')
+            : info.days > 1 ? `Over ${info.days} days: ${Math.min(info.left, info.count)} now, then up to ${info.cap} each morning` : 'All of it now'}</dd>
         </dl>
-        <p className="text-body-md">This can’t be undone. Unsent emails can be cancelled later.</p>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-label-lg font-semibold">When</legend>
+          <div className="flex flex-wrap gap-x-6">
+            <label className="flex min-h-12 items-center gap-3 text-body-md"><input type="radio" name="when" checked={!later} onChange={() => setLater(false)} className="size-5 accent-primary" /> Now</label>
+            <label className="flex min-h-12 items-center gap-3 text-body-md"><input type="radio" name="when" checked={later} onChange={() => setLater(true)} className="size-5 accent-primary" /> At a set time</label>
+          </div>
+          {later && (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-label-lg font-semibold">Date</span>
+                  <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className={field} />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-label-lg font-semibold">Time (Lagos)</span>
+                  <input type="time" value={time} step={300} onChange={(e) => setTime(e.target.value)} className={field} />
+                </label>
+              </div>
+              <p className="text-body-sm text-on-surface-variant">{date && !problem ? scheduleNote(date, time) : problem}</p>
+            </div>
+          )}
+        </fieldset>
+        <p className="text-body-md">{later ? 'You can cancel it until its day comes.' : 'This can’t be undone. Unsent emails can be cancelled later.'}</p>
         <label className="flex flex-col gap-1.5">
           <span className="text-label-lg font-semibold">Type {info.count} to confirm</span>
           <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" className={field} />
         </label>
         {error && <p role="alert" className="text-body-md text-error">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button disabled={!match || busy} className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50')}>
-            <Icon name={busy ? 'progress_activity' : 'send'} size={20} className={busy ? 'animate-spin' : undefined} /> {busy ? 'Sending…' : 'Send now'}
+          <button disabled={!match || busy || !!problem} className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50')}>
+            <Icon name={busy ? 'progress_activity' : later ? 'schedule_send' : 'send'} size={20} className={busy ? 'animate-spin' : undefined} />
+            {busy ? (later ? 'Scheduling…' : 'Sending…') : later ? 'Schedule' : 'Send now'}
           </button>
           <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="state-layer inline-flex h-11 items-center rounded-full px-4 text-label-lg font-semibold text-primary">Cancel</button>
         </div>

@@ -17,7 +17,7 @@ export type SendResult =
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function brevoSend({ subject, html, text, versions, tags }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[] }): Promise<SendResult> {
+export async function brevoSend({ subject, html, text, versions, tags, scheduledAt }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string }): Promise<SendResult> {
   const key = process.env.BREVO_API_KEY;
   if (!key) return { ok: false, error: 'Brevo isn’t connected (BREVO_API_KEY is missing).', retryable: false };
   if (!versions.length) return { ok: true, messageIds: [] };
@@ -31,6 +31,8 @@ export async function brevoSend({ subject, html, text, versions, tags }: { subje
     textContent: text,
     messageVersions: versions.map((v) => ({ to: [{ email: v.email, ...(v.name ? { name: v.name } : {}) }], params: v.params })),
     ...(tags?.length ? { tags } : {}),
+    // Brevo holds the emails and sends them at this UTC time (a schedule later the same day).
+    ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
   });
 
   // Retry rate limits and server errors with backoff; anything else is our mistake or a setup problem.

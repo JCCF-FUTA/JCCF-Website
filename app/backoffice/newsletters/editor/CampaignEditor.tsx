@@ -12,6 +12,7 @@ import {
   type Announcement, type Draft, type Hero, type Office, type Template,
 } from '@/lib/newsletter/content';
 import { saveDraft } from '../actions';
+import { CopyWhatsApp } from '../CopyWhatsApp';
 import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockDialog';
 import { CardPicker, type PickerKind } from './CardPicker';
 import { extensions } from './extensions';
@@ -113,6 +114,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {headerExtra}
+          <CopyWhatsApp draft={draft} />
           <SaveStatus id={id} dirty={dirty} save={save} />
           {id && (
             <button type="button" onClick={doSave} disabled={!dirty || save.state === 'saving'}

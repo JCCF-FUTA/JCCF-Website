@@ -20,6 +20,30 @@ export async function createCampaign() {
   redirect(`/backoffice/newsletters/${data.id}`);
 }
 
+/** "Write to this list" (from a list's page): a new draft already addressed to that list only. */
+export async function createCampaignFor(listId: string) {
+  const admin = await getAdmin();
+  if (!admin) redirect('/backoffice/login');
+  if (!admin.sb || !/^[0-9a-f-]{36}$/i.test(listId)) redirect('/backoffice/newsletters');
+  const { data, error } = await admin.sb.from('campaigns')
+    .insert({ created_by: admin.email, template: 'letter', audience: { subscribers: false, presidents: false, lists: [listId], emails: [] } })
+    .select('id').single();
+  if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(error.message)}`);
+  redirect(`/backoffice/newsletters/${data.id}`);
+}
+
+/** "Duplicate": a new draft with the same template, subject, content and audience. It needs its own test. */
+export async function duplicateCampaign(id: string) {
+  const admin = await getAdmin();
+  if (!admin) redirect('/backoffice/login');
+  if (!admin.sb) redirect('/backoffice/newsletters');
+  const { data: c } = await admin.sb.from('campaigns').select('template, subject, preheader, content, signature_office, audience').eq('id', id).maybeSingle();
+  if (!c) redirect('/backoffice/newsletters');
+  const { data, error } = await admin.sb.from('campaigns').insert({ ...c, created_by: admin.email }).select('id').single();
+  if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(error.message)}`);
+  redirect(`/backoffice/newsletters/${data.id}`);
+}
+
 export type SaveResult = { ok: true; savedAt: string; tested: boolean } | { ok: false; error: string };
 
 /** Autosave (every 10 seconds while there are changes) and "Save draft". Only drafts can change. */
