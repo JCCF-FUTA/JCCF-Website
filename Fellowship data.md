@@ -144,7 +144,7 @@ TikTok: https://www.tiktok.com/@ccfnifesfuta
 X: https://x.com/ccfnifesfuta
 Website: https://linktr.ee/ccfnifesfuta
 Logo: /fellowships/ccf-nifes.webp
-Notes: Meetings, venue, history and phones sent by the fellowship (Dec 2026); ask what each meeting is called. They listed a Telegram "CCF-NIFES channel": ask for the link. The logo image they sent (ccf-nifes.jpeg) is a screenshot, not the logo, so the old logo stays. Facebook, YouTube, TikTok and Linktree are from the Directory: confirm. Alumni: ccfnifesalumni.org.
+Notes: Meetings, venue, history and phones sent by the fellowship (Dec 2026); ask what each meeting is called. They listed a Telegram "CCF-NIFES channel": ask for the link. Logo: the CCF crest and the NIFES mark side by side (sent 4 Dec 2026). Facebook, YouTube, TikTok and Linktree are from the Directory: confirm. Alumni: ccfnifesalumni.org.
 
 ## CYF — Chapel Youth Fellowship
 Status: active
