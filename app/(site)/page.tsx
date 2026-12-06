@@ -147,16 +147,18 @@ export default async function HomePage() {
       )}
 
       {president && (
-        <section aria-label="Household President" className="theme-stage section">
+        // Light here: the dark Give band follows, and two dark bands in a row read as one block.
+        <section aria-label="Household President" className="section bg-surface-container-low">
           <div className="container-page">
-            <PresidentSplit president={president} />
+            <PresidentSplit president={president} tone="light" />
           </div>
         </section>
       )}
 
-      <JoinCommunity settings={settings} />
-
       <GiveCta image={{ ...PHOTOS.give, alt: '' }} give={give} />
+
+      {/* Last before the newsletter band, which starts on the page colour: keep this one light. */}
+      <JoinCommunity settings={settings} />
     </>
   );
 }

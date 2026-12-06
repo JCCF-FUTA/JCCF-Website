@@ -4,9 +4,10 @@ import { LinkButton } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 
-/** President split on stage (DESIGN §C15). */
-export function PresidentSplit({ president, showLink = true, heading: H = 'h2' }: { president?: Leader; showLink?: boolean; heading?: 'h2' | 'h3' }) {
+/** President split (DESIGN §C15). `tone` is the background it sits on: stage (Leadership) or light (Home). */
+export function PresidentSplit({ president, showLink = true, heading: H = 'h2', tone = 'stage' }: { president?: Leader; showLink?: boolean; heading?: 'h2' | 'h3'; tone?: 'stage' | 'light' }) {
   if (!president) return null;
+  const stage = tone === 'stage';
   return (
     <div className="grid items-center gap-10 expanded:grid-cols-12 expanded:gap-16">
       <div className="portrait relative aspect-[4/5] overflow-hidden rounded-xl expanded:col-span-5" data-reveal="image">
@@ -20,19 +21,19 @@ export function PresidentSplit({ president, showLink = true, heading: H = 'h2' }
       </div>
       <div className="flex flex-col items-start gap-5 expanded:col-span-7">
         <div className="flex items-center gap-2">
-          <p className="text-label-md font-semibold uppercase text-stage-accent-text">Household President</p>
-          {president.placeholder && <StatusChip kind="stage-dashed">Sample</StatusChip>}
+          <p className={`text-label-md font-semibold uppercase ${stage ? 'text-stage-accent-text' : 'text-primary'}`}>Household President</p>
+          {president.placeholder && <StatusChip kind={stage ? 'stage-dashed' : 'placeholder'}>Sample</StatusChip>}
         </div>
         <H className={`font-display text-display-sm uppercase ${president.placeholder ? 'opacity-70' : ''}`}>{president.name}</H>
-        <p className="text-body-lg text-on-stage-variant">
+        <p className={`text-body-lg ${stage ? 'text-on-stage-variant' : 'text-on-surface-variant'}`}>
           {[president.office, president.department, president.level].filter(Boolean).join(' · ')}
         </p>
         {president.quote && (
-          <blockquote className="border-l-4 border-stage-accent pl-5 text-[1.125rem] leading-8 text-on-stage" data-reveal="up">
+          <blockquote className={`border-l-4 pl-5 text-[1.125rem] leading-8 ${stage ? 'border-stage-accent text-on-stage' : 'border-primary text-on-surface'}`} data-reveal="up">
             “{president.quote}”
           </blockquote>
         )}
-        {showLink && <LinkButton href="/leadership" tone="stage" variant="outlined" trailingIcon="arrow_forward">Meet the executive</LinkButton>}
+        {showLink && <LinkButton href="/leadership" tone={tone} variant="outlined" trailingIcon="arrow_forward">Meet the executive</LinkButton>}
       </div>
     </div>
   );
