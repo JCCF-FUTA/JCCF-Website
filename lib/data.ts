@@ -65,6 +65,15 @@ export const getGiveSettings = cache(async (): Promise<GiveSettings> => {
 export const getFellowships = cache(async (): Promise<Fellowship[]> =>
   (await fromCms(Q.FELLOWSHIPS_QUERY, localFellowships())).filter((f) => f.status !== 'inactive').map(fellowshipForDisplay));
 
+/**
+ * How many fellowships JCCF has, for every place the site states the number: the live count of
+ * fellowship documents in Sanity, or FELLOWSHIP_COUNT_FALLBACK (26) when Sanity has none or can't be reached.
+ */
+export const getFellowshipCount = cache(async (): Promise<number> => {
+  const n = integrations.sanity ? await sanityFetch<number>(Q.FELLOWSHIP_COUNT_QUERY) : null;
+  return typeof n === 'number' && n > 0 ? n : seed.FELLOWSHIP_COUNT_FALLBACK;
+});
+
 export const getFellowship = cache(async (slug: string): Promise<Fellowship | null> => {
   if (integrations.sanity) {
     const f = await sanityFetch<Fellowship>(Q.FELLOWSHIP_QUERY, { slug });

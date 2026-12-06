@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getFellowships } from '@/lib/data';
+import { getFellowshipCount, getFellowships } from '@/lib/data';
 import { FellowshipExplorer } from '@/components/fellowships/FellowshipExplorer';
 import { FellowshipListingCard } from '@/components/fellowships/FellowshipCard';
 import { PageHero } from '@/components/ui/PageHero';
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FellowshipsPage() {
-  const fellowships = await getFellowships();
+  const [fellowships, count] = await Promise.all([getFellowships(), getFellowshipCount()]);
   return (
     <>
       <PageHero
@@ -22,7 +22,7 @@ export default async function FellowshipsPage() {
         compact
         image={{ ...PHOTOS.hall, alt: '' }}
         title="Find a fellowship"
-        intro={`${fellowships.length} fellowships and Christian groups, one Household. Search by name and visit one this week.`}
+        intro={`${count} fellowships and Christian groups, one Household. Search by name and visit one this week.`}
       />
       <section aria-label="Fellowships" className="relative pb-24">
         <div className="container-page">

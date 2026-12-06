@@ -543,7 +543,7 @@ Open items to confirm with the JCCF team: logo file (red and yellow hex values),
 | Purpose | Home exists to help a student **find a fellowship**; then next programme / watch live; then give. The finder bar is the hero's one primary action. | C05 CTA pair |
 | Eyebrows (C03) | Only when they add information the heading doesn't (e.g. "Ephesians 4:13", "We are live"). No "Our vision", "Welcome home", "Find your family". | C03 examples |
 | Red emphasis | One red word only in the **Home hero** and the **Give** card. All other titles are one colour; hierarchy comes from size and weight. | §3 "one highlighted word per title" |
-| Stats (C08) | Three real numbers, each with a plain label and source: 30 years since 1996/97 · 25 fellowships (2024 constitution) · 5 units. No count-up. | C08 four tiles, M4 |
+| Stats (C08) | Three real numbers, each with a plain label and source: 30 years since 1996/97 · fellowships (live count of Sanity fellowship documents, 26 when there are none; `getFellowshipCount`) · 5 units. No count-up. | C08 four tiles, M4 |
 | Start here (Home §5) | One large "Find a fellowship" card + two smaller cards (sermons, give). Never three equal boxes. | "Welcome to the Household" 3 equal cards |
 | Mission (C10) | Numbers 01–07 kept (the constitution lists i–vii). No icon circles. Pinned track (M6) only when it costs ≤ 1.5 screens of scroll; arrows and keyboard still move it. | C10 icon circles, M6 |
 | Fellowship marquee (C22) | Replaced by a static, wrapped list of every fellowship's short name, each a link. | C22, M8 |

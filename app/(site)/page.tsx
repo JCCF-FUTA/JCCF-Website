@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {
-  getFeaturedProgramme, getFellowships, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
+  getFeaturedProgramme, getFellowshipCount, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
 } from '@/lib/data';
 import { getLiveStatus } from '@/lib/live';
 import { getLatestVideos } from '@/lib/youtube';
@@ -34,11 +34,11 @@ export const revalidate = 300;
 export default async function HomePage() {
   const now = Date.now();
   const settings = await getSiteSettings();
-  const [live, featured, upcoming, fellowships, videos, leaders, posts, give] = await Promise.all([
+  const [live, featured, upcoming, fellowshipCount, videos, leaders, posts, give] = await Promise.all([
     getLiveStatus(),
     getFeaturedProgramme(now),
     getUpcomingProgrammes(now),
-    getFellowships(),
+    getFellowshipCount(),
     getLatestVideos(9, settings.pinnedVideoId),
     getLeaders(),
     getPosts(),
@@ -66,7 +66,7 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <Hero programme={featured} live={live} now={now} fellowshipCount={fellowships.length} />
+      <Hero programme={featured} live={live} now={now} fellowshipCount={fellowshipCount} />
 
       {/* Latest announcement + facts */}
       <section aria-label="JCCF at a glance" className="section">
@@ -80,7 +80,7 @@ export default async function HomePage() {
               <Icon name="arrow_forward" className="hidden text-primary transition-transform group-hover:translate-x-1 medium:block" />
             </Link>
           )}
-          <Stats stats={settings.stats} />
+          <Stats stats={settings.stats.map((s) => (/fellowship/i.test(s.label) ? { ...s, value: fellowshipCount } : s))} />
         </div>
       </section>
 
@@ -89,7 +89,7 @@ export default async function HomePage() {
         <div className="container-page">
           <SectionHeader id="start-title" title="New to FUTA? Start here" />
           <StartHere
-            fellowshipCount={fellowships.length}
+            fellowshipCount={fellowshipCount}
             photo={{ ...PHOTOS.findFellowship, alt: '' }}
             sermonPhoto={{ ...PHOTOS.sermons, alt: '' }}
             sermon={videos[0] ? { thumb: videos[0].thumbnail, title: videos[0].title } : null}

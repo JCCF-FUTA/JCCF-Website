@@ -161,6 +161,9 @@ const REGISTERED: [string, string][] = [
 const VENUES = ['Chapel of Faith Auditorium', 'Lecture Theatre A', 'SEET Auditorium', 'SAAT Lecture Hall', 'Obakekere Hall', 'Southgate Centre'];
 const WEEKDAYS: Day[] = ['Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
+/** JCCF's number of fellowships (team, Dec 2026), used when Sanity has no fellowship documents to count. */
+export const FELLOWSHIP_COUNT_FALLBACK = 26;
+
 export const FELLOWSHIPS: Fellowship[] = REGISTERED.map(([name, shortName], i) => ({
   slug: slugify(shortName),
   name,
@@ -388,7 +391,8 @@ export const SITE_SETTINGS: SiteSettings = {
   },
   stats: [
     { value: 30, label: 'years as one Household', note: 'Started as a joint prayer gathering in 1996/97' },
-    { value: FELLOWSHIPS.length, label: 'registered fellowships and Christian groups', note: 'Listed in the 2024 constitution' },
+    // Replaced on the page by the live count (getFellowshipCount)
+    { value: FELLOWSHIP_COUNT_FALLBACK, label: 'registered fellowships and Christian groups', note: 'Every Protestant fellowship and Christian group at FUTA' },
     { value: UNITS.length, label: 'Household units', note: 'Choir, Drama, Publicity, Ushering and Organizing' },
   ],
   liveWindows: [

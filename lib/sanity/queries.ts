@@ -11,6 +11,7 @@ export const fellowshipFields = `
   "status": coalesce(status, "active")`;
 
 export const FELLOWSHIPS_QUERY = `*[_type == "fellowship" && status != "inactive"] | order(name asc){ ${fellowshipFields} }`;
+export const FELLOWSHIP_COUNT_QUERY = `count(*[_type == "fellowship" && status != "inactive"])`;
 export const FELLOWSHIP_QUERY = `*[_type == "fellowship" && slug.current == $slug][0]{ ${fellowshipFields} }`;
 
 export const programmeFields = `
