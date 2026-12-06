@@ -72,6 +72,14 @@ export function MotionProvider() {
         };
       }
 
+      // Wait until the browser is idle: parts of a page inside <Suspense> hydrate after this effect runs, and
+      // React warns if a reveal's start style lands on them before they have hydrated.
+      await new Promise<void>((done) => {
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => done(), { timeout: 2000 });
+        else window.setTimeout(done, 300);
+      });
+      if (cancelled) return;
+
       const mm = gsap.matchMedia();
       mm.add(
         {
