@@ -145,8 +145,8 @@
 @media (hover: none) { .portrait.in-view img { filter: none; } }
 @media (prefers-reduced-motion: reduce) { .portrait img { transition: none; } }
 
-/* Print: keep it simple */
-@media print { header, footer, .no-print { display: none !important; } body { background: #fff; color: #000; } }
+/* Print: keep it simple (and show anything a scroll reveal hasn't reached yet) */
+@media print { header, footer, .no-print { display: none !important; } body { background: #fff; color: #000; } main * { opacity: 1 !important; transform: none !important; } }
 
 /* Countdown digit flip (C06) */
 @keyframes digit-in { from { transform: translateY(100%); } to { transform: none; } }
