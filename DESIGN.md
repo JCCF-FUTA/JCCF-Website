@@ -401,6 +401,7 @@ Each component lists: purpose · anatomy · variants · states · responsive · 
 
 ### C21 Carousel controls — `components/ui/CarouselControls.tsx`
 - Prev/next 48px icon buttons (`outlined` on light, `bg-white/10` on stage), dots or a 2px progress bar. Native horizontal scroll with `scroll-snap-type: x mandatory`; buttons scroll by one card. Disabled at the ends. Keyboard: arrows scroll when focused.
+- **Autoplay** (Our mission, Latest sermons; Dec 2026): 3.5 s per slide, 450 ms emphasized-decelerate glide. Runs only while ≥ 30% is on screen and the tab is visible; holds on hover and keyboard focus; a swipe, horizontal scroll or arrow key pauses it. Always a visible 48px Pause/Play button under the track (WCAG 2.2.2). No autoplay with reduced motion.
 
 ### C22 Fellowship marquee — `components/fellowships/Marquee.tsx`
 - A strip under the fellowship row listing every fellowship name in Anton 28px with a small red ✦ separator (or a logo when available), `on-surface-variant` at 70%. Duplicated content for the loop (`aria-hidden` on the copy). Pauses on hover/focus. M8.

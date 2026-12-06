@@ -138,7 +138,7 @@ export default async function HomePage() {
               lead={<>From the JCCF FUTA YouTube channel. A video loads only when you tap play, to save data. <a href={youtubeUrls.subscribe} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">Subscribe on YouTube</a> to know when we go live.</>}
               action={<LinkButton href="/media" variant="outlined" trailingIcon="arrow_forward">All sermons</LinkButton>}
             />
-            <Carousel label="Latest sermons" autoPlay={6000} trackClassName="auto-cols-[85%] medium:auto-cols-[calc((100%-24px)/2)] expanded:auto-cols-[calc((100%-48px)/3)]">
+            <Carousel label="Latest sermons" autoPlay={3500} trackClassName="auto-cols-[85%] medium:auto-cols-[calc((100%-24px)/2)] expanded:auto-cols-[calc((100%-48px)/3)]">
               {videos.slice(0, 6).map((v) => <li key={v.id}><SermonCard v={v} /></li>)}
             </Carousel>
           </div>
