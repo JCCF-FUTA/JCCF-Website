@@ -48,7 +48,6 @@ export const MENU_NAV: NavItem[] = [
   { href: '/gallery', label: 'Gallery' },
   { href: '/prayer', label: 'Prayer request' },
   { href: '/give', label: 'Give' },
-  { href: '/alumni', label: 'Alumni' },
   { href: '/contact', label: 'Contact' },
 ];
 
@@ -76,7 +75,6 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
       { href: '/give', label: 'Give' },
       { href: '/prayer', label: 'Prayer request' },
       { href: '/contact', label: 'Contact' },
-      { href: '/alumni', label: 'Alumni' },
     ],
   },
 ];
@@ -85,7 +83,5 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
 export const FOOTER_PROGRAMMES: { label: string; kind: string }[] = [
   { label: 'Prayer and Prophetic Week', kind: 'Prayer and Prophetic Week' },
   { label: 'Teaching Week', kind: 'Teaching Week' },
-  { label: 'Workers’ Retreat', kind: 'Workers’ Retreat' },
-  { label: 'Handover Service', kind: 'Handover Service' },
   { label: 'FUTA Prays', kind: 'FUTA Prays' },
 ];

@@ -126,15 +126,6 @@ export const UNITS: Unit[] = [
   { name: 'Organizing', summary: 'Secures venues and sets up stage, sound and light for Household programmes.', icon: 'event_available' },
 ];
 
-export const ALUMNI_MISSION: string[] = [
-  // PLACEHOLDER — the 5-point mission of JCCF Alumni is not in the 2024 constitution text we have.
-  'Keep former members connected to the Household and to one another.',
-  'Pray for and support the Household Executive and constituent fellowships.',
-  'Mentor students in faith, academics and career.',
-  'Support Household programmes and projects.',
-  'Preserve the history and records of JCCF FUTA.',
-];
-
 /* ─────────────────────────── Fellowships (Appendix III, 2024) ─────────────────────────── */
 
 const REGISTERED: [string, string][] = [

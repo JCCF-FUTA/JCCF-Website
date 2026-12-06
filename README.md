@@ -49,7 +49,6 @@ Seed content marked **PLACEHOLDER** (`placeholder: true`) in `lib/content/seed.t
 - [x] Staff advisers and patrons (from the JCCF Calendar 2026/27)
 - [ ] Secretariat address, phone, WhatsApp channel, Instagram and Facebook links
 - [ ] Bank name and account number (Give settings, Sanity Administrators only)
-- [ ] The 5-point JCCF Alumni mission (not in the constitution text we have; the alumni page shows a draft)
 - [x] Real photos for the Home page and fellowship pages (`npm run photos` reads them from "Fellowship info/")
 
 ## Handover (each new executive)
@@ -61,7 +60,7 @@ See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“
 ## Project map
 
 ```
-app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery, Alumni)
+app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery)
 app/api/               newsletter, prayer, contact, revalidate, calendar/[slug] (.ics), unsubscribe, cron/newsletter (daily: newsletter batches + Supabase keep-alive)
 app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters (write, test, send), subscribers, inbox
 app/studio/            Sanity Studio

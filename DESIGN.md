@@ -404,7 +404,7 @@ Each component lists: purpose · anatomy · variants · states · responsive · 
 
 ### C23 Footer — `components/site/Footer.tsx` (stage)
 - **Top row:** logo + motto (body-md italic) + newsletter mini form.
-- **Columns:** Explore (About, Leadership, Fellowships, Programmes) · Watch & read (Media, News, Gallery) · Get involved (Give, Prayer request, Contact, Alumni) · Connect (address of the Secretariat, email, phone, socials as 48px icon buttons).
+- **Columns:** Explore (About, Leadership, Fellowships, Programmes) · Watch & read (Media, News, Gallery) · Get involved (Give, Prayer request, Contact) · Connect (address of the Secretariat, email, phone, socials as 48px icon buttons).
 - **Bottom row:** "© 2027 Joint Christian Campus Fellowship, FUTA" · "Built by the JCCF Publicity Unit" · theme toggle.
 - Compact: columns become accordions. No duplicated sections.
 
@@ -479,7 +479,7 @@ C28 ("SHARE A **PRAYER REQUEST**") → privacy note card ("Only the JCCF PRO and
 ### Contact `/contact`
 C28 → two columns: contact form (left) · info card + map link + socials (right).
 
-### News `/news` (P1), Gallery `/gallery` (P1), Alumni `/alumni` (P1, information only: the 5-point alumni mission, how to reach the alumni executive).
+### News `/news` (P1), Gallery `/gallery` (P1). The Alumni page was removed (Dec 2026); `/alumni` redirects permanently to `/leadership`.
 
 ### Owner pages `/backoffice/*`
 Plain, functional M3 list layouts on `surface`: prayer requests list with "Prayed for" toggle, contact messages, subscriber export. No marketing motion.
@@ -569,4 +569,4 @@ Open items to confirm with the JCCF team: logo file (red and yellow hex values),
 | Fellowship search | **By name only** (name or abbreviation). Day, venue and type filters are removed. |
 | Give on Home | A photo band with a dark overlay, heading, one line and a **Give to the Household** button to `/give`. The full form lives only on `/give`. |
 | Newsletter | One sign-up only: a full-width band above the footer on every page. The footer form is removed. |
-| Footer | Identity + socials (Instagram, Facebook, Telegram, YouTube, WhatsApp channel) · Explore · Programmes (Prayer and Prophetic Week, Teaching Week, Workers’ Retreat, Handover Service, each linking to its latest edition) · Watch & read · Get involved · Contact · copyright. No "Built by" line. |
+| Footer | Identity + socials (Instagram, Facebook, Telegram, YouTube, WhatsApp channel) · Explore · Programmes (Prayer and Prophetic Week, Teaching Week, FUTA Prays, each linking to its latest edition; Workers’ Retreat and Handover Service removed Dec 2026) · Watch & read · Get involved · Contact · copyright. No "Built by" line. |

@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'cdn.sanity.io' },
     ],
   },
+  // The Alumni page was removed (Dec 2026); old links land on Leadership.
+  async redirects() {
+    return [{ source: '/alumni', destination: '/leadership', permanent: true }];
+  },
   async headers() {
     return [
       {
