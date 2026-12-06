@@ -82,7 +82,7 @@ export function Carousel({
       className={cn(
         'snap-row gap-4 medium:gap-6',
         // Bleed to the screen edge on phones/tablets so cards aren't cut at the page padding.
-        '-mx-4 px-4 scroll-pl-4 medium:-mx-6 medium:px-6 medium:scroll-pl-6 expanded:mx-0 expanded:px-0 expanded:scroll-pl-0',
+        '-mx-6 px-6 scroll-pl-6 expanded:mx-0 expanded:px-0 expanded:scroll-pl-0',
         trackClassName,
       )}
     >

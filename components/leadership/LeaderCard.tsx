@@ -19,7 +19,7 @@ export function LeaderCard({ l, tone = 'light' }: { l: Leader; tone?: 'light' | 
         )}
       </div>
       <div>
-        <p className={cn('text-label-md font-semibold uppercase', stage ? 'text-stage-accent-text' : 'text-primary')}>{l.office}</p>
+        <p className={cn('text-label-md font-semibold uppercase', stage ? 'text-stage-accent-text' : 'text-primary')}>{l.office.replace(/\//g, '/\u200b')}</p>
         <h3 className={cn('mt-1 text-title-md font-semibold', l.placeholder && 'text-on-surface-variant')}>{l.name}</h3>
         {l.placeholder && <StatusChip kind={stage ? 'stage-dashed' : 'placeholder'} className="mt-2">Sample</StatusChip>}
         {(l.department || l.level) && (

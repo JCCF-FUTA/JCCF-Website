@@ -140,13 +140,13 @@ Images inside a card inherit the card radius at the top corners (`overflow-hidde
 
 | Window class (M3) | Breakpoint utility | Width | Columns | Margin | Gutter | Section padding (y) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Compact | (default) | 0–599 | 4 | 16 | 16 | 64 |
+| Compact | (default) | 0–599 | 4 | 24 (was 16; Dec 2026) | 16 | 64 |
 | Medium | `medium:` | 600–839 | 8 | 24 | 24 | 80 |
 | Expanded | `expanded:` | 840–1199 | 12 | 32 | 24 | 96 |
 | Large | `large:` | 1200–1599 | 12 | auto (content max 1200) | 32 | 128 |
 | Extra-large | `xlarge:` | 1600+ | 12 | auto (content max 1200) | 32 | 128 |
 
-- Page container: `mx-auto w-full max-w-content px-4 medium:px-6 expanded:px-8`.
+- Page container: `.container-page` = `mx-auto w-full max-w-content px-6 expanded:px-8` (24px on phones so text never sits closer than 24px to the edge).
 - Spacing scale in use: 4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 128.
 - Inside cards: padding 20 (compact) / 24 (expanded+); gap between title and body 8; between blocks 16.
 - Between section header and content: 40 (compact) / 56 (expanded+).

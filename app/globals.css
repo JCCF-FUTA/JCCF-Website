@@ -30,8 +30,8 @@
 }
 
 @layer components {
-  .container-page { margin-inline: auto; width: 100%; max-width: var(--container-content); padding-inline: 1rem; }
-  @media (min-width: 37.5rem) { .container-page { padding-inline: 1.5rem; } }
+  /* 24px sides on phones and tablets (Dec 2026: was 16px on compact), 32px from expanded */
+  .container-page { margin-inline: auto; width: 100%; max-width: var(--container-content); padding-inline: 1.5rem; }
   @media (min-width: 52.5rem) { .container-page { padding-inline: 2rem; } }
 
   /* Top padding of a page's first (stage) section: clears the header and the Back button under it */
