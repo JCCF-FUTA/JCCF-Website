@@ -12,7 +12,7 @@ export function LiveBanner({ title }: { title?: string }) {
   }, []);
   if (dismissed) return null;
   return (
-    <div role="status" className="bg-live text-white animate-[slide-down_300ms_cubic-bezier(.05,.7,.1,1)_both]">
+    <div role="status" data-live-banner className="bg-live text-white animate-[slide-down_300ms_cubic-bezier(.05,.7,.1,1)_both]">
       <div className="container-page flex h-12 items-center gap-3">
         <span className="size-2 shrink-0 rounded-full bg-white animate-live-pulse" aria-hidden="true" />
         <span className="shrink-0 text-label-md font-semibold uppercase">We are live</span>

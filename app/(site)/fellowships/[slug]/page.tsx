@@ -76,11 +76,8 @@ export default async function FellowshipPage({ params }: { params: Promise<{ slu
           <SmartImage image={f.image ?? { ...PHOTOS.stage, alt: '' }} sizes="100vw" decorative priority imgClassName="scale-110 blur-[2px]" />
         </div>
         <div className="overlay-stage absolute inset-0 -z-10" aria-hidden="true" />
-        <div className="container-page pt-28 pb-12 expanded:pb-16">
-          <div data-hero-item>
-            <LinkButton href="/fellowships" tone="stage" variant="outlined" size="sm" icon="arrow_back">Back to fellowships</LinkButton>
-          </div>
-          <div className="mt-8 flex flex-col gap-6 expanded:flex-row expanded:items-end">
+        <div className="container-page hero-top pb-12 expanded:pb-16">
+          <div className="flex flex-col gap-6 expanded:flex-row expanded:items-end">
             <span data-hero-item className={`relative inline-flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-full font-display text-title-lg ${f.logo?.url ? 'bg-white' : 'border-2 border-white/25 bg-white/10 text-white'}`}>
               {f.logo?.url ? <Image src={f.logo.url} alt={`${f.name} logo`} fill sizes="96px" className="object-contain p-1" /> : f.shortName ?? f.name.slice(0, 3)}
             </span>

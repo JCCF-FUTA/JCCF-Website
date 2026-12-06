@@ -33,7 +33,7 @@ export default async function SermonPage({ params }: { params: Promise<{ slug: s
   return (
     <article>
       <header className="theme-stage">
-        <div className="container-page flex flex-col gap-5 pt-32 pb-12 expanded:pb-16">
+        <div className="container-page flex flex-col gap-5 hero-top pb-12 expanded:pb-16">
           <nav aria-label="Breadcrumb" data-hero-item>
             <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
               <li><Link href="/media" className="inline-flex min-h-12 items-center hover:text-on-stage">Sermons</Link></li>

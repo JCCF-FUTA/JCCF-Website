@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { BackButton } from '@/components/site/BackButton';
 
 export default function NotFound() {
   return (
     <main className="theme-stage flex min-h-svh items-center">
       <div className="container-page flex flex-col items-start gap-6 py-24">
+        <BackButton tone="stage" />
         <p className="text-label-md font-semibold uppercase text-on-stage-variant">Error 404</p>
         <h1 className="type-display text-display-lg">This page is <span className="text-stage-accent">not here</span></h1>
         <p className="max-w-[48ch] text-body-lg text-on-stage-variant">The link may be old, or the page may have moved. Try the home page, or find a fellowship.</p>

@@ -9,7 +9,7 @@ export function LivePlayer({ live, heading: H = 'h1', compactTop }: { live: Live
   const share = `https://wa.me/?text=${encodeURIComponent(`JCCF FUTA is live now: ${live.videoId ? youtubeUrls.watch(live.videoId) : youtubeUrls.live}`)}`;
   return (
     <section id="live" className="theme-stage scroll-mt-24">
-      <div className={compactTop ? 'container-page section' : 'container-page pt-28 pb-16 expanded:pt-32 expanded:pb-24'}>
+      <div className={compactTop ? 'container-page section' : 'container-page hero-top pb-16 expanded:pb-24'}>
         <div className="grid gap-8 expanded:grid-cols-12 expanded:items-center">
           <div className="expanded:col-span-8">
             {live.videoId ? (

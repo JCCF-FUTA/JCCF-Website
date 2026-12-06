@@ -27,7 +27,7 @@ export function PageHero({
         <SmartImage image={image ?? { ...PHOTOS.stage, alt: '' }} sizes="100vw" priority decorative imgClassName="scale-110" />
       </div>
       <div className="overlay-stage absolute inset-0 -z-10" aria-hidden="true" />
-      <div className="container-page flex flex-col justify-end gap-5 pt-32 pb-12 expanded:pb-16">
+      <div className="container-page flex flex-col justify-end gap-5 hero-top pb-12 expanded:pb-16">
         <nav aria-label="Breadcrumb" data-hero-item style={{ '--d': 0 } as React.CSSProperties}>
           <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
             <li><Link href="/" className="inline-flex min-h-12 items-center hover:text-on-stage">Home</Link></li>

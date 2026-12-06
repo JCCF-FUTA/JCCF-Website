@@ -4,6 +4,7 @@ import { FOOTER_PROGRAMMES } from '@/lib/site';
 import { getLiveStatus } from '@/lib/live';
 import { MotionProvider } from '@/lib/motion/MotionProvider';
 import { NewsletterCard } from '@/components/engage/NewsletterCard';
+import { BackButton } from '@/components/site/BackButton';
 import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
 import { SnackbarHost } from '@/components/ui/Snackbar';
@@ -21,6 +22,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       <a href="#main" className="skip-link">Skip to content</a>
       <Header live={live} socials={{ ...settings.socials, whatsapp: settings.socials.whatsapp ?? settings.whatsappChannel }} />
+      {/* Back: just under the fixed header, over the page's stage hero (heroes leave room with .hero-top) */}
+      <div className="pointer-events-none absolute inset-x-0 top-(--header-h) z-40">
+        <div className="container-page"><BackButton tone="stage" className="pointer-events-auto" /></div>
+      </div>
       <main id="main" tabIndex={-1} className="outline-none">
         {children}
       </main>

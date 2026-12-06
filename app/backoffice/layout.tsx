@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { BackButton } from '@/components/site/BackButton';
 import { Icon } from '@/components/ui/Icon';
 import { signOut } from './actions';
 import { AdminNav, type NavGroup } from './AdminNav';
@@ -31,7 +32,10 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
             <Image src="/brand/jccf-logo-160.webp" alt="" width={32} height={32} /> JCCF FUTA · Admin
           </div>
         </header>
-        <main className="container-page py-8">{children}</main>
+        <main className="container-page py-8">
+          <BackButton className="mb-4" />
+          {children}
+        </main>
       </div>
     );
   }
@@ -99,7 +103,10 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
             <span><strong>Preview.</strong> Supabase isn’t connected, so this opens without a login and the inbox, subscriber and payment lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.</span>
           </p>
         )}
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          <BackButton className="mb-4" />
+          {children}
+        </div>
       </main>
     </div>
   );

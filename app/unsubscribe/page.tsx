@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { findByToken, isToken } from '@/lib/newsletter/unsubscribe';
+import { BackButton } from '@/components/site/BackButton';
 
 export const metadata: Metadata = { title: 'Unsubscribe', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -76,7 +77,8 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
           <Image src="/brand/jccf-logo-160.webp" alt="" width={40} height={40} /> JCCF FUTA
         </Link>
       </header>
-      <main className="container-page pt-12 pb-24 expanded:pt-20">
+      <main className="container-page pt-4 pb-24 expanded:pt-8">
+        <BackButton className="mb-8 expanded:mb-12" />
         <div className="flex max-w-[34rem] flex-col gap-5">
           <h1 className="type-headline text-headline-md text-balance">{view.title}</h1>
           <p className="text-body-lg text-pretty">{view.body}</p>

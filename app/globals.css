@@ -5,6 +5,12 @@
 @source "../app";
 @source "../lib";
 
+/* Height of the fixed header (plus the live banner while it shows). The Back button sits just under it. */
+:root { --header-h: 4rem; }
+@media (min-width: 52.5rem) { :root { --header-h: 4.5rem; } }
+:root:has([data-live-banner]) { --header-h: 7rem; }
+@media (min-width: 52.5rem) { :root:has([data-live-banner]) { --header-h: 7.5rem; } }
+
 @layer base {
   html { scroll-padding-top: 88px; }
   body { min-height: 100svh; overflow-x: clip; }
@@ -27,6 +33,9 @@
   .container-page { margin-inline: auto; width: 100%; max-width: var(--container-content); padding-inline: 1rem; }
   @media (min-width: 37.5rem) { .container-page { padding-inline: 1.5rem; } }
   @media (min-width: 52.5rem) { .container-page { padding-inline: 2rem; } }
+
+  /* Top padding of a page's first (stage) section: clears the header and the Back button under it */
+  .hero-top { padding-top: calc(var(--header-h) + 4rem); }
 
   /* Section vertical rhythm by window class (DESIGN §5) */
   .section { padding-block: 4rem; }
