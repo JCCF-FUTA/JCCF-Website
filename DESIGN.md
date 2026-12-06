@@ -3,7 +3,7 @@
 > **For Claude Code.** This file is the single source of truth for how the JCCF FUTA website looks, moves and behaves. Build every page from the tokens and components defined here. When this file and your instincts disagree, follow this file. When something is not covered, extend the system in the same spirit and add it to this file.
 
 - **Product:** jccffuta.org — public website of the Joint Christian Campus Fellowship (JCCF), Federal University of Technology, Akure. Umbrella body of the Protestant student fellowships at FUTA, est. 1996/97. Motto: *"Till we all come in the unity of the faith"* (Eph 4:13).
-- **Stack:** Next.js (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content) · Supabase (forms) · Paystack · YouTube Data API v3 · GSAP + ScrollTrigger · Lenis. Hosted on Vercel.
+- **Stack:** Next.js (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content) · Supabase (forms) · YouTube Data API v3 · GSAP + ScrollTrigger · Lenis. Hosted on Vercel.
 - **Companion files:** `jccf-theme.css` (Tailwind v4 theme — tokens below are already in it), `generate-theme.mjs` (regenerates colours from the logo red), `preview.html` (visual reference of this system).
 - **Design basis:** [Material Design 3](https://m3.material.io) *principles and tokens* (colour roles, type scale, shape scale, 4dp grid, window size classes, state layers, motion easing/duration, accessibility). We do **not** use Material component libraries; components are custom, styled to the references below.
 - **Visual references (style only — never copy their words, photos, logos or layouts 1:1):** Celebration Church International (joincci.org) for mood: dark stages, condensed caps, red accents, pill buttons. Aeline / Uixshuvo / Visa Travels concepts for the light sections: rounded 24px cards, airy spacing, stat tiles, filter bar on hero, image cards with chips.
@@ -373,15 +373,11 @@ Each component lists: purpose · anatomy · variants · states · responsive · 
 - **Motion:** M7 (parallax), M3.
 
 ### C17 Give section — `components/give/*`
-- **Band:** `bg-primary` section (the only large red area) with a faint hand/dove line illustration (SVG, white 12%).
-- **Give card** overlapping the band top by 80px (M13): `bg-surface-container-lowest rounded-2xl elev-4 p-6/10`:
-  - headline-lg "GIVE TO **THE HOUSEHOLD**" + body-md "Your giving funds combined programmes, welfare and outreach on campus."
-  - **Category** segmented buttons: Offering · Partnership · Programme/Project (project picker appears when chosen).
-  - **Amount** chips: ₦1,000 · ₦2,000 · ₦5,000 · ₦10,000 · Other (opens a number field, min ₦100).
-  - Fields: name, email (required by Paystack), phone (optional).
-  - `filled` lg "Give ₦X with Paystack" (label updates live); note: "Secured by Paystack."
-  - **Bank transfer** card beside (expanded+) or below (compact): bank name, account name, account number in `text-title-lg tabular-nums` + `content_copy` button → snackbar "Account number copied".
-- **States:** processing (button loading), success (full-card success state with `check_circle`, reference number), failed (inline error + retry).
+- **Bank transfer only** (Dec 2026: online card payments were dropped). Source of truth: the `giveSettings` singleton in Sanity (account number, account name, bank), read by `/give` and the Home give band.
+- **Bank card** (`BankCard`): `bg-surface-container-lowest rounded-2xl` with a 1px `outline-variant` border, p-6/8/10. Title-lg "Give by bank transfer" + one line; **account number** in `font-display text-display-sm tabular-nums` with a tonal **Copy** button (`AccountNumber`); account name and bank beneath; narration hint at the foot.
+- **Copy:** Clipboard API → snackbar "Account number copied". If the clipboard is blocked, the number is selected instead and the snackbar says so.
+- **Home band:** photo with dark overlay, heading, one line, the account number with Copy (stage tone), account name · bank, and an outlined "More about giving" link to `/give`.
+- **Empty state:** without an account number, the card says the details will appear once the Financial Secretary/Treasurer confirms them.
 
 ### C18 Newsletter card — `components/engage/NewsletterCard.tsx`
 - `rounded-2xl p-6/10`. Light: `bg-primary-container text-on-primary-container`; on stage: `bg-stage-container`.
@@ -475,7 +471,7 @@ C28 → C15 president split → executive grid (C15 cards) → unit coordinators
 C14 when live → C28 otherwise → playlist filter chips (series) → C13 grid (1/2/3 columns), "Load more" button → "Subscribe on YouTube" band.
 
 ### Give `/give`
-C28 ("GIVE TO **THE HOUSEHOLD**") → C17 card + bank card → "Where your giving goes" (3 icon tiles: programmes, welfare, outreach) → FAQ accordion (receipts, security, refunds).
+C28 ("GIVE TO **THE HOUSEHOLD**") → C17 bank card (7 columns) beside "Where your giving goes" (programmes, welfare, outreach) → FAQ accordion (narration, programmes, which account, mistakes).
 
 ### Prayer `/prayer`
 C28 ("SHARE A **PRAYER REQUEST**") → privacy note card ("Only the JCCF PRO and General Secretary can read this.") → form (C19) → success state with a short scripture.

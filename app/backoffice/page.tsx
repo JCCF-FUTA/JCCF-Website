@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getFellowships, getUpcomingProgrammes } from '@/lib/data';
-import { formatRange, naira } from '@/lib/format';
+import { formatRange } from '@/lib/format';
 import { integrations } from '@/lib/integrations';
 import { Icon } from '@/components/ui/Icon';
 import { requireExecutive } from './guard';
@@ -13,19 +13,16 @@ const n = (r: Count | null | undefined) => (r && !r.error ? r.count ?? 0 : null)
 
 export default async function Overview() {
   const { sb } = await requireExecutive();
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
   const thirtyDays = new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-  const [fellowships, upcoming, subs, newSubs, messages, prayer, payments] = await Promise.all([
+  const [fellowships, upcoming, subs, newSubs, messages, prayer] = await Promise.all([
     getFellowships(),
     getUpcomingProgrammes(),
     sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true) : null,
     sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true).gte('created_at', thirtyDays) : null,
     sb ? sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
     sb ? sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
-    sb ? sb.from('payments').select('amount_kobo').gte('paid_at', monthStart) : null,
   ]);
-  const monthTotal = payments && !payments.error ? payments.data.reduce((s, p) => s + p.amount_kobo, 0) : null;
 
   const withSchedule = fellowships.filter((f) => f.meetings.length > 0 && !f.placeholder).length;
   const noContact = fellowships.filter((f) => !f.phone && !f.email && !f.whatsapp);
@@ -36,7 +33,6 @@ export default async function Overview() {
     { label: 'Newsletter subscribers', value: n(subs), note: n(newSubs) != null ? `${n(newSubs)} joined in the last 30 days` : undefined, href: '/backoffice/subscribers' },
     { label: 'Messages to answer', value: n(messages), href: '/backoffice/messages' },
     { label: 'Prayer requests waiting', value: n(prayer), href: '/backoffice/prayer' },
-    { label: 'Given this month', value: monthTotal == null ? null : naira(monthTotal / 100), href: '/backoffice/payments' },
   ].filter(Boolean) as { label: string; value: number | string | null; note?: string; href: string }[];
 
   const services = [
@@ -45,7 +41,6 @@ export default async function Overview() {
     { name: 'Sanity write token', what: 'Editing fellowships here', on: integrations.sanityWrite },
     { name: 'Resend', what: 'New-message alerts, “you’re subscribed” email', on: integrations.resend },
     { name: 'Brevo', what: 'Delivers newsletters', on: integrations.brevo },
-    { name: 'Paystack', what: 'Online giving', on: integrations.paystack },
     { name: 'Turnstile', what: 'Spam check on forms', on: integrations.turnstile },
   ];
 

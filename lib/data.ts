@@ -59,12 +59,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
 export const getGiveSettings = cache(async (): Promise<GiveSettings> => {
   const cms = integrations.sanity ? await sanityFetch<Partial<GiveSettings>>(Q.GIVE_SETTINGS_QUERY) : null;
   if (!cms) return seed.GIVE_SETTINGS;
-  return {
-    ...seed.GIVE_SETTINGS,
-    ...clean(cms),
-    categories: cms.categories?.length ? cms.categories : seed.GIVE_SETTINGS.categories,
-    presetAmounts: cms.presetAmounts?.length ? cms.presetAmounts : seed.GIVE_SETTINGS.presetAmounts,
-  };
+  return { ...seed.GIVE_SETTINGS, ...clean(cms) };
 });
 
 export const getFellowships = cache(async (): Promise<Fellowship[]> =>

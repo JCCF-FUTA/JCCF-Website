@@ -65,10 +65,6 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
         { href: '/backoffice/prayer', label: 'Prayer requests', icon: 'favorite', badge: badges.prayer },
       ],
     },
-    {
-      label: 'Money',
-      items: [{ href: '/backoffice/payments', label: 'Payments', icon: 'payments' }],
-    },
   ];
 
   return (
@@ -100,7 +96,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
         {admin.preview && (
           <p className="mb-6 flex items-start gap-2 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
             <Icon name="info" size={20} className="mt-px shrink-0" />
-            <span><strong>Preview.</strong> Supabase isn’t connected, so this opens without a login and the inbox, subscriber and payment lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.</span>
+            <span><strong>Preview.</strong> Supabase isn’t connected, so this opens without a login and the inbox and subscriber lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.</span>
           </p>
         )}
         <div className="mx-auto max-w-6xl">

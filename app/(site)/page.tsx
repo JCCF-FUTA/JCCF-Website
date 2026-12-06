@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {
-  getFeaturedProgramme, getFellowships, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
+  getFeaturedProgramme, getFellowships, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
 } from '@/lib/data';
 import { getLiveStatus } from '@/lib/live';
 import { getLatestVideos } from '@/lib/youtube';
@@ -34,7 +34,7 @@ export const revalidate = 300;
 export default async function HomePage() {
   const now = Date.now();
   const settings = await getSiteSettings();
-  const [live, featured, upcoming, fellowships, videos, leaders, posts] = await Promise.all([
+  const [live, featured, upcoming, fellowships, videos, leaders, posts, give] = await Promise.all([
     getLiveStatus(),
     getFeaturedProgramme(now),
     getUpcomingProgrammes(now),
@@ -42,6 +42,7 @@ export default async function HomePage() {
     getLatestVideos(9, settings.pinnedVideoId),
     getLeaders(),
     getPosts(),
+    getGiveSettings(),
   ]);
 
   const nextThree = upcoming.filter((p) => p.slug !== featured?.slug).slice(0, 3);
@@ -155,7 +156,7 @@ export default async function HomePage() {
 
       <JoinCommunity settings={settings} />
 
-      <GiveCta image={{ ...PHOTOS.give, alt: '' }} />
+      <GiveCta image={{ ...PHOTOS.give, alt: '' }} give={give} />
     </>
   );
 }

@@ -17,13 +17,12 @@ What each service does:
 | Cloudflare | DNS, Email Routing (receiving mail), Turnstile (form spam check) |
 | Vercel (Hobby) | Hosting |
 | Sanity | Content and the Studio at `/studio` |
-| Supabase | Private form data: prayer requests, messages, subscribers, payment log, backoffice sign-in list |
+| Supabase | Private form data: prayer requests, messages, subscribers, backoffice sign-in list |
 | Resend | Emails the site sends: new-message alerts, "you're subscribed" |
 | Brevo | Delivers the newsletters written in `/backoffice/newsletters` (nobody needs to open Brevo) |
 | YouTube | Video sermons (embedded on each sermon page) |
 | Cloudinary | Audio sermons (MP3) and newsletter photos |
 | Telegram | Optional: a channel post shown on a sermon or gallery album |
-| Paystack | Online giving |
 | GitHub (private repo) | Weekly encrypted backups |
 
 Not used: Cloudflare R2, Spotify, SoundCloud, Vimeo. Don't add them.
@@ -161,11 +160,11 @@ The sermon page plays the file with the browser's own player (nothing downloads 
 
 A Sermon or Gallery album can show one Telegram channel post. In the Studio, fill *Telegram post* with the part after `t.me/` in the post's link, e.g. `jccffuta/123`. Never paste a Telegram file download link: they expire.
 
-## 10. Paystack (online giving)
+## 10. Giving (bank transfer)
 
-1. Apply with the JCCF registration documents (see the PRD risks). Put the **secret key** in `PAYSTACK_SECRET_KEY`.
-2. Settings → API Keys & Webhooks → webhook URL `https://www.jccffuta.org/api/give/webhook`. Each successful charge is recorded in Supabase `payments`.
-3. Givers return to `/give/thanks`, which verifies the payment on the server.
+Giving is by bank transfer only. The account on `/give` and in the Home give section comes from **Studio → Give settings** (account number, account name, bank). An owner can change it there; the site updates within five minutes.
+
+`npm run seed:give` creates that document with the official account if it doesn't exist yet (needs `SANITY_API_WRITE_TOKEN`). It never overwrites what is already in the Studio.
 
 ## 11. Backups (weekly, encrypted, private repo)
 
@@ -199,7 +198,7 @@ The backoffice belongs to the **shared Household Google account**, so handover i
 2. Re-point the Cloudflare Email Routing forwards (pro@, gensec@, info@) to the new office holders.
 3. Hand over the backup private key (password manager).
 4. If the developer changes, swap their row in `public.executives` (`supabase/snippets/add_executive.sql`) and their Google test user (§4b step 3).
-5. Sanity, Vercel, Cloudflare, Resend, Brevo, Cloudinary, Paystack and GitHub: make sure the Household account (or the role emails) own them, and remove anyone leaving.
+5. Sanity, Vercel, Cloudflare, Resend, Brevo, Cloudinary and GitHub: make sure the Household account (or the role emails) own them, and remove anyone leaving.
 6. Update the Leadership page.
 
 Full checklist: the PRD ("Handover checklist").

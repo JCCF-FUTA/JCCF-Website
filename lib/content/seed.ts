@@ -411,15 +411,13 @@ export const SITE_SETTINGS: SiteSettings = {
   ],
 };
 
+/**
+ * The official account (confirmed by the team, Dec 2026). The live values come from the "Give settings"
+ * singleton in Sanity (seeded with these by `npm run seed:give`), so the executives can change them
+ * without code; these are only the fallback when Sanity is unreachable or the document is empty.
+ */
 export const GIVE_SETTINGS: GiveSettings = {
-  // PLACEHOLDER — bank details must come from the Financial Secretary/Treasurer via the CMS.
-  bankName: undefined,
-  accountName: 'Joint Christian Campus Fellowship, FUTA',
-  accountNumber: undefined,
-  categories: [
-    { id: 'offering', label: 'Offering', kind: 'offering', open: true, description: 'Your regular offering to the Household.' },
-    { id: 'partnership', label: 'Partnership', kind: 'partnership', open: true, description: 'Support the Household’s ongoing work: programmes, welfare and outreach.' },
-    { id: 'prayer-and-prophetic-week-2027', label: 'Prayer and Prophetic Week 2027', kind: 'project', open: true, description: 'Help fund the Prayer and Prophetic Week.' },
-  ],
-  presetAmounts: [1000, 2000, 5000, 10000],
+  bankName: 'Wema Bank',
+  accountName: 'Joint Christian Campus Fellowship',
+  accountNumber: '0222953276',
 };

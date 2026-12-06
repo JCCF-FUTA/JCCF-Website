@@ -11,6 +11,7 @@
     "icons": "node scripts/build-icons.mjs",
     "photos": "node scripts/build-photos.mjs",
     "fellowships": "node scripts/build-fellowships.mjs",
+    "seed:give": "node --env-file-if-exists=.env.local scripts/seed-give-settings.mjs",
     "predev": "node scripts/build-fellowships.mjs",
     "prebuild": "node scripts/build-fellowships.mjs"
   },

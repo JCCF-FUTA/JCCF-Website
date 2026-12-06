@@ -42,6 +42,4 @@ export const SITE_SETTINGS_QUERY = `*[_id == "siteSettings"][0]{
   whatsappChannel, email, phone, address, mapUrl, "socials": coalesce(socials, {}), stats, liveWindows, pinnedVideoId,
   "instagramPosts": instagramPosts[]{ url, ${img('image')} } }`;
 
-export const GIVE_SETTINGS_QUERY = `*[_id == "giveSettings"][0]{
-  bankName, accountName, accountNumber, presetAmounts,
-  "categories": categories[]{ "id": coalesce(id.current, _key), label, description, "kind": coalesce(kind, "project"), "open": coalesce(open, true) } }`;
+export const GIVE_SETTINGS_QUERY = `*[_id == "giveSettings"][0]{ bankName, accountName, accountNumber }`;

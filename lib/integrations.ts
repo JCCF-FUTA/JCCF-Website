@@ -10,7 +10,6 @@ export const integrations = {
   sanityWrite: Boolean(process.env.NEXT_PUBLIC_SANITY_PROJECT_ID && process.env.SANITY_API_WRITE_TOKEN),
   supabase: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
   supabaseAuth: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)),
-  paystack: Boolean(process.env.PAYSTACK_SECRET_KEY),
   youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
   turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY),
   /** Transactional email: new-message alerts and "you're subscribed" (Resend) */

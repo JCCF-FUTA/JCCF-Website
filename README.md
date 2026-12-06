@@ -7,7 +7,7 @@ The public website of the **Joint Christian Campus Fellowship (JCCF), Federal Un
 - Design rules for any UI change: `ANTI-SLOP.md`
 - Content sources: `Reviewed JCCF Constitution (2024).pdf`, the official logo, the @jccf_futa YouTube channel
 
-Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content, Studio at `/studio`) · Supabase (forms, payments log, backoffice Google sign-in) · Resend (site emails) · Brevo (newsletter) · YouTube (video) · Cloudinary (sermon audio) · Paystack · Cloudflare (DNS, Email Routing, Turnstile) · GSAP + Lenis. Hosted on Vercel Hobby.
+Stack: Next.js 16 (App Router, TypeScript) · Tailwind CSS v4 · Sanity (content, Studio at `/studio`) · Supabase (forms, backoffice Google sign-in) · Resend (site emails) · Brevo (newsletter) · YouTube (video) · Cloudinary (sermon audio) · Cloudflare (DNS, Email Routing, Turnstile) · GSAP + Lenis. Hosted on Vercel Hobby.
 
 ---
 
@@ -25,7 +25,6 @@ npm run dev                  # http://localhost:3000
 | --- | --- |
 | Sanity | Pages use the seed content in `lib/content/seed.ts` (from the constitution). `/studio` shows setup instructions. |
 | Supabase | In development, forms succeed and log to the terminal (prayer text is never logged). **In production they refuse with a friendly message**, so nothing a student sends is silently lost. |
-| Paystack | The Give form shows “Online giving is being set up” and the bank details card stays visible. |
 | YouTube API key | Sermons come from the channel’s public RSS feed (latest 15 videos). Playlists/series and automatic live detection need the key. |
 | Turnstile | Forms work without the spam check. |
 | Resend / Brevo | Forms still save to Supabase; no alert or confirmation emails, and subscribers wait in `/backoffice/newsletters` until Brevo is connected. |
@@ -36,7 +35,7 @@ Other scripts: `npm run build`, `npm run typecheck`, `npm run theme -- "#FA0404"
 
 ## Setting up the services
 
-Step by step in **[SETUP.md](SETUP.md)**: domain and Cloudflare (DNS, Email Routing, Turnstile), Vercel, Sanity, Supabase (run migrations `0001` to `0005` in order), Resend, Brevo, YouTube, Cloudinary, Telegram, Paystack and weekly backups. Every variable is listed in `.env.example`.
+Step by step in **[SETUP.md](SETUP.md)**: domain and Cloudflare (DNS, Email Routing, Turnstile), Vercel, Sanity, Supabase (run migrations `0001` to `0005` in order), Resend, Brevo, YouTube, Cloudinary, Telegram, giving (bank account in the Studio) and weekly backups. Every variable is listed in `.env.example`.
 
 ---
 
@@ -63,8 +62,8 @@ See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“
 
 ```
 app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery, Alumni)
-app/api/               newsletter, prayer, contact, give/initialize, give/webhook, revalidate, calendar/[slug] (.ics), unsubscribe, cron/newsletter (daily: newsletter batches + Supabase keep-alive)
-app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters (write, test, send), subscribers, inbox, payments
+app/api/               newsletter, prayer, contact, revalidate, calendar/[slug] (.ics), unsubscribe, cron/newsletter (daily: newsletter batches + Supabase keep-alive)
+app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters (write, test, send), subscribers, inbox
 app/studio/            Sanity Studio
 components/            UI primitives (ui/), site chrome (site/), and feature components
 lib/data.ts            every content read: Sanity, else seed

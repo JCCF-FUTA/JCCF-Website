@@ -51,7 +51,7 @@ export function StartHere({ fellowshipCount, photo, sermonPhoto, sermon }: {
           <h3 className="text-title-lg font-semibold">Give to the Household</h3>
           <p className="text-body-lg text-on-surface-variant">Offerings and partnership pay for combined programmes, student welfare and outreach.</p>
           <span className="inline-flex items-center gap-1 text-label-lg font-semibold text-primary">
-            Give online or by transfer <Icon name="arrow_forward" size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
+            Give by bank transfer <Icon name="arrow_forward" size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
           </span>
         </Link>
       </div>

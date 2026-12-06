@@ -167,20 +167,10 @@ export type SiteSettings = {
   instagramPosts?: { url: string; image?: Img }[];
 };
 
-export type GiveCategory = {
-  id: string;
-  label: string;
-  description?: string;
-  kind: 'offering' | 'partnership' | 'project';
-  open: boolean;
-};
-
 export type GiveSettings = {
   bankName?: string;
   accountName?: string;
   accountNumber?: string;
-  categories: GiveCategory[];
-  presetAmounts: number[];
 };
 
 export type LiveStatus = { live: boolean; videoId?: string; title?: string };

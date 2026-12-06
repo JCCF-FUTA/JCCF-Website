@@ -248,31 +248,17 @@ const galleryAlbum = defineType({
   preview: { select: { title: 'title', subtitle: 'date', media: 'cover' } },
 });
 
-/* ───────── Give settings (singleton; owners only — see README) ───────── */
+/* ───────── Give settings (singleton; owners only — see README) ─────────
+   The bank account shown on /give and in the Home give section. Giving is by bank transfer only. */
 const giveSettings = defineType({
   name: 'giveSettings',
   title: 'Give settings',
   type: 'document',
   icon: () => '💳',
   fields: [
-    defineField({ name: 'bankName', type: 'string' }),
-    defineField({ name: 'accountName', type: 'string' }),
-    defineField({ name: 'accountNumber', type: 'string', validation: (r) => r.regex(/^\d{10}$/, { name: 'NUBAN' }).error('A Nigerian account number has 10 digits.') }),
-    defineField({ name: 'presetAmounts', title: 'Preset amounts (₦)', type: 'array', of: [{ type: 'number' }], initialValue: [1000, 2000, 5000, 10000] }),
-    defineField({
-      name: 'categories', type: 'array',
-      of: [defineArrayMember({
-        type: 'object',
-        fields: [
-          { name: 'label', type: 'string', validation: (r: Rule) => r.required() },
-          { name: 'id', type: 'slug', options: { source: (_: unknown, ctx: { parent?: { label?: string } }) => ctx.parent?.label ?? '' }, validation: (r: Rule) => r.required() },
-          { name: 'kind', type: 'string', options: { list: [{ title: 'Offering', value: 'offering' }, { title: 'Partnership/Support', value: 'partnership' }, { title: 'Programme or Project', value: 'project' }] }, validation: (r: Rule) => r.required() },
-          { name: 'description', type: 'string' },
-          { name: 'open', type: 'boolean', initialValue: true, description: 'Turn off to close a fund.' },
-        ],
-        preview: { select: { title: 'label', subtitle: 'kind', open: 'open' }, prepare: ({ title, subtitle, open }: { title?: string; subtitle?: string; open?: boolean }) => ({ title: `${title}${open === false ? ' (closed)' : ''}`, subtitle }) },
-      })],
-    }),
+    defineField({ name: 'accountNumber', title: 'Account number', type: 'string', validation: (r) => r.required().regex(/^\d{10}$/, { name: 'NUBAN' }).error('A Nigerian account number has 10 digits.') }),
+    defineField({ name: 'accountName', title: 'Account name', type: 'string', validation: (r) => r.required() }),
+    defineField({ name: 'bankName', title: 'Bank', type: 'string', validation: (r) => r.required() }),
   ],
   preview: { prepare: () => ({ title: 'Give settings' }) },
 });
