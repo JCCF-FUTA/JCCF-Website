@@ -7,13 +7,14 @@ import { csvRow } from '@/lib/csv';
 import { parseCsv } from '@/lib/content/fellowship-sheet';
 import { Icon } from '@/components/ui/Icon';
 import { formatBirthday } from '@/lib/contacts/birthday';
-import { checkRow, findList, headerField, IMPORT_COLUMNS, matchKey, readTable, TEMPLATE_ROWS, type CheckedRow, type ImportField, type ImportValues, type ListRef } from '@/lib/contacts/import';
+import { checkRow, findList, headerField, IMPORT_COLUMNS, lookupKey, matchKey, readTable, TEMPLATE_ROWS, withLookup, type CheckedRow, type Found, type ImportField, type ImportValues, type ListRef } from '@/lib/contacts/import';
 import { StatusPill } from '../../ui';
 import { field } from '../Fields';
 import type { ImportResult } from '@/lib/contacts/import-run';
-import { commitImport, findMatches, type Match } from './actions';
+import { commitImport, findMatches } from './actions';
 
-type Row = { row: number; values: ImportValues; skip: boolean; match: Match };
+/** match: the person this row updates. dupe: no email or phone, but someone in contacts has this name. */
+type Row = { row: number; values: ImportValues; skip: boolean; match: Found; dupe: Found };
 const PAGE = 100;
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -65,9 +66,9 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
 
   const fallback = useMemo(() => (defaultList ? findList(defaultList, lists) : null), [defaultList, lists]);
   const checked = useMemo(() => (rows ?? []).map((r) => checkRow(r.values, lists, fallback)), [rows, lists, fallback]);
-  const status = (i: number): 'error' | 'skip' | 'update' | 'new' => {
+  const status = (i: number): 'error' | 'skip' | 'dupe' | 'update' | 'new' => {
     const r = rows![i];
-    if (r.skip) return 'skip';
+    if (r.skip) return r.dupe ? 'dupe' : 'skip';
     if (checked[i].errors.length) return 'error';
     if (r.match) return mode === 'skip' ? 'skip' : 'update';
     return 'new';
@@ -83,19 +84,19 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
     });
   }, [checked, rows]);
   const counts = useMemo(() => {
-    const c = { new: 0, update: 0, error: 0, skip: 0, matched: 0 };
+    const c = { new: 0, update: 0, error: 0, skip: 0, dupe: 0, matched: 0 };
     (rows ?? []).forEach((r, i) => { c[status(i)]++; if (r.match && !r.skip) c.matched++; });
     return c;
   }, [rows, checked, mode]);
 
-  /** Look up who each row would update (all rows, or the given ones after an edit). */
+  /** Look up who each row would update, or may duplicate (all rows, or the given ones after an edit). */
   async function match(list: Row[], only?: number[]) {
     const idx = only ?? list.map((_, i) => i);
-    const keys = idx.map((i) => { const c = checkRow(list[i].values, lists, fallback).contact; return c ? matchKey(c) : null; });
+    const keys = idx.map((i) => lookupKey(list[i].values, checkRow(list[i].values, lists, fallback).contact));
     const res = await findMatches(keys);
     if (!res.ok) { setReadError(res.error); return list; }
     const next = [...list];
-    idx.forEach((i, j) => { next[i] = { ...next[i], match: res.matches[j] }; });
+    idx.forEach((i, j) => { next[i] = withLookup(next[i], keys[j], res.matches[j]); });
     return next;
   }
 
@@ -111,7 +112,7 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
       if (missing.length) { setReadError('The first row needs a “full_name” column. Download the template to see the headings.'); return; }
       if (!read.length) { setReadError('The file has headings but no people.'); return; }
       if (tooMany) setReadError(`Only the first ${read.length} rows are shown. Import the rest as a second file.`);
-      setRows(await match(read.map((r) => ({ ...r, skip: false, match: null }))));
+      setRows(await match(read.map((r) => ({ ...r, skip: false, match: null, dupe: null }))));
     } catch {
       setReadError('That file couldn’t be read. Save it as .xlsx or .csv (UTF-8) and try again.');
     } finally {
@@ -177,8 +178,8 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
         <p className="text-body-md text-on-surface-variant">
           An .xlsx or .csv file with a heading row. Columns (any order, any case): {IMPORT_COLUMNS.join(', ')}. Instead of birthday_day and birthday_month you can use one
           “birthday” column with a date; the year is thrown away. Months can be 3, March or Mar. “list” is the list’s name, e.g. Alumni or School Officials.
-          People already in contacts are found by email, or by name and phone when there’s no email. Someone with neither can’t be
-          found, so importing them twice adds them twice.
+          People already in contacts are found by email, or by name and phone when there’s no email. A row with neither is marked
+          a possible duplicate when someone in contacts has the same name.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={downloadTemplate} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold">
@@ -203,7 +204,13 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
             <StatusPill tone="neutral">{counts.update} will update</StatusPill>
             <StatusPill tone="warn">{counts.error} with problems</StatusPill>
             <StatusPill tone="off">{counts.skip} skipped</StatusPill>
+            {counts.dupe > 0 && <StatusPill tone="warn">{counts.dupe} possible {counts.dupe === 1 ? 'duplicate' : 'duplicates'}, skipped</StatusPill>}
           </p>
+          {rows.some((r) => r.dupe) && (
+            <p className="text-body-md text-on-surface-variant">
+              A possible duplicate has no email and no phone, and someone in contacts already has that name. It’s skipped unless you choose “Import anyway”, which adds a new person.
+            </p>
+          )}
 
           <label className="flex flex-col gap-1.5 medium:max-w-md">
             <span className="text-label-lg font-semibold">Rows with no list go on <span className="font-normal text-on-surface-variant">(optional)</span></span>
@@ -269,8 +276,8 @@ export function ImportFlow({ lists }: { lists: ListRef[] }) {
   );
 }
 
-const TONE = { new: 'ok', update: 'neutral', error: 'warn', skip: 'off' } as const;
-const LABEL = { new: 'New', update: 'Will update', error: 'Problem', skip: 'Skipped' } as const;
+const TONE = { new: 'ok', update: 'neutral', error: 'warn', skip: 'off', dupe: 'warn' } as const;
+const LABEL = { new: 'New', update: 'Will update', error: 'Problem', skip: 'Skipped', dupe: 'Possible duplicate' } as const;
 
 function PreviewRow({ r, st, c, sameAs, editing, onEdit, onCancel, onSave, onSkip }: {
   r: Row; st: keyof typeof TONE; c: CheckedRow; sameAs: number | null; editing: boolean;
@@ -283,9 +290,10 @@ function PreviewRow({ r, st, c, sameAs, editing, onEdit, onCancel, onSave, onSki
   return (
     <li className={cn('flex flex-col gap-2 p-3', st === 'skip' && 'opacity-70')}>
       <div className="flex flex-col gap-2 medium:flex-row medium:items-start medium:gap-4">
-        <span className="flex w-36 shrink-0 items-center gap-2 whitespace-nowrap text-body-sm text-on-surface-variant">Row {r.row} <StatusPill tone={TONE[st]}>{LABEL[st]}</StatusPill></span>
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap medium:w-52 text-body-sm text-on-surface-variant">Row {r.row} <StatusPill tone={TONE[st]}>{LABEL[st]}</StatusPill></span>
         <div className="flex min-w-0 flex-1 flex-col text-body-md">
           <span className="font-semibold">{v.full_name || <span className="font-normal text-on-surface-variant">(no name)</span>}{r.match ? <span className="font-normal text-on-surface-variant"> · matches {r.match.name}</span>
+            : r.dupe ? <span className="font-normal text-on-surface-variant"> · same name as {r.dupe.name} in contacts{r.skip ? '' : ', added as a new person'}</span>
             : sameAs && <span className="font-normal text-on-surface-variant"> · same person as row {sameAs}</span>}</span>
           <span className="break-words text-on-surface-variant">{[v.email, v.phone, v.fellowship].filter(Boolean).join(' · ')}</span>
           <span>{[c.list?.name ?? v.list, c.position, c.session, birthday].filter(Boolean).join(' · ')}</span>
@@ -294,7 +302,7 @@ function PreviewRow({ r, st, c, sameAs, editing, onEdit, onCancel, onSave, onSki
         {!editing && (
           <div className="flex shrink-0 gap-1">
             {st === 'error' && <button type="button" onClick={onEdit} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-primary"><Icon name="edit" size={20} /> Fix<span className="sr-only"> row {r.row}</span></button>}
-            <button type="button" onClick={() => onSkip(!r.skip)} className="state-layer inline-flex h-10 items-center rounded-full px-3 text-label-lg font-semibold text-primary">{r.skip ? 'Include' : 'Skip'}<span className="sr-only"> row {r.row}</span></button>
+            <button type="button" onClick={() => onSkip(!r.skip)} className="state-layer inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-label-lg font-semibold text-primary">{r.skip ? (r.dupe ? 'Import anyway' : 'Include') : 'Skip'}<span className="sr-only"> row {r.row}</span></button>
           </div>
         )}
       </div>

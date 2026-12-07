@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getLists } from './data';
 import type { ContactInput } from './fields';
-import { checkRow, findList, matchKey, MAX_IMPORT_ROWS, type ImportValues, type ListRef } from './import';
+import { checkRow, findList, matchKey, MAX_IMPORT_ROWS, nameKey, type Found, type ImportValues, type ListRef } from './import';
 
 /**
  * Writing a spreadsheet import (called by the backoffice action with the executive's own client, so RLS
@@ -31,6 +31,20 @@ export const byKey = (people: Known[]) => {
   }
   return map;
 };
+
+/**
+ * For the preview: who each lookup key (lookupKey in ./import) finds. Match keys find the person a row
+ * would update; possible-duplicate keys ("p:<name>") find someone with the same full name.
+ */
+export function lookup(people: Known[], keys: unknown[]): Found[] {
+  const map = byKey(people);
+  const byName = new Map<string, Known>();
+  for (const p of people) if (!byName.has(`p:${nameKey(p.full_name)}`)) byName.set(`p:${nameKey(p.full_name)}`, p);
+  return keys.map((k) => {
+    const p = typeof k !== 'string' ? undefined : k.startsWith('p:') ? byName.get(k) : map.get(k);
+    return p ? { id: p.id, name: p.full_name } : null;
+  });
+}
 
 export type ImportInput = {
   filename: string;

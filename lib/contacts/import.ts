@@ -106,3 +106,28 @@ export function matchKey(c: { email?: string | null; full_name?: string | null; 
   const p = phoneKey(c.phone);
   return p ? `n:${nameKey(c.full_name)}|${p}` : null;
 }
+
+/**
+ * A row with no email and no phone can't be matched for sure. If someone in contacts has the same full
+ * name (any case, extra spaces ignored) it may be them: the preview marks it a possible duplicate.
+ */
+export function possibleDuplicateKey(v: { email?: string | null; phone?: string | null; full_name?: string | null }) {
+  if ((v.email ?? '').trim() || phoneKey(v.phone)) return null;
+  const n = nameKey(v.full_name);
+  return n ? `p:${n}` : null;
+}
+
+/** What the preview looks up for a row: its match key, else its possible-duplicate key. */
+export const lookupKey = (v: ImportValues, contact: CheckedRow['contact']) => (contact ? matchKey(contact) : null) ?? possibleDuplicateKey(v);
+
+export type Found = { id: string; name: string } | null;
+type Looked = { skip: boolean; match: Found; dupe: Found };
+
+/**
+ * Apply a lookup result to a preview row. A row first marked as a possible duplicate starts skipped;
+ * "Import anyway" un-skips it, and later lookups (after an edit, or a new default list) keep that choice.
+ */
+export function withLookup<R extends Looked>(row: R, key: string | null, found: Found): R {
+  if (key?.startsWith('p:')) return { ...row, match: null, dupe: found, skip: found && !row.dupe ? true : row.skip };
+  return { ...row, match: found, dupe: null };
+}
