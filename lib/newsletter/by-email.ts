@@ -5,8 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * Looking rows up by email address without putting addresses in a URL. supabase-js puts .eq()/.in()
  * filters in the request's query string, which Supabase keeps in its API logs; rpc() sends its arguments
  * in the POST body. The functions are in supabase/migrations/0007_email_lookups.sql. Use these (or
- * db.rpc() directly) for anything that filters by email: never .eq('email', …), .in('email', …) or an
- * email ilike.
+ * db.rpc() directly) for anything that filters by email address: never an eq, in or ilike filter on an
+ * email column.
  */
 
 // PostgREST returns at most 1000 rows per request (Supabase's default "max rows"), and each address

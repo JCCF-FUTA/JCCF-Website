@@ -63,9 +63,9 @@ if (listError || !list) {
 }
 const known = new Map();
 for (let from = 0; ; from += 1000) {
-  const { data, error } = await db.from('contacts').select('id, email').not('email', 'is', null).order('id').range(from, from + 999);
+  const { data, error } = await db.from('contacts').select('id, email').order('id').range(from, from + 999);
   if (error) { console.error(`[presidents] Couldn’t read contacts: ${error.message}`); process.exit(1); }
-  for (const c of data) known.set(String(c.email).toLowerCase(), c.id);
+  for (const c of data) if (c.email) known.set(String(c.email).toLowerCase(), c.id);
   if (data.length < 1000) break;
 }
 const { data: entries } = await db.from('contact_list_members').select('contact_id, position, session').eq('list_id', list.id);

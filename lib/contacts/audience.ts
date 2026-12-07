@@ -25,7 +25,7 @@ async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: 
 /** Everyone who can be emailed, by contact id (has a valid email, not unsubscribed). */
 async function emailable(sb: SupabaseClient) {
   const people = await pages<Person>((f, t) =>
-    sb.from('contacts').select('id, full_name, email').not('email', 'is', null).is('unsubscribed_at', null).order('id').range(f, t));
+    sb.from('contacts').select('id, full_name, email').is('unsubscribed_at', null).order('id').range(f, t));
   return new Map(people.filter((p) => p.email && isEmail(String(p.email).toLowerCase())).map((p) => [p.id, p]));
 }
 
