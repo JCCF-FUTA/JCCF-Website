@@ -5,6 +5,8 @@ import { contactListRecipients } from '@/lib/contacts/audience';
 import { MAX_ONE_OFF, PRESIDENTS_LIST, type Audience, type Reason } from './content';
 
 export type Recipient = { email: string; name: string | null; reason: Reason; subscriber_id: number | null };
+/** Who was left out: already in from another chosen group (duplicates), or opted out. */
+export type Tally = { duplicates: number; unsubscribed: number; bounced: number };
 
 async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   const out: T[] = [];
@@ -28,13 +30,21 @@ export function parseOneOffs(raw: string | string[]) {
  * list (Committee of Presidents first), then saved list, then one-off), minus anyone whose status isn't
  * 'active'. Contact lists only give people with an email who haven't unsubscribed.
  * With `commit`, people who aren't in newsletter_subscribers yet get a row (on_newsletter = false), so
- * each has an unsubscribe link and their choice is remembered.
+ * each has an unsubscribe link and their choice is remembered. Pass `tally` to learn how many were left
+ * out and why ("bounced" includes addresses that marked an email as spam).
  */
-export async function resolveAudience(db: SupabaseClient, a: Audience, { commit = false, createdBy = '' } = {}): Promise<Recipient[]> {
+export async function resolveAudience(db: SupabaseClient, a: Audience, { commit = false, createdBy = '', tally }: { commit?: boolean; createdBy?: string; tally?: Tally } = {}): Promise<Recipient[]> {
+  const t = tally ?? { duplicates: 0, unsubscribed: 0, bounced: 0 };
   const byEmail = new Map<string, Recipient>();
   const add = (email: string, name: string | null, reason: Reason, subscriber_id: number | null = null) => {
     const e = email.toLowerCase();
-    if (!byEmail.has(e)) byEmail.set(e, { email: e, name, reason, subscriber_id });
+    if (byEmail.has(e)) t.duplicates++;
+    else byEmail.set(e, { email: e, name, reason, subscriber_id });
+  };
+  const optOut = (email: string, status: string) => {
+    byEmail.delete(email);
+    if (status === 'unsubscribed') t.unsubscribed++;
+    else t.bounced++;
   };
 
   if (a.subscribers) {
@@ -60,7 +70,7 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
     if (error) throw new Error(error.message);
     for (const s of data ?? []) {
       const e = String(s.email).toLowerCase();
-      if (s.status !== 'active') byEmail.delete(e);
+      if (s.status !== 'active') optOut(e, s.status);
       else byEmail.get(e)!.subscriber_id = s.id;
     }
   }
@@ -84,7 +94,7 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
       const { data } = await db.from('newsletter_subscribers').select('id, email, status').in('email', still);
       for (const s of data ?? []) {
         const e = String(s.email).toLowerCase();
-        if (s.status !== 'active') byEmail.delete(e);
+        if (s.status !== 'active') optOut(e, s.status);
         else byEmail.get(e)!.subscriber_id = s.id;
       }
     }

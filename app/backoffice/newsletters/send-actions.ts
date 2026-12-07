@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getSiteSettings } from '@/lib/data';
 import { executiveAccounts } from '@/lib/email';
-import { daysToSend, parseOneOffs, resolveAudience } from '@/lib/newsletter/audience';
+import { daysToSend, parseOneOffs, resolveAudience, type Tally } from '@/lib/newsletter/audience';
 import { brevoSend } from '@/lib/newsletter/brevo-send';
 import { newsletterConfig } from '@/lib/newsletter/config';
 import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
@@ -29,8 +29,8 @@ const reasonFor = (a: Audience) => (a.subscribers ? REASON_TEXT.subscribed
   : a.contactLists.some((c) => c.slug === PRESIDENTS_LIST) ? REASON_TEXT.president
   : a.lists.length || a.contactLists.length ? REASON_TEXT.imported : REASON_TEXT.direct);
 
-/** unnamed: people we have no name for (a [First name] greets them as “friend”). */
-export type AudienceInfo = { ok: true; count: number; unnamed: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
+/** unnamed: people we have no name for (a [First name] greets them as “friend”). removed: who was left out and why. */
+export type AudienceInfo = { ok: true; count: number; removed: Tally; unnamed: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
 
 /** Live recipient count for the audience picker and the confirm dialog. Nothing is changed. */
 export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
@@ -40,11 +40,12 @@ export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
   if (!admin.sb || !db) return NO_DB;
   try {
     const a = normaliseDraft({ audience }).audience;
-    const people = await resolveAudience(admin.sb, a);
+    const removed: Tally = { duplicates: 0, unsubscribed: 0, bounced: 0 };
+    const people = await resolveAudience(admin.sb, a, { tally: removed });
     const { invalid, tooMany } = parseOneOffs(audience.emails);
     const { cap, left } = await budgetLeft(db);
     const unnamed = people.filter((p) => !firstName(p.name)).length;
-    return { ok: true, count: people.length, unnamed, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
+    return { ok: true, count: people.length, removed, unnamed, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

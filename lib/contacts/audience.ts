@@ -29,7 +29,10 @@ async function emailable(sb: SupabaseClient) {
   return new Map(people.filter((p) => p.email && isEmail(String(p.email).toLowerCase())).map((p) => [p.id, p]));
 }
 
-/** The people on the chosen lists, in the order the lists were chosen, each email once. */
+/**
+ * The people on the chosen lists, in the order the lists were chosen: each email once per list (as the
+ * picker counts them). Someone on two chosen lists comes twice; the newsletter keeps the first.
+ */
 export async function contactListRecipients(sb: SupabaseClient, choices: ContactListChoice[]) {
   if (!choices.length) return [];
   const { data: lists, error } = await sb.from('contact_lists').select('id, slug').in('slug', choices.map((c) => c.slug));
@@ -41,17 +44,18 @@ export async function contactListRecipients(sb: SupabaseClient, choices: Contact
     pages<Entry>((f, t) => sb.from('contact_list_members').select('contact_id, list_id, is_current').in('list_id', ids).order('id').range(f, t)),
     emailable(sb),
   ]);
-  const out = new Map<string, { email: string; name: string; slug: string }>();
+  const out: { email: string; name: string; slug: string }[] = [];
   for (const c of choices) {
     const listId = idOf.get(c.slug);
+    const seen = new Set<string>();
     for (const e of entries) {
       if (e.list_id !== listId || (!c.includePast && !e.is_current)) continue;
       const p = people.get(e.contact_id);
       const email = p?.email?.toLowerCase();
-      if (p && email && !out.has(email)) out.set(email, { email, name: p.full_name, slug: c.slug });
+      if (p && email && !seen.has(email)) { seen.add(email); out.push({ email, name: p.full_name, slug: c.slug }); }
     }
   }
-  return [...out.values()];
+  return out;
 }
 
 export type ContactListOption = { slug: string; name: string; current: number; withPast: number };

@@ -52,6 +52,7 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
   }
 
   const count = info?.ok ? info.count : null;
+  const picked = a.subscribers || a.lists.length > 0 || a.contactLists.length > 0 || a.emails.length > 0;
   const why = !id ? 'Preview: sending needs Supabase.'
     : !canSend ? 'Sending needs Brevo (BREVO_API_KEY).'
     : count === 0 ? (a.subscribers && !a.lists.length && !a.contactLists.length && !a.emails.length
@@ -82,14 +83,14 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
         </label>
         {contactLists.length > 0 && (
           <fieldset className="flex flex-col">
-            <legend className="mb-1 text-label-lg font-semibold">Contact lists <span className="font-normal text-on-surface-variant">(people with an email)</span></legend>
+            <legend className="mb-1 text-label-lg font-semibold">Contact lists</legend>
             {contactLists.map((l) => {
               const c = chosen(l.slug);
               return (
                 <div key={l.slug} className="flex flex-col">
                   <label className="flex min-h-12 items-center gap-3 text-body-md">
                     <input type="checkbox" checked={!!c} onChange={() => toggleContactList(l.slug)} className="size-5 shrink-0 accent-primary" />
-                    <span>{l.name} <span className="text-on-surface-variant">({c?.includePast ? l.withPast : l.current})</span></span>
+                    <span>{l.name} <span className="text-on-surface-variant">({c?.includePast ? l.withPast : l.current} with an email)</span></span>
                   </label>
                   {c && (
                     <div role="radiogroup" aria-label={`${l.name}: who`} className="mb-1 ml-8 flex flex-wrap gap-x-5">
@@ -97,7 +98,7 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
                         <input type="radio" name={`past-${l.slug}`} checked={!c.includePast} onChange={() => setPast(l.slug, false)} className="size-4 accent-primary" /> Current members only
                       </label>
                       <label className="flex min-h-10 items-center gap-2 text-body-md">
-                        <input type="radio" name={`past-${l.slug}`} checked={c.includePast} onChange={() => setPast(l.slug, true)} className="size-4 accent-primary" /> Include past ({l.withPast})
+                        <input type="radio" name={`past-${l.slug}`} checked={c.includePast} onChange={() => setPast(l.slug, true)} className="size-4 accent-primary" /> Include past ({l.withPast} with an email)
                       </label>
                     </div>
                   )}
@@ -124,11 +125,17 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
           {info?.ok && info.invalid.length > 0 && <span className="text-body-sm text-error">Not valid, left out: {info.invalid.slice(0, 5).join(', ')}{info.invalid.length > 5 ? '…' : ''}</span>}
           {info?.ok && info.tooMany && <span className="text-body-sm text-error">Only the first {MAX_ONE_OFF} addresses are used. Import a list for more.</span>}
         </label>
-        <p role="status" className="rounded-xl bg-surface-container p-3 text-body-md">
-          {info == null ? 'Counting…' : !info.ok ? info.error
-            : info.count === 0 ? 'Nobody yet. Tick at least one group or add an address.'
-            : <><strong className="tabular-nums">{info.count}</strong> {info.count === 1 ? 'person' : 'people'}, after leaving out anyone who unsubscribed or bounced. {info.days > 1 ? `Goes out over ${info.days} days (${info.cap} a day; ${info.left} left today).` : 'Goes out today.'}</>}
-        </p>
+        <div role="status" className="flex flex-col gap-1 rounded-xl bg-surface-container p-3 text-body-md">
+          {info == null ? <p>Counting…</p> : !info.ok ? <p>{info.error}</p>
+            : !picked ? <p>Nobody yet. Tick at least one group or add an address.</p>
+            : <>
+              <p className="font-semibold">Will actually receive: <span className="tabular-nums">{info.count}</span></p>
+              <p className="text-body-sm text-on-surface-variant tabular-nums">
+                Removed: {info.removed.duplicates} {info.removed.duplicates === 1 ? 'duplicate' : 'duplicates'}, {info.removed.unsubscribed} unsubscribed, {info.removed.bounced} bounced or marked as spam.
+              </p>
+              {info.count > 0 && <p className="text-body-sm text-on-surface-variant">{info.days > 1 ? `Goes out over ${info.days} days (${info.cap} a day; ${info.left} left today).` : 'Goes out today.'}</p>}
+            </>}
+        </div>
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
