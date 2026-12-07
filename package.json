@@ -13,7 +13,8 @@
     "fellowships": "node scripts/build-fellowships.mjs",
     "seed:give": "node --env-file-if-exists=.env.local scripts/seed-give-settings.mjs",
     "predev": "node scripts/build-fellowships.mjs",
-    "prebuild": "node scripts/build-fellowships.mjs"
+    "prebuild": "node scripts/build-fellowships.mjs",
+    "check:contacts-rls": "node --env-file-if-exists=.env.local scripts/check-contacts-rls.mjs"
   },
   "devDependencies": {
     "@material-symbols/svg-400": "^0.49.0",
