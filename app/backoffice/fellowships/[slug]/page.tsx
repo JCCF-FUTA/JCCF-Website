@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Icon } from '@/components/ui/Icon';
 import { requireExecutive } from '../../guard';
 import { AdminButton, Notice, PageTitle } from '../../ui';
 import { FellowshipForm } from '../FellowshipForm';
@@ -14,7 +13,6 @@ export default async function EditFellowshipPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link href="/backoffice/fellowships" className="mb-4 inline-flex h-10 items-center gap-1 text-label-lg font-semibold text-primary"><Icon name="arrow_back" size={20} /> Fellowships</Link>
       <PageTitle
         title={f.shortName ?? f.name}
         intro={f.shortName ? f.name : undefined}

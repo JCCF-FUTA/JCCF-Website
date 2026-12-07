@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Icon } from '@/components/ui/Icon';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
 import { ConfirmButton } from '../../ConfirmButton';
 import { requireExecutive, when } from '../../guard';
@@ -62,9 +61,6 @@ export default async function ListPage({ params, searchParams }: { params: Promi
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link href="/backoffice/lists" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-            <Icon name="arrow_back" size={20} /> Email lists
-          </Link>
           <h1 className="text-headline-sm font-semibold break-words">{list.name}</h1>
           <p className="text-body-md text-on-surface-variant">
             {total} {total === 1 ? 'person' : 'people'} · {list.kind === 'imported' ? 'imported' : 'made'} {when(list.created_at)}{list.created_by ? ` by ${list.created_by}` : ''}

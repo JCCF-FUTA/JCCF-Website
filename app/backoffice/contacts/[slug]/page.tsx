@@ -1,6 +1,4 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Icon } from '@/components/ui/Icon';
 import { getContactNames, getList, getMembers, positionSuggestions } from '@/lib/contacts/data';
 import { ALUMNI } from '@/lib/contacts/fields';
 import { requireExecutive } from '../../guard';
@@ -23,9 +21,6 @@ export default async function ContactListPage({ params }: { params: Promise<{ sl
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href="/backoffice/contacts" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-          <Icon name="arrow_back" size={20} /> Contact lists
-        </Link>
         <h1 className="text-headline-sm font-semibold">{list.name}</h1>
         <p className="text-body-md text-on-surface-variant">
           {current} current · {total} in total{list.description ? ` · ${list.description}` : ''}

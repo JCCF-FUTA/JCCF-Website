@@ -58,9 +58,6 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={back ? `/backoffice/contacts/${back.slug}` : '/backoffice/contacts'} className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-          <Icon name="arrow_back" size={20} /> {back ? back.name : 'Contact lists'}
-        </Link>
         <h1 className="text-headline-sm font-semibold break-words">{contact.full_name}</h1>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md text-on-surface-variant">
           {contact.fellowship && <span>{contact.fellowship}</span>}

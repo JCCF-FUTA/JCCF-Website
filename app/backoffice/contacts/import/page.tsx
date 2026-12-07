@@ -1,5 +1,3 @@
-import Link from 'next/link';
-import { Icon } from '@/components/ui/Icon';
 import { getLists } from '@/lib/contacts/data';
 import type { ListRef } from '@/lib/contacts/import';
 import { requireExecutive } from '../../guard';
@@ -18,9 +16,6 @@ export default async function ImportPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href="/backoffice/contacts" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-          <Icon name="arrow_back" size={20} /> Contact lists
-        </Link>
         <PageTitle title="Import from a spreadsheet" intro="Add many people to the contact lists at once. You’ll see every row before anything is saved." />
       </div>
       {!sb && <Notice title="Supabase isn’t connected">Importing needs Supabase and migration 0006 (SETUP.md §4).</Notice>}

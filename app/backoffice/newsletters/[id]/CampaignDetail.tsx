@@ -1,7 +1,6 @@
 import 'server-only';
 import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Icon } from '@/components/ui/Icon';
 import { integrations } from '@/lib/integrations';
 import { normaliseDraft, TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { newsletterConfig } from '@/lib/newsletter/config';
@@ -106,9 +105,6 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link href="/backoffice/newsletters" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-            <Icon name="arrow_back" size={20} /> Newsletters
-          </Link>
           <h1 className="text-headline-sm font-semibold break-words">{c.subject || 'Untitled message'}</h1>
           <p className="flex flex-wrap items-center gap-2 text-body-md text-on-surface-variant">
             <StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill>

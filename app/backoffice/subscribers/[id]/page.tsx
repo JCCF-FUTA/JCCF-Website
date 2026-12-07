@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Icon } from '@/components/ui/Icon';
 import { sourceLabel } from '@/lib/newsletter/contacts';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
@@ -69,9 +68,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link href="/backoffice/subscribers" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-            <Icon name="arrow_back" size={20} /> Subscribers
-          </Link>
           <h1 className="text-headline-sm font-semibold break-all">{person.email}</h1>
           {person.name && <p className="text-body-lg text-on-surface-variant">{person.name}</p>}
         </div>

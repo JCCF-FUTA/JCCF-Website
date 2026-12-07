@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -108,9 +107,6 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <Link href="/backoffice/newsletters" className="inline-flex h-10 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-            <Icon name="arrow_back" size={20} /> Newsletters
-          </Link>
           <h1 className="text-headline-sm font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -9,8 +9,16 @@ import { Icon } from '@/components/ui/Icon';
 let movedInsideSite = false;
 let firstPath: string | null = null;
 
-/** /fellowships/lcf → /fellowships, /backoffice/newsletters/123 → /backoffice/newsletters, /about → / */
-function parentOf(path: string) {
+/**
+ * /fellowships/lcf → /fellowships, /backoffice/newsletters/123 → /backoffice/newsletters, /about → /.
+ * A contact's page (/backoffice/contacts/person/<id>) has no /person page above it: it goes to the list it
+ * was opened from (?from=<list slug>), or to the contact lists.
+ */
+function parentOf(path: string, search: string) {
+  if (/^\/backoffice\/contacts\/person\/[^/]+$/.test(path)) {
+    const from = new URLSearchParams(search).get('from') ?? '';
+    return /^[a-z0-9-]{1,60}$/.test(from) ? `/backoffice/contacts/${from}` : '/backoffice/contacts';
+  }
   const parts = path.split('/').filter(Boolean);
   return parts.length > 1 ? `/${parts.slice(0, -1).join('/')}` : '/';
 }
@@ -54,7 +62,7 @@ export function BackButton({ tone = 'light', className }: { tone?: 'light' | 'st
     <button
       ref={ref}
       type="button"
-      onClick={() => (previousIsOnSite() ? router.back() : router.push(parentOf(pathname)))}
+      onClick={() => (previousIsOnSite() ? router.back() : router.push(parentOf(pathname, window.location.search)))}
       className={cn(
         '-ml-3 inline-flex min-h-12 min-w-12 items-center gap-2 rounded-full px-3 text-label-lg font-semibold transition-colors duration-150 ease-standard',
         on === 'stage'
