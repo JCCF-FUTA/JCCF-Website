@@ -15,15 +15,18 @@
     "predev": "node scripts/build-fellowships.mjs",
     "prebuild": "node scripts/build-fellowships.mjs",
     "check:contacts-rls": "node --env-file-if-exists=.env.local scripts/check-contacts-rls.mjs",
-    "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs"
+    "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs",
+    "test": "node tests/run.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
     "@material-symbols/svg-400": "^0.49.0",
     "@material/material-color-utilities": "^0.3.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "5.9"
   },
