@@ -30,7 +30,10 @@ const STUBS = {
   'server-only': 'export {};',
   'next/server': `
     export const after = (task) => { (globalThis.__afterTasks ??= []).push(Promise.resolve().then(task)); };
-    export const NextResponse = { json: (body, init) => Response.json(body, init) };`,
+    export class NextResponse extends Response {
+      static json(body, init) { return Response.json(body, init); }
+      static redirect(url, status) { return Response.redirect(url, status); }
+    }`,
   'next/cache': 'export const revalidatePath = () => {}; export const revalidateTag = () => {};',
   '@/lib/supabase/admin': 'export const supabaseAdmin = () => globalThis.__testSupabase ?? null;',
 };

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { subscribersByEmail } from '@/lib/newsletter/by-email';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
 import { ConfirmButton } from '../../ConfirmButton';
 import { requireExecutive, when } from '../../guard';
@@ -33,8 +34,10 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   if (!list) notFound();
   const total = (list.audience_members as { count: number }[])[0]?.count ?? 0;
 
-  let mq = sb.from('audience_members').select('email, name, consent_note, created_at', { count: 'exact' }).eq('audience_id', id);
-  if (q) mq = mq.or(`email.ilike.%${q}%,name.ilike.%${q}%`);
+  // A search goes by rpc (migration 0007): what's typed may be an address, so it isn't put in a request URL.
+  const mq = q
+    ? sb.rpc('audience_members_search', { p_audience_id: id, p_q: q }, { count: 'exact' }).select('email, name, consent_note, created_at')
+    : sb.from('audience_members').select('email, name, consent_note, created_at', { count: 'exact' }).eq('audience_id', id);
   const [membersRes, othersRes, subsRes] = await Promise.all([
     mq.order('created_at', { ascending: false }).order('email').range((page - 1) * PAGE, page * PAGE - 1),
     sb.from('audiences').select('id, name, audience_members(count)').in('kind', [...LIST_KINDS]).neq('id', id).order('name'),
@@ -49,8 +52,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   // Each person's contact record (status, and a link to their history), for this page only.
   const contacts = new Map<string, { id: number; status: string }>();
   if (members.length) {
-    const { data } = await sb.from('newsletter_subscribers').select('id, email, status').in('email', members.map((m) => m.email));
-    for (const s of data ?? []) contacts.set(String(s.email).toLowerCase(), { id: s.id, status: s.status });
+    for (const s of await subscribersByEmail(sb, members.map((m) => m.email)).catch(() => [])) contacts.set(String(s.email).toLowerCase(), { id: s.id, status: s.status });
   }
   const qs = (over: Search) => {
     const p = new URLSearchParams(Object.entries({ q, ...over }).filter(([, v]) => v) as [string, string][]).toString();

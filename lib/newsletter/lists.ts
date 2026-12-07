@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { subscribersByEmail } from './by-email';
 import { readContactsCsv, type Contact } from './contacts';
 
 /**
@@ -32,27 +33,20 @@ export function readPasted(text: string) {
   return { ...res, rejected: res.rejected.map((r) => ({ ...r, row: from[r.row - 1] ?? r.row, reason: r.reason.replace('Already earlier in the file', 'Already typed above') })) };
 }
 
-/** Emails (lower case) from `emails` already on the list. */
+/** Emails (lower case) from `emails` already on the list. By rpc (migration 0007): no addresses in URLs. */
 async function onList(sb: SupabaseClient, listId: string, emails: string[]) {
   const have = new Set<string>();
-  for (let i = 0; i < emails.length; i += 300) {
-    const { data, error } = await sb.from('audience_members').select('email').eq('audience_id', listId).in('email', emails.slice(i, i + 300));
+  for (let i = 0; i < emails.length; i += 1000) {
+    const { data, error } = await sb.rpc('audience_members_by_email', { p_emails: emails.slice(i, i + 1000), p_audience_id: listId }).select('email');
     if (error) throw new Error(error.message);
-    for (const r of data ?? []) have.add(String(r.email).toLowerCase());
+    for (const r of (data ?? []) as { email: string }[]) have.add(String(r.email).toLowerCase());
   }
   return have;
 }
 
 /** How many of these addresses unsubscribed, bounced or reported spam (they stay on the list but get nothing). */
 export async function countOptedOut(sb: SupabaseClient, emails: string[]) {
-  let n = 0;
-  for (let i = 0; i < emails.length; i += 300) {
-    const { count, error } = await sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true })
-      .in('email', emails.slice(i, i + 300)).neq('status', 'active');
-    if (error) throw new Error(error.message);
-    n += count ?? 0;
-  }
-  return n;
+  return (await subscribersByEmail(sb, emails)).filter((s) => s.status !== 'active').length;
 }
 
 export type AddMembersResult = { added: number; already: number; optedOut: number };

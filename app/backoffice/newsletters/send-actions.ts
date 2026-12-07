@@ -9,6 +9,7 @@ import { newsletterConfig } from '@/lib/newsletter/config';
 import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { fillNames, firstName, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
+import { subscribersByEmail } from '@/lib/newsletter/by-email';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
 import { renderCampaign } from '@/lib/newsletter/render';
 import { lagosToUtc, lagosToday, scheduleProblem } from '@/lib/newsletter/schedule';
@@ -78,8 +79,8 @@ export async function sendTest(id: string): Promise<TestResult> {
   const { socials } = await getSiteSettings();
   const { html, text } = await renderCampaign(d, { socials });
   // Executives who are also contacts get their own name in the test; the rest see “friend”.
-  const { data: named } = await db.from('newsletter_subscribers').select('email, name').in('email', to);
-  const nameOf = new Map((named ?? []).map((r) => [String(r.email).toLowerCase(), r.name as string | null]));
+  const named = await subscribersByEmail<{ email: string; name: string | null }>(db, to, 'email, name').catch(() => []);
+  const nameOf = new Map(named.map((r) => [String(r.email).toLowerCase(), r.name]));
   const res = await brevoSend({
     subject: `[TEST] ${d.subject}`,
     html,

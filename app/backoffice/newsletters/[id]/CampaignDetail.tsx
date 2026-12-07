@@ -53,11 +53,12 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
   const rs = search.rs && search.rs in FILTERS ? search.rs : '';
   const page = Math.max(1, Number(search.p) || 1);
 
-  let rq = sb.from('campaign_recipients')
-    .select('id, email, name, subscriber_id, status, sent_at, first_opened_at, open_count, first_clicked_at, click_count, error', { count: 'exact' })
-    .eq('campaign_id', c.id);
+  // A search goes by rpc (migration 0007): what's typed may be an address, so it isn't put in a request URL.
+  const columns = 'id, email, name, subscriber_id, status, sent_at, first_opened_at, open_count, first_clicked_at, click_count, error';
+  let rq = q
+    ? sb.rpc('campaign_recipients_search', { p_campaign_id: c.id, p_q: q }, { count: 'exact' }).select(columns)
+    : sb.from('campaign_recipients').select(columns, { count: 'exact' }).eq('campaign_id', c.id);
   if (rs) rq = rq.in('status', FILTERS[rs].statuses);
-  if (q) rq = rq.or(`email.ilike.%${q}%,name.ilike.%${q}%`);
 
   const db = supabaseAdmin();
   const [statsRes, linksRes, recRes, budget] = await Promise.all([

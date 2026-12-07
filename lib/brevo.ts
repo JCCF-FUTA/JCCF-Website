@@ -48,7 +48,7 @@ export async function syncSubscriber(email: string) {
     return false;
   }
   const db = supabaseAdmin();
-  const { error } = (await db?.from('newsletter_subscribers').update({ brevo_synced_at: new Date().toISOString() }).eq('email', email)) ?? {};
-  if (error) console.error('[brevo] added, but brevo_synced_at was not saved (has migration 0002 run?)', error.message);
+  const { error } = (await db?.rpc('newsletter_mark_brevo_synced', { p_email: email })) ?? {};
+  if (error) console.error('[brevo] added, but brevo_synced_at was not saved (have migrations 0002 and 0007 run?)', error.message);
   return true;
 }

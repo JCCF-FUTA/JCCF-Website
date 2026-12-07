@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEmail } from '@/lib/api';
 import { contactListRecipients } from '@/lib/contacts/audience';
+import { subscribersByEmail } from './by-email';
 import { MAX_ONE_OFF, PRESIDENTS_LIST, type Audience, type Reason } from './content';
 
 export type Recipient = { email: string; name: string | null; reason: Reason; subscriber_id: number | null };
@@ -65,14 +66,10 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
 
   // Look up everyone not already matched to a subscriber row: drop the opted-out, link the rest.
   const unknown = [...byEmail.values()].filter((r) => r.subscriber_id == null).map((r) => r.email);
-  for (let i = 0; i < unknown.length; i += 300) {
-    const { data, error } = await db.from('newsletter_subscribers').select('id, email, status').in('email', unknown.slice(i, i + 300));
-    if (error) throw new Error(error.message);
-    for (const s of data ?? []) {
-      const e = String(s.email).toLowerCase();
-      if (s.status !== 'active') optOut(e, s.status);
-      else byEmail.get(e)!.subscriber_id = s.id;
-    }
+  for (const s of await subscribersByEmail(db, unknown)) {
+    const e = String(s.email).toLowerCase();
+    if (s.status !== 'active') optOut(e, s.status);
+    else byEmail.get(e)!.subscriber_id = s.id;
   }
 
   if (commit) {
@@ -90,13 +87,10 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
     }
     // Rows that already existed (a race) come back empty from ignoreDuplicates: look them up.
     const still = [...byEmail.values()].filter((r) => r.subscriber_id == null).map((r) => r.email);
-    if (still.length) {
-      const { data } = await db.from('newsletter_subscribers').select('id, email, status').in('email', still);
-      for (const s of data ?? []) {
-        const e = String(s.email).toLowerCase();
-        if (s.status !== 'active') optOut(e, s.status);
-        else byEmail.get(e)!.subscriber_id = s.id;
-      }
+    for (const s of still.length ? await subscribersByEmail(db, still) : []) {
+      const e = String(s.email).toLowerCase();
+      if (s.status !== 'active') optOut(e, s.status);
+      else byEmail.get(e)!.subscriber_id = s.id;
     }
   }
   return [...byEmail.values()];

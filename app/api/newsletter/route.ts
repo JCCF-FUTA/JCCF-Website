@@ -23,16 +23,13 @@ export async function POST(req: Request) {
     },
     // Already known. Someone who unsubscribed earlier, or who was only sent a letter, is asking to join:
     // put them on the newsletter. Bounced or complained addresses stay as they are.
+    // (newsletter_rejoin, migration 0007: by rpc, so the address isn't in a request URL.)
     duplicate: async () => {
       const db = supabaseAdmin();
-      const { data } = (await db?.from('newsletter_subscribers')
-        .update({ status: 'active', on_newsletter: true, unsubscribed_at: null, consent_at: new Date().toISOString() })
-        .eq('email', email)
-        .or('status.eq.unsubscribed,and(status.eq.active,on_newsletter.eq.false)')
-        .select('id')) ?? {};
+      const { data: joined } = (await db?.rpc('newsletter_rejoin', { p_email: email })) ?? {};
       await rejoinContactLists(email);
       await syncSubscriber(email);
-      if (data?.length) await sendSubscribed(email);
+      if (joined === true) await sendSubscribed(email);
     },
   });
 }

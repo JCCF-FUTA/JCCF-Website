@@ -1,4 +1,5 @@
 import { csvResponse, csvRow } from '@/lib/csv';
+import { subscribersByEmail } from '@/lib/newsletter/by-email';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
 import { getStaff } from '@/lib/supabase/server';
 
@@ -20,10 +21,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     if (!data || data.length < 1000) break;
   }
   const status = new Map<string, string>();
-  for (let i = 0; i < rows.length; i += 300) {
-    const { data } = await staff.sb.from('newsletter_subscribers').select('email, status').in('email', rows.slice(i, i + 300).map((r) => r.email));
-    for (const s of data ?? []) status.set(String(s.email).toLowerCase(), s.status);
-  }
+  // By rpc (migration 0007), so the addresses aren't in a request URL.
+  for (const s of await subscribersByEmail(staff.sb, rows.map((r) => r.email)).catch(() => [])) status.set(String(s.email).toLowerCase(), s.status);
   const slug = String(list.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'list';
   return csvResponse([
     'email,name,status,added_at,consent_note',

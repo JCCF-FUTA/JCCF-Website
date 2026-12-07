@@ -52,3 +52,9 @@ test('a bounced address stays bounced (it still gets nothing)', async () => {
 test('other contacts are left alone', async () => {
   assert.equal(await contactUnsubscribed('other@example.com'), true);
 });
+
+test('no email address was put in a request URL', () => {
+  const sb = (globalThis as { __testSupabase?: { requests: { url: string }[] } }).__testSupabase!;
+  assert.ok(sb.requests.length > 0);
+  for (const r of sb.requests) assert.doesNotMatch(r.url, /@|%40/, r.url);
+});

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { emailHistory } from '@/lib/newsletter/by-email';
 import { sourceLabel } from '@/lib/newsletter/contacts';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
@@ -40,19 +41,21 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!p) notFound();
   const person = p as Person;
 
-  const [recRes, memberRes, listsRes, clicksRes] = await Promise.all([
-    sb.from('campaign_recipients')
-      .select('id, status, sent_at, delivered_at, first_opened_at, open_count, first_clicked_at, click_count, error, campaigns(id, subject, template)')
-      .eq('email', person.email).order('queued_at', { ascending: false }).limit(200),
-    sb.from('audience_members').select('audience_id, created_at, audiences(id, name, kind)').eq('email', person.email),
+  // Anything looked up by their address goes by rpc (migration 0007), so it isn't in a request URL.
+  const [history, memberRes, listsRes, clicksRes] = await Promise.all([
+    emailHistory(sb, person.email),
+    sb.rpc('audience_members_by_email', { p_emails: [person.email] }).select('audience_id, created_at'),
     sb.from('audiences').select('id, name').in('kind', [...LIST_KINDS]).order('name'),
-    sb.from('email_events').select('link, occurred_at, campaign_id').eq('email', person.email).eq('event', 'click').order('occurred_at', { ascending: false }).limit(20),
+    sb.rpc('email_events_by_email', { p_email: person.email }).select('link, occurred_at, campaign_id').eq('event', 'click').order('occurred_at', { ascending: false }).limit(20),
   ]);
-  const received = (recRes.data ?? []) as unknown as Received[];
-  const memberships = ((memberRes.data ?? []) as unknown as { audience_id: string; created_at: string; audiences: { id: string; name: string; kind: string } | null }[])
-    .filter((m) => m.audiences && (LIST_KINDS as readonly string[]).includes(m.audiences.kind));
+  const received = history as unknown as Received[];
+  const allLists = (listsRes.data ?? []) as { id: string; name: string }[];
+  const listById = new Map(allLists.map((l) => [l.id, l]));
+  const memberships = ((memberRes.data ?? []) as { audience_id: string; created_at: string }[])
+    .filter((m) => listById.has(m.audience_id))
+    .map((m) => ({ ...m, audiences: listById.get(m.audience_id)! }));
   const onLists = new Set(memberships.map((m) => m.audience_id));
-  const addable = ((listsRes.data ?? []) as { id: string; name: string }[]).filter((l) => !onLists.has(l.id));
+  const addable = allLists.filter((l) => !onLists.has(l.id));
   const clicks = (clicksRes.data ?? []) as { link: string; occurred_at: string; campaign_id: string | null }[];
   const subjects = new Map(received.filter((r) => r.campaigns).map((r) => [r.campaigns!.id, r.campaigns!.subject]));
 

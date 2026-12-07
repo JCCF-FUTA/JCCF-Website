@@ -4,14 +4,22 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /**
  * Keeps a contact's unsubscribed_at in step with their address's newsletter subscription. Called by every
  * way someone unsubscribes: the link in an email (one-click or the /unsubscribe page), Brevo's unsubscribe
- * webhook, and an executive marking them unsubscribed. Errors are ignored (contacts may not exist yet,
- * e.g. before migration 0006); the subscriber's own unsubscribe has already been saved.
+ * webhook, and an executive marking them unsubscribed. Errors are ignored (the functions may not exist yet,
+ * before migration 0007); the subscriber's own unsubscribe has already been saved.
+ *
+ * Through functions (supabase.rpc, migration 0007), so the address is sent in the request body, never in
+ * a URL. The by-address ones are for the server's secret key only.
  */
 export async function markContactUnsubscribed(db: SupabaseClient, email: string) {
-  await db.from('contacts').update({ unsubscribed_at: new Date().toISOString() }).eq('email', email.toLowerCase()).is('unsubscribed_at', null);
+  await db.rpc('contacts_mark_unsubscribed', { p_email: email });
 }
 
-/** "Subscribe again" on the /unsubscribe page: they want JCCF emails again. */
+/** Website sign-up and "Subscribe again" on the /unsubscribe page: they want JCCF emails again. */
 export async function clearContactUnsubscribed(db: SupabaseClient, email: string) {
-  await db.from('contacts').update({ unsubscribed_at: null }).eq('email', email.toLowerCase());
+  await db.rpc('contacts_clear_unsubscribed', { p_email: email });
+}
+
+/** An executive marked a subscriber unsubscribed (their signed-in session; RLS applies). */
+export async function markSubscriberContactUnsubscribed(sb: SupabaseClient, subscriberId: number) {
+  await sb.rpc('contacts_mark_unsubscribed_for_subscriber', { p_subscriber_id: subscriberId });
 }

@@ -150,7 +150,7 @@ export async function deleteList(listId: string) {
 export async function removeFromList(listId: string, email: string) {
   const admin = await getAdmin();
   if (!admin?.sb || !isId(listId) || !isEmail(email)) return;
-  await admin.sb.from('audience_members').delete().eq('audience_id', listId).eq('email', email);
+  await admin.sb.rpc('audience_members_remove', { p_audience_id: listId, p_emails: [email] });
   refresh(listId);
 }
 
@@ -171,7 +171,7 @@ export async function removePersonFromList(subscriberId: number, listId: string)
   if (!admin?.sb || !isId(listId)) return;
   const { data: s } = await admin.sb.from('newsletter_subscribers').select('email').eq('id', subscriberId).maybeSingle();
   if (!s) return;
-  await admin.sb.from('audience_members').delete().eq('audience_id', listId).eq('email', s.email);
+  await admin.sb.rpc('audience_members_remove', { p_audience_id: listId, p_emails: [String(s.email)] });
   refresh(listId);
   revalidatePath(`/backoffice/subscribers/${subscriberId}`);
 }

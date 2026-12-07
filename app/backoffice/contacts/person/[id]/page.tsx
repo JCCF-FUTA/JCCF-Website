@@ -4,6 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import { formatBirthday } from '@/lib/contacts/birthday';
 import { getLists, positionSuggestions } from '@/lib/contacts/data';
 import { CONTACT_COLUMNS, type Contact } from '@/lib/contacts/fields';
+import { emailHistory, subscribersByEmail } from '@/lib/newsletter/by-email';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { ConfirmButton } from '../../../ConfirmButton';
 import { requireExecutive, when } from '../../../guard';
@@ -41,15 +42,16 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const listSlug = (listId: string) => lists.find((l) => l.id === listId)?.slug ?? '';
 
   // Email history: every newsletter or letter sent to their address, and their subscriber record if any.
+  // By rpc (migration 0007), so the address isn't in a request URL.
   let received: Received[] = [];
   let subscriber: { id: number; status: string } | null = null;
   if (contact.email) {
     const [rec, sub] = await Promise.all([
-      sb.from('campaign_recipients').select('id, status, sent_at, queued_at, campaigns(id, subject, template)').eq('email', contact.email).order('queued_at', { ascending: false }).limit(200),
-      sb.from('newsletter_subscribers').select('id, status').eq('email', contact.email).maybeSingle(),
+      emailHistory(sb, contact.email),
+      subscribersByEmail(sb, [contact.email], 'id, status').catch(() => []),
     ]);
-    received = (rec.data ?? []) as unknown as Received[];
-    subscriber = (sub.data as { id: number; status: string } | null) ?? null;
+    received = rec as unknown as Received[];
+    subscriber = sub[0] ?? null;
   }
 
   const back = lists.find((l) => l.slug === from);

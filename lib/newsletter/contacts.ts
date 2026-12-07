@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseCsv } from '@/lib/content/fellowship-sheet';
 import { isEmail } from '@/lib/api';
+import { subscribersByEmail } from './by-email';
 
 export type Contact = { email: string; name: string | null };
 export type Rejected = { row: number; value: string; reason: string };
@@ -44,11 +45,7 @@ type Existing = { id: number; email: string; status: string; on_newsletter: bool
 
 async function existing(sb: SupabaseClient, emails: string[]) {
   const map = new Map<string, Existing>();
-  for (let i = 0; i < emails.length; i += 300) {
-    const { data, error } = await sb.from('newsletter_subscribers').select('id, email, status, on_newsletter').in('email', emails.slice(i, i + 300));
-    if (error) throw new Error(error.message);
-    for (const r of data as Existing[]) map.set(String(r.email).toLowerCase(), r);
-  }
+  for (const r of await subscribersByEmail<Existing>(sb, emails, 'id, email, status, on_newsletter')) map.set(String(r.email).toLowerCase(), r);
   return map;
 }
 

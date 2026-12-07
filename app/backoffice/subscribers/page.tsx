@@ -32,13 +32,16 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
   let listCount = 0;
   let dbError = '';
   if (sb) {
-    let query = sb.from('newsletter_subscribers').select('id, email, name, source, status, on_newsletter, created_at, unsubscribed_at', { count: 'exact' });
+    // A search goes by rpc (migration 0007): what's typed may be an address, so it isn't put in a request URL.
+    const columns = 'id, email, name, source, status, on_newsletter, created_at, unsubscribed_at';
+    let query = q
+      ? sb.rpc('newsletter_subscribers_search', { p_q: q }, { count: 'exact' }).select(columns)
+      : sb.from('newsletter_subscribers').select(columns, { count: 'exact' });
     if (list === 'newsletter') query = query.eq('on_newsletter', true);
     if (list === 'others') query = query.eq('on_newsletter', false);
     if (status) query = query.eq('status', status);
     if (source === 'website') query = query.not('source', 'in', '(manual,import,letter)');
     else if (source) query = query.eq('source', source);
-    if (q) query = query.or(`email.ilike.%${q}%,name.ilike.%${q}%`);
     const [res, act, sync, aud] = await Promise.all([
       query.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
       sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true),
