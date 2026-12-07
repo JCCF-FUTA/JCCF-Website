@@ -3,7 +3,7 @@ import { Icon } from '@/components/ui/Icon';
 import { getLists, listCounts } from '@/lib/contacts/data';
 import type { ContactList } from '@/lib/contacts/fields';
 import { requireExecutive } from '../guard';
-import { Notice, PageTitle } from '../ui';
+import { AdminButton, Notice, PageTitle } from '../ui';
 
 /** The seven private contact lists: how many people are on each, current and in total. */
 export default async function ContactListsPage() {
@@ -24,6 +24,7 @@ export default async function ContactListsPage() {
       <PageTitle
         title="Contact lists"
         intro="People the Household keeps in touch with: presidents, general secretaries, alumni, school officials and more. They don’t have to be newsletter subscribers. Only executives can see these lists."
+        actions={<AdminButton href="/backoffice/contacts/import" icon="upload" variant="outlined">Import a spreadsheet</AdminButton>}
       />
       {!sb && <Notice title="Supabase isn’t connected">Contact lists need Supabase and migration 0006 (SETUP.md §4).</Notice>}
       {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0006 in Supabase (SETUP.md §4).</Notice>}
