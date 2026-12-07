@@ -1,6 +1,7 @@
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { removeFromBrevoList } from '@/lib/brevo';
+import { markContactUnsubscribed } from '@/lib/contacts/unsubscribe';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
@@ -79,7 +80,10 @@ export async function POST(req: Request) {
       console.error('[brevo webhook]', error.message);
       return new Response('Not stored', { status: 500 });
     }
-    if (data === 'unsubscribed' && email) await removeFromBrevoList(email);
+    if (data === 'unsubscribed' && email) {
+      await removeFromBrevoList(email);
+      await markContactUnsubscribed(db, email);
+    }
   }
   return Response.json({ ok: true });
 }

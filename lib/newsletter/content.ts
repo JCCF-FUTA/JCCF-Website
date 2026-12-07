@@ -61,12 +61,22 @@ export type CampaignContent = {
   announcement?: Announcement;
 };
 
+/** A private contact list (migration 0006) chosen as an audience, by its slug. */
+export type ContactListChoice = { slug: string; includePast: boolean };
+/** The list that replaced the old "Fellowship presidents" audience. */
+export const PRESIDENTS_LIST = 'committee-of-presidents';
+
 /** Who a campaign goes to. Everyone is de-duplicated, and anyone not 'active' is always left out. */
 export type Audience = {
   /** All active newsletter subscribers */
   subscribers: boolean;
-  /** Fellowship presidents with an email in Sanity */
+  /**
+   * Old drafts only: "Fellowship presidents" (from Sanity). It's now the Committee of Presidents contact
+   * list, and normaliseDraft() turns this flag into that list, so it's always false after loading.
+   */
   presidents: boolean;
+  /** Contact lists (Committee of Presidents, Alumni…): current members only, or past members too */
+  contactLists: ContactListChoice[];
   /** Saved (imported) lists, by id */
   lists: string[];
   /** One-off addresses (up to 50) */
@@ -100,7 +110,17 @@ export const EMPTY_HERO: Hero = { headline: '', highlight: '', subline: '', imag
 export const EMPTY_ANNOUNCEMENT: Announcement = {
   weekday: '', date: '', title: '', time: '', venue: '', live: 'youtube.com/@jccf_futa', buttonLabel: 'Add to my calendar', buttonUrl: 'https://jccffuta.org/programmes',
 };
-export const DEFAULT_AUDIENCE: Audience = { subscribers: true, presidents: false, lists: [], emails: [] };
+export const DEFAULT_AUDIENCE: Audience = { subscribers: true, presidents: false, contactLists: [], lists: [], emails: [] };
+
+/** Chosen contact lists from stored JSON: valid slugs, each once; the old presidents flag becomes that list. */
+function contactListsFrom(a: Partial<Audience>): ContactListChoice[] {
+  const out = new Map<string, ContactListChoice>();
+  for (const c of Array.isArray(a.contactLists) ? a.contactLists : []) {
+    if (c && typeof c.slug === 'string' && /^[a-z0-9-]{1,80}$/.test(c.slug)) out.set(c.slug, { slug: c.slug, includePast: c.includePast === true });
+  }
+  if (a.presidents && !out.has(PRESIDENTS_LIST)) out.set(PRESIDENTS_LIST, { slug: PRESIDENTS_LIST, includePast: false });
+  return [...out.values()].slice(0, 20);
+}
 
 /** Fill any missing parts of stored JSON, so older drafts keep working as fields are added. */
 export function normaliseDraft(row: { template?: string; subject?: string; preheader?: string; content?: unknown; signature_office?: string | null; audience?: unknown }): Draft {
@@ -123,7 +143,8 @@ export function normaliseDraft(row: { template?: string; subject?: string; prehe
     signatureOffice: (OFFICES as readonly string[]).includes(row.signature_office ?? '') ? (row.signature_office as Office) : null,
     audience: {
       subscribers: a.subscribers ?? true,
-      presidents: !!a.presidents,
+      presidents: false,
+      contactLists: contactListsFrom(a),
       lists: Array.isArray(a.lists) ? a.lists.filter((x) => typeof x === 'string') : [],
       emails: Array.isArray(a.emails) ? a.emails.filter((x) => typeof x === 'string').slice(0, MAX_ONE_OFF) : [],
     },

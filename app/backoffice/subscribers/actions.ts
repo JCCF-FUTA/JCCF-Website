@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isEmail } from '@/lib/api';
 import { addToBrevo } from '@/lib/brevo';
+import { markContactUnsubscribed } from '@/lib/contacts/unsubscribe';
 import { addToNewsletter, readContactsCsv, saveList, type Rejected } from '@/lib/newsletter/contacts';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdmin } from '../guard';
@@ -91,7 +92,9 @@ export async function removeSubscriber(id: number, backToList = false) {
 export async function unsubscribeSubscriber(id: number) {
   const admin = await getAdmin();
   if (!admin?.sb) return;
-  await admin.sb.from('newsletter_subscribers').update({ status: 'unsubscribed', unsubscribed_at: new Date().toISOString() }).eq('id', id).eq('status', 'active');
+  const { data } = await admin.sb.from('newsletter_subscribers').update({ status: 'unsubscribed', unsubscribed_at: new Date().toISOString() }).eq('id', id).eq('status', 'active').select('email');
+  // The same person on the contact lists stops getting emails from them too.
+  if (data?.[0]?.email) await markContactUnsubscribed(admin.sb, String(data[0].email));
   refresh();
 }
 

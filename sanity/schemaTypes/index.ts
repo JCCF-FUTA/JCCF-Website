@@ -135,6 +135,12 @@ const fellowship = defineType({
     defineField({ name: 'venue', type: 'string' }),
     defineField({ name: 'mapUrl', title: 'Map link', type: 'url' }),
     defineField({ name: 'presidentName', title: 'President’s name', type: 'string' }),
+    // Replaced: presidents' emails now live in the backoffice's Committee of Presidents contact list
+    // (scripts/copy-presidents-to-contacts.mjs copied them). Hidden, not deleted, so any old data is kept.
+    defineField({
+      name: 'presidentEmail', title: 'President’s email (replaced)', type: 'string', hidden: true, readOnly: true,
+      description: 'Replaced by the Committee of Presidents list in the backoffice (Contact lists). Edit presidents’ emails there.',
+    }),
     defineField({ name: 'phone', type: 'string', description: 'More than one? Separate with “ / ”.' }),
     defineField({ name: 'email', type: 'string', validation: (r) => r.email() }),
     defineField({ name: 'whatsapp', title: 'WhatsApp link', type: 'url' }),

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { integrations } from '@/lib/integrations';
 import { normaliseDraft } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
+import { contactListOptions } from '@/lib/contacts/audience';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
 import { requireExecutive } from '../../guard';
 import { Notice } from '../../ui';
@@ -22,8 +23,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (c.status !== 'draft' && c.status !== 'test_sent') return <CampaignDetail c={c as CampaignRow} sb={sb} search={await searchParams} />;
 
   const draft = normaliseDraft(c);
-  const [{ total }, aud] = await Promise.all([
+  const [{ total }, contactLists, aud] = await Promise.all([
     subscriberCounts(sb),
+    contactListOptions(sb),
     sb.from('audiences').select('id, name, audience_members(count)').in('kind', [...LIST_KINDS]).order('created_at', { ascending: false }),
   ]);
   const lists = ((aud.data ?? []) as { id: string; name: string; audience_members: { count: number }[] }[])
@@ -36,6 +38,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       canUpload={integrations.cloudinaryUpload}
       canSend={integrations.brevo}
       lists={lists}
+      contactLists={contactLists}
       subscribers={total}
       budget={<Budget sb={sb} />}
     />

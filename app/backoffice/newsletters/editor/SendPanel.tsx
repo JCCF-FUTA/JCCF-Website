@@ -13,9 +13,11 @@ import { field } from './BlockDialog';
 import { plain } from './PreviewPane';
 
 export type SavedList = { id: string; name: string; count: number };
+/** A contact list (Committee of Presidents, Alumni…) with how many people on it have an email. */
+export type ContactListOption = { slug: string; name: string; current: number; withPast: number };
 
 /** Who it goes to, the test send, and the confirmed "Send now". */
-export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string | null; s: SendState; lists: SavedList[]; subscribers: number; canSend: boolean }) {
+export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: { id: string | null; s: SendState; lists: SavedList[]; contactLists: ContactListOption[]; subscribers: number; canSend: boolean }) {
   const router = useRouter();
   const a = s.draft.audience;
   const [oneOffs, setOneOffs] = useState(a.emails.join('\n'));
@@ -36,6 +38,9 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
 
   const set = (patch: Partial<typeof a>) => s.setAudience({ ...a, ...patch });
   const toggleList = (lid: string) => set({ lists: a.lists.includes(lid) ? a.lists.filter((x) => x !== lid) : [...a.lists, lid] });
+  const chosen = (slug: string) => a.contactLists.find((c) => c.slug === slug);
+  const toggleContactList = (slug: string) => set({ contactLists: chosen(slug) ? a.contactLists.filter((c) => c.slug !== slug) : [...a.contactLists, { slug, includePast: false }] });
+  const setPast = (slug: string, includePast: boolean) => set({ contactLists: a.contactLists.map((c) => (c.slug === slug ? { ...c, includePast } : c)) });
 
   async function onTest() {
     setTest({ busy: true });
@@ -49,9 +54,9 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
   const count = info?.ok ? info.count : null;
   const why = !id ? 'Preview: sending needs Supabase.'
     : !canSend ? 'Sending needs Brevo (BREVO_API_KEY).'
-    : count === 0 ? (a.subscribers && !a.lists.length && !a.emails.length
-      ? 'Nobody to send to: there are no active newsletter subscribers yet. Under “Who gets it”, tick an email list or add addresses.'
-      : 'Nobody to send to. Under “Who gets it”, tick an email list or add addresses.')
+    : count === 0 ? (a.subscribers && !a.lists.length && !a.contactLists.length && !a.emails.length
+      ? 'Nobody to send to: there are no active newsletter subscribers yet. Under “Who gets it”, tick a list or add addresses.'
+      : 'Nobody to send to. Under “Who gets it”, tick a list or add addresses.')
     : count == null ? 'Counting recipients…'
     : '';
   const [opening, setOpening] = useState(false);
@@ -75,6 +80,32 @@ export function SendPanel({ id, s, lists, subscribers, canSend }: { id: string |
           <input type="checkbox" checked={a.subscribers} onChange={(e) => set({ subscribers: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-primary" />
           <span><strong>All active subscribers</strong> <span className="text-on-surface-variant">({subscribers})</span></span>
         </label>
+        {contactLists.length > 0 && (
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 text-label-lg font-semibold">Contact lists <span className="font-normal text-on-surface-variant">(people with an email)</span></legend>
+            {contactLists.map((l) => {
+              const c = chosen(l.slug);
+              return (
+                <div key={l.slug} className="flex flex-col">
+                  <label className="flex min-h-12 items-center gap-3 text-body-md">
+                    <input type="checkbox" checked={!!c} onChange={() => toggleContactList(l.slug)} className="size-5 shrink-0 accent-primary" />
+                    <span>{l.name} <span className="text-on-surface-variant">({c?.includePast ? l.withPast : l.current})</span></span>
+                  </label>
+                  {c && (
+                    <div role="radiogroup" aria-label={`${l.name}: who`} className="mb-1 ml-8 flex flex-wrap gap-x-5">
+                      <label className="flex min-h-10 items-center gap-2 text-body-md">
+                        <input type="radio" name={`past-${l.slug}`} checked={!c.includePast} onChange={() => setPast(l.slug, false)} className="size-4 accent-primary" /> Current members only
+                      </label>
+                      <label className="flex min-h-10 items-center gap-2 text-body-md">
+                        <input type="radio" name={`past-${l.slug}`} checked={c.includePast} onChange={() => setPast(l.slug, true)} className="size-4 accent-primary" /> Include past ({l.withPast})
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
         {lists.length > 0 && (
           <fieldset className="flex flex-col">
             <legend className="mb-1 text-label-lg font-semibold">Email lists</legend>

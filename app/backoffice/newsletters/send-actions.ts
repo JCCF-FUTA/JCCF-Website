@@ -6,7 +6,7 @@ import { executiveAccounts } from '@/lib/email';
 import { daysToSend, parseOneOffs, resolveAudience } from '@/lib/newsletter/audience';
 import { brevoSend } from '@/lib/newsletter/brevo-send';
 import { newsletterConfig } from '@/lib/newsletter/config';
-import { docText, normaliseDraft, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
+import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { fillNames, firstName, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
@@ -25,7 +25,9 @@ function refresh(id?: string) {
   if (id) revalidatePath(`/backoffice/newsletters/${id}`);
 }
 
-const reasonFor = (a: Audience) => (a.subscribers ? REASON_TEXT.subscribed : a.lists.length ? REASON_TEXT.imported : REASON_TEXT.direct);
+const reasonFor = (a: Audience) => (a.subscribers ? REASON_TEXT.subscribed
+  : a.contactLists.some((c) => c.slug === PRESIDENTS_LIST) ? REASON_TEXT.president
+  : a.lists.length || a.contactLists.length ? REASON_TEXT.imported : REASON_TEXT.direct);
 
 /** unnamed: people we have no name for (a [First name] greets them as “friend”). */
 export type AudienceInfo = { ok: true; count: number; unnamed: number; invalid: string[]; tooMany: boolean; cap: number; left: number; days: number } | Fail;
@@ -130,7 +132,7 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
   } catch (e) {
     return { ok: false, error: `Couldn’t build the recipient list: ${(e as Error).message}` };
   }
-  if (!people.length) return { ok: false, error: 'Nobody to send to. Under “Who gets it”, tick an email list or add addresses.' };
+  if (!people.length) return { ok: false, error: 'Nobody to send to. Under “Who gets it”, tick a list or add addresses.' };
   if (typedCount !== people.length) return { ok: false, error: `The list now has ${people.length} people. Type ${people.length} to confirm.` };
 
   const { socials } = await getSiteSettings();

@@ -1,7 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEmail } from '@/lib/api';
-import { MAX_ONE_OFF, type Audience, type Reason } from './content';
+import { contactListRecipients } from '@/lib/contacts/audience';
+import { MAX_ONE_OFF, PRESIDENTS_LIST, type Audience, type Reason } from './content';
 
 export type Recipient = { email: string; name: string | null; reason: Reason; subscriber_id: number | null };
 
@@ -23,8 +24,9 @@ export function parseOneOffs(raw: string | string[]) {
 }
 
 /**
- * Everyone a campaign goes to: chosen lists, de-duplicated (first reason wins: subscriber, then saved
- * list, then one-off), minus anyone whose status isn't 'active'.
+ * Everyone a campaign goes to: chosen lists, de-duplicated (first reason wins: subscriber, then contact
+ * list (Committee of Presidents first), then saved list, then one-off), minus anyone whose status isn't
+ * 'active'. Contact lists only give people with an email who haven't unsubscribed.
  * With `commit`, people who aren't in newsletter_subscribers yet get a row (on_newsletter = false), so
  * each has an unsubscribe link and their choice is remembered.
  */
@@ -39,6 +41,10 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
     const subs = await all<{ id: number; email: string; name: string | null }>((f, t) =>
       db.from('newsletter_subscribers').select('id, email, name').eq('status', 'active').eq('on_newsletter', true).order('id').range(f, t));
     subs.forEach((s) => add(s.email, s.name, 'subscribed', s.id));
+  }
+  if (a.contactLists.length) {
+    const ordered = [...a.contactLists].sort((x, y) => Number(y.slug === PRESIDENTS_LIST) - Number(x.slug === PRESIDENTS_LIST));
+    (await contactListRecipients(db, ordered)).forEach((p) => add(p.email, p.name, p.slug === PRESIDENTS_LIST ? 'president' : 'imported'));
   }
   if (a.lists.length) {
     const members = await all<{ email: string; name: string | null }>((f, t) =>
@@ -61,7 +67,9 @@ export async function resolveAudience(db: SupabaseClient, a: Audience, { commit 
 
   if (commit) {
     const missing = [...byEmail.values()].filter((r) => r.subscriber_id == null);
-    const note = (r: Recipient) => (r.reason === 'imported' ? 'From an imported list (consent confirmed at import).' : `Written to directly by ${createdBy || 'the Household Executive'}.`);
+    const note = (r: Recipient) => (r.reason === 'imported' ? 'From an email list or contact list in the backoffice.'
+      : r.reason === 'president' ? 'On the Committee of Presidents contact list.'
+      : `Written to directly by ${createdBy || 'the Household Executive'}.`);
     for (let i = 0; i < missing.length; i += 500) {
       const chunk = missing.slice(i, i + 500);
       const { data, error } = await db.from('newsletter_subscribers')

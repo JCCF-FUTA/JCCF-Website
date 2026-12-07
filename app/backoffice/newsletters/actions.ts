@@ -27,7 +27,7 @@ export async function createCampaignFor(listId: string) {
   if (!admin) redirect('/backoffice/login');
   if (!admin.sb || !/^[0-9a-f-]{36}$/i.test(listId)) redirect('/backoffice/newsletters');
   const { data, error } = await admin.sb.from('campaigns')
-    .insert({ created_by: admin.email, template: 'letter', audience: { subscribers: false, presidents: false, lists: [listId], emails: [] } })
+    .insert({ created_by: admin.email, template: 'letter', audience: { subscribers: false, presidents: false, contactLists: [], lists: [listId], emails: [] } })
     .select('id').single();
   if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(error.message)}`);
   redirect(`/backoffice/newsletters/${data.id}`);
