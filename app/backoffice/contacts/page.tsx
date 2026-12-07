@@ -1,19 +1,21 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { getLists, listCounts } from '@/lib/contacts/data';
+import { getLists, listCounts, peopleWithRoles, type PersonWithRoles } from '@/lib/contacts/data';
 import type { ContactList } from '@/lib/contacts/fields';
 import { requireExecutive } from '../guard';
-import { AdminButton, Notice, PageTitle } from '../ui';
+import { AdminButton, Empty, Notice, PageTitle, Panel } from '../ui';
 
 /** The seven private contact lists: how many people are on each, current and in total. */
-export default async function ContactListsPage() {
+export default async function ContactListsPage({ searchParams }: { searchParams: Promise<{ birthday?: string }> }) {
   const { sb } = await requireExecutive();
+  const missingOnly = (await searchParams).birthday === 'missing';
+  let missing: PersonWithRoles[] = [];
   let lists: ContactList[] = [];
   let count: Awaited<ReturnType<typeof listCounts>> = () => ({ current: 0, total: 0 });
   let problem = '';
   if (sb) {
     try {
-      [lists, count] = await Promise.all([getLists(sb), listCounts(sb)]);
+      [lists, count, missing] = await Promise.all([getLists(sb), listCounts(sb), missingOnly ? peopleWithRoles(sb, 'without') : []]);
     } catch (e) {
       problem = (e as Error).message;
     }
@@ -28,6 +30,21 @@ export default async function ContactListsPage() {
       />
       {!sb && <Notice title="Supabase isn’t connected">Contact lists need Supabase and migration 0006 (SETUP.md §4).</Notice>}
       {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0006 in Supabase (SETUP.md §4).</Notice>}
+
+      {missingOnly && sb && !problem && (
+        <Panel title={`No birthday on file (${missing.length})`} action={<AdminButton href="/backoffice/contacts" variant="text" icon="close">Clear</AdminButton>}>
+          {!missing.length ? <Empty>Everyone in contacts has a birthday.</Empty> : (
+            <ul className="divide-y divide-outline-variant">
+              {missing.map((p) => (
+                <li key={p.id} className="flex flex-col py-2 text-body-md">
+                  <Link href={`/backoffice/contacts/person/${p.id}`} className="font-semibold text-primary">{p.full_name}</Link>
+                  <span className="text-on-surface-variant">{p.roles.map((r) => [r.position, r.list].filter(Boolean).join(', ') + (r.is_current ? '' : ' (past)')).join('; ') || 'Not on a list'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <ul className="grid gap-4 medium:grid-cols-2 expanded:grid-cols-3">
         {lists.map((l) => {

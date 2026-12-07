@@ -65,3 +65,31 @@ export function positionSuggestions(list: ContactList, members: { position: stri
   }
   return [...seen.values()];
 }
+
+/** One list a person is on, for the birthdays page. */
+export type Role = { list: string; slug: string; position: string | null; is_current: boolean };
+export type PersonWithRoles = { id: string; full_name: string; birthday_day: number | null; birthday_month: number | null; roles: Role[] };
+
+/**
+ * Everyone in contacts with the lists they're on (current first). `birthdays`: only people with a
+ * birthday, or only people without one.
+ */
+export async function peopleWithRoles(sb: SupabaseClient, birthdays: 'with' | 'without'): Promise<PersonWithRoles[]> {
+  const [lists, people, entries] = await Promise.all([
+    getLists(sb),
+    all<{ id: string; full_name: string; birthday_day: number | null; birthday_month: number | null }>((f, t) => {
+      const q = sb.from('contacts').select('id, full_name, birthday_day, birthday_month');
+      return (birthdays === 'with' ? q.not('birthday_day', 'is', null) : q.is('birthday_day', null)).order('full_name').order('id').range(f, t);
+    }),
+    all<{ contact_id: string; list_id: string; position: string | null; is_current: boolean }>((f, t) =>
+      sb.from('contact_list_members').select('contact_id, list_id, position, is_current').order('id').range(f, t)),
+  ]);
+  const listById = new Map(lists.map((l) => [l.id, l]));
+  const roles = new Map<string, Role[]>();
+  for (const e of entries) {
+    const l = listById.get(e.list_id);
+    if (!l) continue;
+    roles.set(e.contact_id, [...(roles.get(e.contact_id) ?? []), { list: l.name, slug: l.slug, position: e.position, is_current: e.is_current }]);
+  }
+  return people.map((p) => ({ ...p, roles: (roles.get(p.id) ?? []).sort((a, b) => Number(b.is_current) - Number(a.is_current)) }));
+}

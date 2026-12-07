@@ -62,3 +62,44 @@ export function parseBirthdayCell(raw: unknown): { day: number; month: number } 
   if (m) return ok(parseDay(m[2]), parseMonth(m[1]));
   return null;
 }
+
+/* ───────── When a birthday falls (shared with the birthday emails) ───────── */
+
+export const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/**
+ * The day a birthday is kept in a given year. THE rule for 29 February: in a year that isn't a leap
+ * year it's kept on 28 February. Every part of the site (pages and emails) must use this function.
+ */
+export function birthdayInYear(day: number, month: number, year: number): { day: number; month: number } {
+  return month === 2 && day === 29 && !isLeapYear(year) ? { day: 28, month: 2 } : { day, month };
+}
+
+/** A calendar date with no time or zone. */
+export type CalendarDate = { year: number; month: number; day: number };
+
+/** Today's date in Lagos (UTC+1, no daylight saving), whatever the server's own zone. */
+export function lagosDate(now = new Date()): CalendarDate {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now).split('-').map(Number);
+  return { year, month, day };
+}
+
+/** The date `n` days after `d` (n can be negative). */
+export function addDays(d: CalendarDate, n: number): CalendarDate {
+  const t = new Date(Date.UTC(d.year, d.month - 1, d.day + n));
+  return { year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate() };
+}
+
+/** Is it this person's birthday on this date? (29 February counts on 28 February in other years.) */
+export function isBirthdayOn(day: number | null | undefined, month: number | null | undefined, on: CalendarDate) {
+  if (!isBirthday(day, month)) return false;
+  const kept = birthdayInYear(day!, month!, on.year);
+  return kept.day === on.day && kept.month === on.month;
+}
+
+/** "2026-12-07" for a CalendarDate: a sortable key. */
+export const dateKey = (d: CalendarDate) => `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+
+/** "Tuesday 8 December" */
+export const longDate = (d: CalendarDate) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(d.year, d.month - 1, d.day)));
