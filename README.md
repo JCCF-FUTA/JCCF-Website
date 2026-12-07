@@ -29,7 +29,7 @@ npm run dev                  # http://localhost:3000
 | Turnstile | Forms work without the spam check. |
 | Resend / Brevo | Forms still save to Supabase; no alert or confirmation emails, and subscribers wait in `/backoffice/newsletters` until Brevo is connected. |
 
-Other scripts: `npm run build`, `npm run typecheck`, `npm run theme -- "#FA0404"` (regenerate colours), `npm run icons` (rebuild the icon set after adding a name to `scripts/build-icons.mjs`).
+Other scripts: `npm run build`, `npm run typecheck`, `npm test` (database and server tests: the real migrations in an in-memory Postgres, PGlite; no Supabase project, keys or network needed; `npm test -- import` runs only files with “import” in the name), `npm run theme -- "#FA0404"` (regenerate colours), `npm run icons` (rebuild the icon set after adding a name to `scripts/build-icons.mjs`).
 
 ---
 
@@ -76,6 +76,7 @@ lib/sanity/write.ts    server-only Sanity client with the write token (backoffic
 lib/motion/            GSAP/Lenis motion layer driven by data-* attributes (DESIGN §8)
 sanity/                schemas, Studio structure, Excel/CSV fellowship import tool
 supabase/migrations/   database schema + row-level security
+tests/                 npm test: contacts, import, audiences, unsubscribe, email look-ups, row-level security
 ```
 
 Brand colours were sampled from the official logo: red ring `#FA0404` (light-mode primary `#BC0001` for AA contrast), green `#06903F`, yellow glow `#FADD26`.
