@@ -36,6 +36,9 @@
 
   /* Top padding of a page's first (stage) section: clears the header and the Back button under it */
   .hero-top { padding-top: calc(var(--header-h) + 4rem); }
+  /* One Back per page: a page whose hero has Back beside the breadcrumb hides the one under the header */
+  body:has([data-crumbs]) [data-global-back] { display: none; }
+  .hero-top:has([data-crumbs]) { padding-top: calc(var(--header-h) + 1.5rem); }
 
   /* Section vertical rhythm by window class (DESIGN §5) */
   .section { padding-block: 4rem; }
