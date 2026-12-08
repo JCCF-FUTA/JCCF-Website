@@ -148,7 +148,7 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="section bg-surface-container-low">
+      <section className="bg-surface-container-low py-12 expanded:py-16">
         <div className="container-page flex flex-col items-start gap-6 expanded:flex-row expanded:items-center expanded:justify-between">
           <div>
             <h2 className="type-headline text-headline-lg">Visit a fellowship this week</h2>

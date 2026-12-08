@@ -43,10 +43,11 @@ export function ProgrammeCard({ p, tone = 'light', now }: { p: Programme; tone?:
   const stage = tone === 'stage';
   const status = past ? <StatusChip kind={p.flyer?.url ? 'image' : stage ? 'stage' : 'past'}>Past</StatusChip> : <Countdown variant="chip" title={p.title} start={p.start} end={p.end} dateLine="" now={now} />;
   return (
-    <article className={cn('group relative flex h-full flex-col overflow-hidden rounded-xl transition-transform duration-300 ease-standard hover:-translate-y-1', stage ? 'bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest')}>
+    <article className={cn('group relative flex flex-col overflow-hidden rounded-xl transition-transform duration-300 ease-standard hover:-translate-y-1', stage ? 'bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest')}>
       {p.flyer?.url ? (
-        <div className="relative aspect-[4/5] overflow-hidden" data-reveal="image">
-          <SmartImage image={p.flyer} sizes="(min-width: 840px) 33vw, (min-width: 600px) 50vw, 100vw" imgClassName="transition-transform duration-500 group-hover:scale-105" />
+        <div className="relative aspect-[4/3] overflow-hidden" data-reveal="image">
+          {/* A landscape crop of the (portrait) flyer from the top, where its headline is, keeps the card short */}
+          <SmartImage image={p.flyer} sizes="(min-width: 840px) 33vw, (min-width: 600px) 50vw, 100vw" imgClassName="object-top transition-transform duration-500 group-hover:scale-105" />
           <DateBlock iso={p.start} floating />
           <span className="absolute right-3 top-3">{status}</span>
         </div>
@@ -62,7 +63,7 @@ export function ProgrammeCard({ p, tone = 'light', now }: { p: Programme; tone?:
             {p.title}
           </Link>
         </h3>
-        {p.theme && <p className={cn('-mt-1 text-body-lg', stage ? 'text-on-stage-variant' : 'text-on-surface-variant')}>“{p.theme}”</p>}
+        {p.theme && <p className={cn('-mt-1 text-body-lg', stage ? 'text-on-stage-variant' : 'text-on-surface-variant')}>{p.theme}</p>}
         <ul className={cn('flex flex-col gap-1.5 text-body-md', stage ? 'text-on-stage-variant' : 'text-on-surface-variant')}>
           <li className="flex items-center gap-2"><Icon name="calendar_month" size={20} /> {formatRange(p.start, p.end)}</li>
           {!p.allDay && <li className="flex items-center gap-2"><Icon name="schedule" size={20} /> {formatTime(p.start)}</li>}

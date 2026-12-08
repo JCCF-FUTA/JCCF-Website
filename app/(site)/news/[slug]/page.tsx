@@ -1,3 +1,4 @@
+import { Crumbs } from '@/components/site/Crumbs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -28,13 +29,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       <div data-scroll-progress className="fixed inset-x-0 top-0 z-[55] h-0.5 origin-left bg-primary" style={{ transform: 'scaleX(0)' }} aria-hidden="true" />
       <header className="theme-stage">
         <div className="container-page flex flex-col gap-5 pt-32 pb-12 expanded:pb-16">
-          <nav aria-label="Breadcrumb" data-hero-item>
-            <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
-              <li><Link href="/news" className="inline-flex min-h-12 items-center hover:text-on-stage">News</Link></li>
-              <li aria-hidden="true"><Icon name="arrow_forward" size={16} /></li>
-              <li className="text-on-stage">{TYPE_LABEL[p.type]}</li>
-            </ol>
-          </nav>
+          <Crumbs items={[{ label: 'News', href: '/news' }, { label: TYPE_LABEL[p.type] }]} />
           <h1 className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{p.title}</h1>
           <p data-hero-item className="text-body-lg text-on-stage-variant">
             <time dateTime={p.date}>{formatLongDate(p.date)}</time>{p.author ? ` · ${p.author}` : ''}

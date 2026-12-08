@@ -1,3 +1,4 @@
+import { Crumbs } from '@/components/site/Crumbs';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -70,19 +71,13 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
             <SmartImage image={p.flyer} sizes="(min-width: 840px) 420px, 90vw" priority fallbackLabel={p.kind} />
           </div>
           <div className="flex flex-col items-start gap-6 expanded:col-span-7">
-            <nav aria-label="Breadcrumb" data-hero-item>
-              <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
-                <li><Link href="/programmes" className="inline-flex min-h-12 items-center hover:text-on-stage">Programmes</Link></li>
-                <li aria-hidden="true"><Icon name="arrow_forward" size={16} /></li>
-                <li aria-current="page" className="text-on-stage">{p.kind}</li>
-              </ol>
-            </nav>
+            <Crumbs items={[{ label: 'Programmes', href: '/programmes' }, { label: p.kind, current: true }]} />
             <div className="flex flex-wrap gap-2" data-hero-item>
               <StatusChip kind="stage">{past ? 'Past programme' : 'Upcoming'}</StatusChip>
               {p.placeholder && <StatusChip kind="stage-dashed">Sample</StatusChip>}
             </div>
             <h1 className="type-display text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{p.title}</h1>
-            {p.theme && <p data-hero-item className="text-title-lg text-glow">“{p.theme}”</p>}
+            {p.theme && <p data-hero-item className="text-title-lg text-glow">{p.theme}</p>}
             {!past ? (
               <div data-hero-item className="glass w-full rounded-xl p-5 medium:p-6">
                 <Countdown title={p.title} start={p.start} end={p.end} dateLine={programmeLine(p)} now={now} hideTitle />

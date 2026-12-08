@@ -395,7 +395,9 @@ export const GALLERY: GalleryAlbum[] = [
 
 export const SITE_SETTINGS: SiteSettings = {
   isLive: false,
-  featuredProgrammeSlug: 'prayer-and-prophetic-week-2027',
+  // The Home countdown and the big programme card. Once this one is over (3 hours after it starts) the
+  // next programme marked featured takes over (Prayer and Prophetic Week 2027).
+  featuredProgrammeSlug: 'futa-prayer-walk-2026',
   // PLACEHOLDER contact details — confirm with the General Secretary.
   // Real channels, taken from the previous official site (jccf-futa.onrender.com).
   whatsappChannel: 'https://whatsapp.com/channel/0029Vay9yRR3wtb1yrhKOh3w',

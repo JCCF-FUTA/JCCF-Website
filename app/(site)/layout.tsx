@@ -22,8 +22,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       <a href="#main" className="skip-link">Skip to content</a>
       <Header live={live} socials={{ ...settings.socials, whatsapp: settings.socials.whatsapp ?? settings.whatsappChannel }} />
-      {/* Back: just under the fixed header, over the page's stage hero (heroes leave room with .hero-top) */}
-      <div className="pointer-events-none absolute inset-x-0 top-(--header-h) z-40">
+      {/* Back: just under the fixed header, over the page's stage hero (heroes leave room with .hero-top).
+          Pages with a breadcrumb show Back beside it instead (components/site/Crumbs.tsx), and this one hides. */}
+      <div data-global-back className="pointer-events-none absolute inset-x-0 top-(--header-h) z-40">
         <div className="container-page"><BackButton tone="stage" className="pointer-events-auto" /></div>
       </div>
       <main id="main" tabIndex={-1} className="outline-none">

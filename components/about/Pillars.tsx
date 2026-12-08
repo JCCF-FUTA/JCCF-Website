@@ -30,7 +30,7 @@ export function Pillars({ headingLevel = 'h2' }: { headingLevel?: 'h2' | 'h3' })
 
         <div>
           <h3 className="mb-5 text-title-lg font-semibold">Our mission</h3>
-          <Carousel label="Our mission" autoPlay={3500} tone="stage" trackClassName="auto-cols-[78%] medium:auto-cols-[42%] expanded:auto-cols-[280px]">
+          <Carousel label="Our mission" autoPlay={3500} trackClassName="auto-cols-[78%] medium:auto-cols-[42%] expanded:auto-cols-[280px]">
             {MISSION.map((m, i) => (
               <li key={m.title} className="relative min-h-60 overflow-hidden rounded-xl bg-stage-container expanded:min-h-80">
                 <div className="relative flex h-full flex-col justify-between gap-8 p-5 medium:p-6">

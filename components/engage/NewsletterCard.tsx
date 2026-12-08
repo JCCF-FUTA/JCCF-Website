@@ -23,9 +23,8 @@ export function NewsletterCard({
           Household programme dates, announcements and devotionals in your inbox. Up to two emails a month. No spam.
         </p>
       </div>
-      <div className="flex flex-col gap-3 expanded:col-span-6 expanded:col-start-7">
+      <div className="expanded:col-span-6 expanded:col-start-7">
         <NewsletterForm source={source} tone="deep" />
-        <p className="text-body-sm text-white/70">JCCF updates only. Unsubscribe any time.</p>
       </div>
     </div>
   );
@@ -33,7 +32,7 @@ export function NewsletterCard({
   if (variant === 'band') {
     return (
       // Top half page colour, bottom half footer colour: the card sits across the join.
-      <section aria-labelledby={`newsletter-${source}`} className={cn('bg-surface pt-12 expanded:pt-20', className)}>
+      <section aria-labelledby={`newsletter-${source}`} className={cn('bg-surface pt-8 expanded:pt-12', className)}>
         <div className="relative">
           <div aria-hidden="true" className="theme-stage absolute inset-x-0 bottom-0 h-1/2" />
           <div className="container-page relative">{card}</div>

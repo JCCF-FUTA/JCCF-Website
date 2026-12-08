@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { IconButton, type Tone } from './Button';
 
 /** Slide transition length (ms) and curve: DESIGN §8.1 emphasized-decelerate. */
 const SLIDE_MS = 450;
@@ -11,30 +10,27 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 4); // close to cubic-bezier(.05
 /**
  * Native scroll-snap carousel (DESIGN §C21): swipe, trackpad, or arrow keys when focused.
  *
- * `autoPlay` (ms per slide) advances one card at a time and loops, with a visible Pause/Play button
- * (WCAG 2.2.2). It only runs while at least 30% of the carousel is on screen and the tab is visible, holds
- * while a mouse is over it or a key has focus inside it, pauses once the visitor swipes, scrolls or uses the
- * arrow keys (Play resumes it), and never starts when the visitor prefers reduced motion.
+ * `autoPlay` (ms per slide) advances one card at a time and loops. No Pause/Play button (the Household's
+ * call). It only runs while at least 30% of the carousel is on screen and the tab is visible, holds while a
+ * mouse is over it or a key has focus inside it, waits a full `autoPlay` after the visitor swipes, scrolls
+ * or uses the arrow keys before moving on again, and never starts when the visitor prefers reduced motion.
  */
 export function Carousel({
   label,
   children,
   trackClassName,
   autoPlay,
-  tone = 'light',
 }: {
   label: string;
   children: React.ReactNode;
   trackClassName?: string;
   /** Milliseconds per slide. Omit for a manual carousel. */
   autoPlay?: number;
-  /** Background the carousel sits on, for the Pause/Play button. */
-  tone?: Tone;
 }) {
   const ref = useRef<HTMLUListElement>(null);
   const anim = useRef(0);
   const [canPlay, setCanPlay] = useState(false); // autoplay allowed (not reduced motion)
-  const [playing, setPlaying] = useState(false);
+  const [kick, setKick] = useState(0); // bumped when the visitor moves it: restarts the wait
   const [held, setHeld] = useState(false);
   const [inView, setInView] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
@@ -43,7 +39,6 @@ export function Carousel({
     if (!autoPlay) return;
     const ok = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setCanPlay(ok);
-    setPlaying(ok);
   }, [autoPlay]);
 
   useEffect(() => {
@@ -85,9 +80,9 @@ export function Carousel({
     glide(Math.max(0, Math.min(max, Math.round(el.scrollLeft / stepPx + dir) * stepPx)));
   }, [glide]);
 
-  const running = Boolean(autoPlay) && playing && !held && inView && tabVisible;
+  const running = Boolean(autoPlay) && canPlay && !held && inView && tabVisible;
 
-  // A fresh interval each time it (re)starts, so a slide never follows straight after hover, focus or Play.
+  // A fresh interval each time it (re)starts, so a slide never follows straight after hover, focus or a swipe.
   useEffect(() => {
     if (!running || !autoPlay) return;
     const id = window.setInterval(() => {
@@ -99,12 +94,12 @@ export function Carousel({
       else by(1);
     }, autoPlay);
     return () => window.clearInterval(id);
-  }, [running, autoPlay, by, glide]);
+  }, [running, autoPlay, by, glide, kick]);
 
   useEffect(() => () => cancelAnimationFrame(anim.current), []);
 
-  /** The visitor took control: stop until they press Play. */
-  const takeOver = () => { cancelAnimationFrame(anim.current); if (ref.current) ref.current.style.scrollSnapType = ''; setPlaying(false); };
+  /** The visitor moved it: stop any glide and start the wait again from now. */
+  const takeOver = () => { cancelAnimationFrame(anim.current); if (ref.current) ref.current.style.scrollSnapType = ''; setKick((k) => k + 1); };
 
   return (
     <div>
@@ -132,17 +127,6 @@ export function Carousel({
       >
         {children}
       </ul>
-      {autoPlay && canPlay && (
-        <div className="mt-4 flex justify-end">
-          <IconButton
-            icon={playing ? 'pause' : 'play_arrow'}
-            label={playing ? `Pause ${label.toLowerCase()} slideshow` : `Play ${label.toLowerCase()} slideshow`}
-            variant="outlined"
-            tone={tone}
-            onClick={() => setPlaying((p) => !p)}
-          />
-        </div>
-      )}
     </div>
   );
 }
