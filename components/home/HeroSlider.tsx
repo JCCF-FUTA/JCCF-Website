@@ -1,18 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { Icon } from '@/components/ui/Icon';
 
 export type HeroSlide = { label: string; content: React.ReactNode };
 
 /**
  * The Home hero as a slideshow: full-screen slides stacked on top of each other, crossfading.
  *
- * No controls, by request: it moves on by itself every `interval` ms. It only runs while at least 30% of
- * the hero is on screen and the tab is visible, and it holds while a mouse is over it or something inside
- * has keyboard focus, so a slide never changes under someone typing in the search or about to click.
- * With reduced motion slides swap without the fade. Hidden slides are inert, so their links and fields
- * can't be reached by Tab or a screen reader.
+ * It moves on by itself every `interval` ms, and Previous/Next buttons move it by hand. It only runs while
+ * at least 30% of the hero is on screen and the tab is visible, and it holds while a mouse is over it or
+ * something inside has focus (a tapped button keeps focus, so after a manual move it stays put until the
+ * visitor taps elsewhere), so a slide never changes under someone typing in the search or about to click.
+ * The buttons sit under the header on phones, where the slide's text is bottom-aligned, and at the bottom
+ * right on wide screens. While it is held, slide changes are announced politely. With reduced motion slides
+ * swap without the fade. Hidden slides are inert, so their links and fields can't be reached by Tab or a
+ * screen reader.
  */
 export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { slides: HeroSlide[]; initial?: number; interval?: number; label: string }) {
   const n = slides.length;
@@ -21,6 +25,7 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
   const [inView, setInView] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
   const ref = useRef<HTMLElement>(null);
+  const id = useId();
 
   useEffect(() => {
     const el = ref.current;
@@ -32,6 +37,7 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
   }, []);
 
   const running = !held && inView && tabVisible && n > 1;
+  const go = (step: number) => setActive((a) => (a + step + n) % n);
   // A fresh timer after every change, so a slide never follows straight after a hover or focus ends.
   useEffect(() => {
     if (!running) return;
@@ -52,7 +58,7 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false); }}
     >
       {/* One column the width of the screen: an auto column would grow to the widest slide's content */}
-      <div className="grid grid-cols-1">
+      <div id={`${id}-slides`} aria-live={running ? 'off' : 'polite'} className="grid grid-cols-1">
         {slides.map((s, i) => (
           <div
             key={i}
@@ -70,6 +76,26 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
           </div>
         ))}
       </div>
+
+      {n > 1 && (
+        <div className="pointer-events-none absolute inset-x-0 top-20 z-20 expanded:top-auto expanded:bottom-5">
+          <div className="container-page flex justify-end gap-2">
+            {([[-1, 'arrow_back', 'Previous slide'], [1, 'arrow_forward', 'Next slide']] as const).map(([step, icon, name]) => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => go(step)}
+                aria-controls={`${id}-slides`}
+                aria-label={name}
+                title={name}
+                className="pointer-events-auto inline-flex size-12 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white transition-[background-color,transform] duration-150 hover:bg-black/65 active:scale-95"
+              >
+                <Icon name={icon} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
