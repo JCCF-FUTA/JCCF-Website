@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/alumni', destination: '/leadership', permanent: true },
+      // The admin lives at /backoffice; /admin/... links (e.g. /admin/messages) land in the same place
+      { source: '/admin', destination: '/backoffice', permanent: false },
+      { source: '/admin/:path*', destination: '/backoffice/:path*', permanent: false },
       { source: '/news', destination: '/blog?category=news', permanent: true },
       { source: '/news/:slug', destination: '/blog/:slug', permanent: true },
       { source: '/devotionals', destination: '/blog?category=devotional', permanent: true },

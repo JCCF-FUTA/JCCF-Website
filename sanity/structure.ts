@@ -15,7 +15,11 @@ export const structure: StructureResolver = (S) =>
       S.documentTypeListItem('post').title('Blog (news, devotionals, articles, testimonies)'),
       S.documentTypeListItem('fellowship').title('Fellowships'),
       S.divider(),
-      S.documentTypeListItem('leader').title('Leaders'),
+      S.documentTypeListItem('executiveGeneration').title('Executive generations (current and past)')
+        .child(S.documentTypeList('executiveGeneration').title('Executive generations').defaultOrdering([{ field: 'number', direction: 'desc' }])),
+      S.listItem().title('Office order').id('officeOrder')
+        .child(S.document().schemaType('officeOrder').documentId('officeOrder')),
+      S.documentTypeListItem('leader').title('Staff advisers and patrons (and older leader entries)'),
       S.documentTypeListItem('unit').title('Units'),
       // Gallery albums were replaced by photos on each past programme (Dec 2026). Kept, not deleted; hidden here.
     ]);

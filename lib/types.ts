@@ -106,7 +106,29 @@ export type Leader = {
   placeholder?: boolean;
 };
 
-export type PostCategory = 'news' | 'devotional' | 'article' | 'testimony';
+/** One officer of a Household Executive generation. Public: names, offices, fellowships, photos only. */
+export type ExecutiveMember = {
+  office: string;
+  fullName: string;
+  fellowship?: string;
+  photo?: Img;
+  shortBio?: string;
+  placeholder?: boolean;
+};
+
+/** A Household Executive (JCCF calls each one a generation: the 29th is 2026/2027). */
+export type ExecutiveGeneration = {
+  number: number;
+  name?: string;
+  session?: string;
+  theme?: string;
+  isCurrent: boolean;
+  /** Already in office order */
+  members: ExecutiveMember[];
+  placeholder?: boolean;
+};
+
+export type PostCategory ='news' | 'devotional' | 'article' | 'testimony';
 
 export type Post = {
   slug: string;

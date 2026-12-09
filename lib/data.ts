@@ -9,8 +9,10 @@ import { integrations } from './integrations';
 import { SHOW_SAMPLES } from './site';
 import { DAYS } from './types';
 import type {
-  Fellowship, GalleryAlbum, GiveSettings, Img, Leader, Post, Programme, Sermon, SiteSettings, Unit,
+  ExecutiveGeneration, Fellowship, GalleryAlbum, GiveSettings, Img, Leader, Post, Programme, Sermon, SiteSettings, Unit,
 } from './types';
+import { DEFAULT_OFFICE_ORDER, sortMembers, type OfficeEntry } from './leadership/offices';
+import { FROM_CONSTITUTION } from './leadership/constitution';
 import photoManifest from '../content/photos.json';
 
 const FELLOWSHIP_PHOTOS: Record<string, Img[]> = photoManifest.fellowships;
@@ -117,6 +119,31 @@ export async function getFeaturedProgramme(now = Date.now()): Promise<Programme 
 }
 
 export const getLeaders = cache(async (): Promise<Leader[]> => real(await fromCms(Q.LEADERS_QUERY, seed.LEADERS)));
+
+/** Before any generation is in Sanity, development shows the seed's sample executive as the 29th (marked Sample), and the past officers the constitution names. */
+function sampleGenerations(): ExecutiveGeneration[] {
+  const members = seed.LEADERS.filter((l) => l.group !== 'adviser')
+    .map((l) => ({ office: l.office, fullName: l.name, placeholder: l.placeholder }));
+  const named = [...new Set(FROM_CONSTITUTION.map((c) => c.number))].map((number) => ({
+    number, isCurrent: false, members: FROM_CONSTITUTION.filter((c) => c.number === number).map(({ office, fullName }) => ({ office, fullName })),
+  }));
+  return [{ number: 29, session: '2026/2027', isCurrent: true, members, placeholder: true }, ...named];
+}
+
+/**
+ * Household Executive generations, newest first, each one's officers in office order (Studio's "Office
+ * order", else the constitution's). `current` is the one marked current; none is guessed when unmarked.
+ */
+export const getGenerations = cache(async (): Promise<{ current: ExecutiveGeneration | null; past: ExecutiveGeneration[]; all: ExecutiveGeneration[] }> => {
+  const [gens, order] = integrations.sanity
+    ? await Promise.all([sanityFetch<ExecutiveGeneration[]>(Q.GENERATIONS_QUERY), sanityFetch<OfficeEntry[]>(Q.OFFICE_ORDER_QUERY)])
+    : [null, null];
+  const offices = order?.length ? order : DEFAULT_OFFICE_ORDER;
+  const list = (gens?.length ? gens : SHOW_SAMPLES ? sampleGenerations() : [])
+    .map((g) => ({ ...g, members: sortMembers(g.members.map((m) => clean({ ...m, photo: m.photo?.url ? m.photo : undefined })), offices) }));
+  const current = list.find((g) => g.isCurrent) ?? null;
+  return { current, past: list.filter((g) => g !== current), all: list };
+});
 
 export const getPosts = cache(async (): Promise<Post[]> => real(await fromCms(Q.POSTS_QUERY, seed.POSTS)));
 

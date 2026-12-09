@@ -66,6 +66,10 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 9. **Old News & devotionals posts → Blog** (once, after deploying the blog): every post now has a *Category*. The site already reads old posts correctly, but run this once so the Studio shows the category too:
    - `npm run migrate:blog` → a dry run: lists each post and the category it will get, changes nothing.
    - `npm run migrate:blog -- --apply` → writes it. Nothing is deleted; posts that already have a category are left alone, so running it twice is safe.
+10. **Leadership: current and past executives** (once, after deploying generations). The Leadership page now reads *Executive generations* (Studio) in the order set by *Office order*.
+   - `npm run migrate:leadership` → a dry run: shows the generations and officers it would create, changes nothing.
+   - `npm run migrate:leadership -- --apply` → writes. It creates the **29th generation (2026/2027)** marked current (unless another is already current), copies any Household Executive and Unit coordinator *Leader* entries into it, adds the officers the 2024 constitution names (26th President, Vice President, General Secretary and Drama Coordinator; 2nd Prayer Coordinator; leave them out with `-- --apply --skip-constitution`), and creates *Office order*. Nothing is deleted; safe to run twice. Staff advisers and patrons still come from *Leader* entries.
+   - Then add the officers: `/backoffice/leadership/import` (`/admin/leadership/import` works too). Download the template, fill one row per officer (`generation`, `office`, `full_name` needed; `generation_name`, `session`, `fellowship`, `photo_file` optional), choose the sheet and, if you like, the photos named as in `photo_file`. Check the preview, then *Import*. Missing generations are created, officers are matched by generation + office + full name, blank cells change nothing, nothing is deleted, and *current* is never changed by an import (set it in Studio; only one generation can be current). Never put phone numbers or emails in this sheet: it feeds a public page.
 
 ## 4. Supabase (private form data and backoffice sign-in)
 
@@ -206,6 +210,6 @@ The backoffice belongs to the **shared Household Google account**, so handover i
 3. Hand over the backup private key (password manager).
 4. If the developer changes, swap their row in `public.executives` (`supabase/snippets/add_executive.sql`) and their Google test user (§4b step 3).
 5. Sanity, Vercel, Cloudflare, Resend, Brevo, Cloudinary and GitHub: make sure the Household account (or the role emails) own them, and remove anyone leaving.
-6. Update the Leadership page.
+6. Update the Leadership page: in Studio, add the new generation (or import it at `/backoffice/leadership/import`), then turn *current* off on the old generation and on for the new one.
 
 Full checklist: the PRD ("Handover checklist").

@@ -1,5 +1,6 @@
 import { defineArrayMember, defineField, defineType, type Rule } from 'sanity';
 import { SERIES_OPTIONS } from '../../lib/programmes/series';
+import { DEFAULT_OFFICE_ORDER } from '../../lib/leadership/offices';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -248,6 +249,95 @@ const leader = defineType({
   preview: { select: { title: 'name', subtitle: 'office', media: 'photo' } },
 });
 
+/* ───────── Executive generations ─────────
+   Every Household Executive since 1996/97 is a "generation" (the 29th serves 2026/2027). One document per
+   generation, its officers inside it. Only names, offices, fellowships, photos and a short bio: never
+   phone numbers or emails (the site is public). */
+type GenCtx = { document?: { _id?: string; number?: number; isCurrent?: boolean }; getClient: (o: { apiVersion: string }) => { fetch: (q: string, p: Record<string, unknown>) => Promise<unknown> } };
+const otherIds = (id = '') => { const base = id.replace(/^drafts\./, ''); return [base, `drafts.${base}`]; };
+
+const executiveMember = defineArrayMember({
+  name: 'executiveMember',
+  title: 'Officer',
+  type: 'object',
+  fields: [
+    defineField({ name: 'office', type: 'string', validation: (r) => r.required(), description: 'As in the Office order list, e.g. President, General Secretary, Choir Coordinator.' }),
+    defineField({ name: 'fullName', title: 'Full name', type: 'string', validation: (r) => r.required() }),
+    defineField({ name: 'fellowship', type: 'string', description: 'Optional. The constituent fellowship they came from, e.g. SUCF.' }),
+    imageWithAlt('photo', 'Photo (optional, portrait 4:5)'),
+    defineField({ name: 'shortBio', title: 'Short bio (optional)', type: 'text', rows: 3, validation: (r) => r.max(300) }),
+  ],
+  preview: { select: { title: 'fullName', subtitle: 'office', media: 'photo' } },
+});
+
+const executiveGeneration = defineType({
+  name: 'executiveGeneration',
+  title: 'Executive generation',
+  type: 'document',
+  icon: () => '🏛️',
+  fields: [
+    defineField({
+      name: 'number', title: 'Generation number', type: 'number',
+      description: 'The 29th Household Executive is 29. Each number is used once.',
+      validation: (r) => r.required().integer().min(1).max(99).custom(async (n: number | undefined, ctx) => {
+        if (n == null) return true;
+        const c = ctx as unknown as GenCtx;
+        const taken = await c.getClient({ apiVersion: '2025-10-01' })
+          .fetch(`count(*[_type == "executiveGeneration" && number == $n && !(_id in $ids)])`, { n, ids: otherIds(c.document?._id) });
+        return taken ? `Generation ${n} already exists. Open that one instead.` : true;
+      }),
+    }),
+    defineField({ name: 'name', title: 'Generation name (optional)', type: 'string', description: 'e.g. The Lord’s Watchmen' }),
+    defineField({ name: 'session', type: 'string', description: 'e.g. 2026/2027', validation: (r) => r.regex(/^\d{4}\/\d{4}$/, { name: 'session' }).error('Write it like 2026/2027.') }),
+    defineField({ name: 'theme', title: 'Theme (optional)', type: 'string', description: 'e.g. The Great Awakening' }),
+    defineField({
+      name: 'isCurrent', title: 'This is the current executive', type: 'boolean', initialValue: false,
+      description: 'Only one generation can be current. Turn it off on the old one first.',
+      validation: (r) => r.custom(async (on: boolean | undefined, ctx) => {
+        if (!on) return true;
+        const c = ctx as unknown as GenCtx;
+        const other = await c.getClient({ apiVersion: '2025-10-01' })
+          .fetch(`*[_type == "executiveGeneration" && isCurrent == true && !(_id in $ids)][0].number`, { ids: otherIds(c.document?._id) });
+        return other != null ? `Generation ${other} is marked current. Turn that off first.` : true;
+      }),
+    }),
+    defineField({ name: 'members', title: 'Officers', type: 'array', of: [executiveMember], description: 'Any order: the site sorts them by the Office order list.' }),
+  ],
+  orderings: [{ title: 'Newest first', name: 'numberDesc', by: [{ field: 'number', direction: 'desc' }] }],
+  preview: {
+    select: { n: 'number', name: 'name', session: 'session', current: 'isCurrent' },
+    prepare: ({ n, name, session, current }: { n?: number; name?: string; session?: string; current?: boolean }) => ({
+      title: `${n ?? '?'}${n ? ['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10] : ''} generation${name ? `: ${name}` : ''}`,
+      subtitle: [session, current ? 'Current' : null].filter(Boolean).join(' · '),
+    }),
+  },
+});
+
+/* ───────── Office order (singleton) ───────── */
+const officeOrder = defineType({
+  name: 'officeOrder',
+  title: 'Office order',
+  type: 'document',
+  icon: () => '↕️',
+  // Starts from the constitution's order (Household Executive, in its listed order)
+  initialValue: { offices: DEFAULT_OFFICE_ORDER.map((o, i) => ({ _key: `o${i}`, _type: 'officeEntry', office: o.office, alsoCalled: o.alsoCalled ?? [] })) },
+  fields: [
+    defineField({
+      name: 'offices', title: 'Offices, in display order', type: 'array',
+      description: 'Drag to reorder. The site lists every generation’s officers in this order. Other names (like PRO) help match spreadsheets.',
+      of: [defineArrayMember({
+        type: 'object', name: 'officeEntry',
+        fields: [
+          defineField({ name: 'office', type: 'string', validation: (r) => r.required() }),
+          defineField({ name: 'alsoCalled', title: 'Other names (optional)', type: 'array', of: [{ type: 'string' }], options: { layout: 'tags' } }),
+        ],
+        preview: { select: { title: 'office', a: 'alsoCalled' }, prepare: ({ title, a }: { title?: string; a?: string[] }) => ({ title, subtitle: a?.join(', ') }) },
+      })],
+    }),
+  ],
+  preview: { prepare: () => ({ title: 'Office order' }) },
+});
+
 /* ───────── Unit ───────── */
 const unit = defineType({
   name: 'unit',
@@ -384,5 +474,5 @@ const siteSettings = defineType({
   preview: { prepare: () => ({ title: 'Site settings' }) },
 });
 
-export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, leader, unit, galleryAlbum];
-export const SINGLETONS = ['siteSettings', 'giveSettings'];
+export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, executiveGeneration, officeOrder, leader, unit, galleryAlbum];
+export const SINGLETONS = ['siteSettings', 'giveSettings', 'officeOrder'];

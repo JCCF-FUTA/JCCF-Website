@@ -10,7 +10,7 @@ export type NavGroup = { label?: string; items: { href: string; label: string; i
 /** Sidebar on wide screens, a scrolling tab row on phones. Highlights the current section. */
 export function AdminNav({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();
-  const active = (href: string) => (href === '/backoffice' ? path === '/backoffice' : path.startsWith(href));
+  const active = (href: string) => (href === '/backoffice' ? path === '/backoffice' : path === href || path.startsWith(`${href}/`));
   const all = groups.flatMap((g) => g.items);
   return (
     <>

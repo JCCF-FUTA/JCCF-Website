@@ -17,6 +17,7 @@
     "check:contacts-rls": "node --env-file-if-exists=.env.local scripts/check-contacts-rls.mjs",
     "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs",
     "migrate:blog": "node --env-file-if-exists=.env.local scripts/migrate-posts-to-blog.mjs",
+    "migrate:leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-leadership.mjs",
     "test": "node tests/run.mjs"
   },
   "devDependencies": {

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { getLeaders } from '@/lib/data';
-import type { Leader } from '@/lib/types';
-import { LeaderCard } from '@/components/leadership/LeaderCard';
-import { PresidentSplit } from '@/components/leadership/PresidentSplit';
+import { getGenerations, getLeaders } from '@/lib/data';
+import { ordinal } from '@/lib/leadership/offices';
+import { ExecutiveCard } from '@/components/leadership/ExecutiveCard';
+import { LeadershipArchive, type ArchiveGeneration } from '@/components/leadership/LeadershipArchive';
 import { PageHero } from '@/components/ui/PageHero';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
@@ -10,23 +10,21 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Leadership',
-  description: 'The current Household Executive, unit coordinators, staff advisers and patrons of JCCF FUTA.',
+  description: 'The current Household Executive of JCCF FUTA, every past generation of executives, and the staff advisers and patrons.',
 };
 
-function Grid({ leaders, tone = 'light' }: { leaders: Leader[]; tone?: 'light' | 'stage' }) {
-  return (
-    <ul data-reveal-stagger className="grid grid-cols-2 gap-x-4 gap-y-8 medium:grid-cols-3 expanded:grid-cols-4 expanded:gap-x-6">
-      {leaders.map((l) => <li key={`${l.office}-${l.name}`}><LeaderCard l={l} tone={tone} /></li>)}
-    </ul>
-  );
-}
-
+/**
+ * Purpose: see who leads the Household now, and find who served in any past generation.
+ * Only names, offices, fellowships and photos are shown; no generation document holds contact details.
+ */
 export default async function LeadershipPage() {
-  const leaders = await getLeaders();
-  const exec = leaders.filter((l) => l.group === 'executive');
-  const president = exec.find((l) => l.order === 1);
-  const units = leaders.filter((l) => l.group === 'unit');
+  const [{ current, all }, leaders] = await Promise.all([getGenerations(), getLeaders()]);
   const advisers = leaders.filter((l) => l.group === 'adviser');
+  // The browser gets names, offices and fellowships only: photos and bios stay on the server-rendered cards.
+  const archive: ArchiveGeneration[] = all.map((g) => ({
+    number: g.number, name: g.name, session: g.session, theme: g.theme, isCurrent: g.isCurrent,
+    members: g.members.map((m) => ({ office: m.office, fullName: m.fullName, fellowship: m.fellowship })),
+  }));
 
   return (
     <>
@@ -36,35 +34,49 @@ export default async function LeadershipPage() {
         intro="The Household Executive is chosen prayerfully each session from final-year students of FUTA, nominated by their fellowships and approved by the Committee of Presidents."
       />
 
-      {president && (
-        <section aria-label="Household President" className="theme-stage section pt-12">
-          <div className="container-page">
-            <PresidentSplit president={president} showLink={false} />
-          </div>
-        </section>
-      )}
-
-      <section aria-labelledby="exec-title" className="section">
+      <section id="current" aria-labelledby="current-title" className="section scroll-mt-24">
         <div className="container-page">
-          <SectionHeader id="exec-title" title="Household Executive" lead="Each officer reports to the President and gives a report at the end of every semester." />
-          {exec.length ? (
-            <Grid leaders={exec.filter((l) => l !== president)} />
+          {current ? (
+            <>
+              <SectionHeader
+                id="current-title"
+                eyebrow={[`${ordinal(current.number)} generation`, current.session].filter(Boolean).join(' · ')}
+                title={current.name || 'Household Executive'}
+                lead={current.theme ? <>Theme: <span className="font-semibold text-on-surface">{current.theme}</span></> : undefined}
+              />
+              {current.members.length ? (
+                <ul data-reveal-stagger className="grid grid-cols-2 gap-x-4 gap-y-10 medium:grid-cols-3 expanded:grid-cols-4 expanded:gap-x-6">
+                  {current.members.map((m) => <li key={`${m.office}-${m.fullName}`}><ExecutiveCard m={m} /></li>)}
+                </ul>
+              ) : (
+                <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
+                  The officers of the {ordinal(current.number)} generation will be listed here once their names are added.
+                </p>
+              )}
+            </>
           ) : (
-            <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
-              The current Household Executive will be listed here with their offices, departments and photos once the names are confirmed.
-            </p>
+            <>
+              <SectionHeader id="current-title" title="Household Executive" />
+              <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
+                The current Household Executive will be listed here with their offices, fellowships and photos once the names are confirmed.
+              </p>
+            </>
           )}
         </div>
       </section>
 
-      {units.length > 0 && (
-        <section aria-labelledby="units-title" className="section bg-surface-container-low">
-          <div className="container-page">
-            <SectionHeader id="units-title" title="Unit coordinators" lead="They lead the choir, drama and ushering units with coordinators from member fellowships." />
-            <Grid leaders={units} />
-          </div>
-        </section>
-      )}
+      <section aria-labelledby="past-title" className="section bg-surface-container-low">
+        <div className="container-page">
+          <SectionHeader
+            id="past-title"
+            title="Past generations"
+            lead={current
+              ? `The Household has had ${current.number} generations of executives since 1996/97. Open one to see who served, or search by name.`
+              : 'Every Household Executive since 1996/97. Open one to see who served, or search by name.'}
+          />
+          <LeadershipArchive generations={archive} />
+        </div>
+      </section>
 
       {advisers.length > 0 && (
         <section aria-labelledby="advisers-title" className="section">
@@ -73,7 +85,7 @@ export default async function LeadershipPage() {
             <ul data-reveal-stagger className="grid gap-4 medium:grid-cols-2 expanded:grid-cols-3">
               {advisers.map((a) => (
                 <li key={a.name} className="flex items-center gap-4 rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-                  <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-container font-display text-title-lg text-on-primary-container">
+                  <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-container font-display text-title-lg text-on-primary-container" aria-hidden="true">
                     {a.name.replace(/^(Prof\.|Dr\.?|\(Mrs\)|Venerable|Ven\.|Rev\.|\s)+/gi, '').slice(0, 1)}
                   </span>
                   <div>

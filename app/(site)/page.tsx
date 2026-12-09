@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {
-  getFeaturedProgramme, getFellowshipCount, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
+  getFeaturedProgramme, getFellowshipCount, getGenerations, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
 } from '@/lib/data';
 import { getLiveStatus } from '@/lib/live';
 import { getLatestVideos } from '@/lib/youtube';
@@ -8,6 +8,7 @@ import { youtubeUrls } from '@/lib/youtube-urls';
 import { PHOTOS } from '@/lib/content/seed';
 import { SITE } from '@/lib/site';
 import { formatLongDate } from '@/lib/format';
+import { officeRank } from '@/lib/leadership/offices';
 import { Hero } from '@/components/home/Hero';
 import { GiveCta } from '@/components/home/GiveCta';
 import { JoinCommunity } from '@/components/home/JoinCommunity';
@@ -44,9 +45,14 @@ export default async function HomePage() {
     getPosts(),
     getGiveSettings(),
   ]);
+  const { current } = await getGenerations();
 
   const nextThree = upcoming.filter((p) => p.slug !== featured?.slug).slice(0, 3);
-  const president = leaders.find((l) => l.group === 'executive' && l.order === 1);
+  // The current generation's President (first in office order), else an older Leader entry
+  const head = current?.members[0];
+  const president = head && officeRank(head.office) === 0
+    ? { name: head.fullName, office: 'Household President', group: 'executive' as const, order: 1, photo: head.photo, quote: head.shortBio, department: head.fellowship, placeholder: head.placeholder }
+    : leaders.find((l) => l.group === 'executive' && l.order === 1);
   const announcement = posts.find((p) => p.category === 'news' && new Date(p.date).getTime() <= now);
 
   const jsonLd = {
