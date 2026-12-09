@@ -61,7 +61,17 @@ export default async function ProgrammesPage() {
           <Tabs
             tabs={[
               { label: 'Upcoming', count: upcoming.filter((p) => !isFutaPrays(p)).length, panel: <Grid items={upcoming.filter((p) => !isFutaPrays(p))} now={now} empty="No upcoming programmes yet. Check back soon." /> },
-              { label: 'Past', count: past.filter((p) => !isFutaPrays(p)).length, panel: <Grid items={past.filter((p) => !isFutaPrays(p))} now={now} empty="No past programmes yet." /> },
+              {
+                label: 'Past', count: past.filter((p) => !isFutaPrays(p)).length,
+                panel: (
+                  <div className="flex flex-col gap-8">
+                    <Grid items={past.filter((p) => !isFutaPrays(p)).slice(0, 6)} now={now} empty="No past programmes yet." />
+                    <Link href="/programmes/past" className="inline-flex h-12 items-center gap-1 self-start text-label-lg font-semibold text-primary">
+                      Every past programme, with recaps and photos <Icon name="arrow_forward" size={20} />
+                    </Link>
+                  </div>
+                ),
+              },
             ]}
           />
         </div>

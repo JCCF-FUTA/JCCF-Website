@@ -10,12 +10,12 @@ export const structure: StructureResolver = (S) =>
       S.listItem().title('Give settings (owners only)').id('giveSettings')
         .child(S.document().schemaType('giveSettings').documentId('giveSettings')),
       S.divider(),
-      S.documentTypeListItem('programme').title('Programmes'),
+      S.documentTypeListItem('programme').title('Programmes (and their recaps and photos)'),
       S.documentTypeListItem('sermon').title('Sermons (audio, notes)'),
-      S.documentTypeListItem('post').title('News & devotionals'),
+      S.documentTypeListItem('post').title('Blog (news, devotionals, articles, testimonies)'),
       S.documentTypeListItem('fellowship').title('Fellowships'),
       S.divider(),
       S.documentTypeListItem('leader').title('Leaders'),
       S.documentTypeListItem('unit').title('Units'),
-      S.documentTypeListItem('galleryAlbum').title('Gallery'),
+      // Gallery albums were replaced by photos on each past programme (Dec 2026). Kept, not deleted; hidden here.
     ]);

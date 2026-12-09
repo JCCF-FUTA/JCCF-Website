@@ -43,6 +43,27 @@ Logo: /fellowships/abc.webp
 Notes: What still needs confirming, and where the details came from.
 ```
 
+## ALF — Abundant Life Fellowship
+Status: active
+About: Abundant Life Fellowship (ALF) is a Christian community under the Christ Apostolic Church Students’ Association (CACSA), FUTA. It is committed to seeking the lost and discipling them for Christ.
+
+The fellowship provides an environment where believers can grow spiritually through prayer, Bible study, worship, evangelism and Christian service.
+
+Its aims are to lead people to accept Jesus Christ as Lord and Saviour, to encourage the baptism and continuous experience of the Holy Spirit, to teach members the Word of God, to promote holiness and godly living, and to encourage consistent evangelism.
+
+The fellowship runs through the Pastoral Council, Executive Council, Workers’ Committee and General Congregation, with subgroups responsible for its activities. Its programmes include Sunday services, prayer meetings, Bible studies, night vigils, retreats, evangelism and worship experiences.
+
+Motto: “We are Favoured, Fruitful & Flourishing People!”
+Meetings:
+- Sunday 8:00 AM Sunday Service
+- Tuesday 6:30 PM Bible Study
+- Thursday 6:30 PM Prayer Meeting in front of the indoor games building, beside the volleyball court (North Gate)
+Venue: Lifespring School, Apatapiti, South Gate
+Phone: +234 814 642 9264 / +234 816 365 9231
+Instagram: https://www.instagram.com/cacsafuta/
+Facebook: https://www.facebook.com/cacsafuta
+Notes: From ALF’s general secretary (WhatsApp, 7 Dec 2026). Phone numbers: general secretary, then assistant general secretary. Venue is for Sunday and Tuesday; the Thursday prayer meeting is at North Gate (in its meeting name). Facebook and Instagram given as @cacsafuta.
+
 ## ACCF — All Christian Campus Fellowship
 Status: active
 About: The student wing of All Christian Fellowship Ministry at FUTA. "A fellowship with a difference."
@@ -197,11 +218,25 @@ Notes: Meetings, about, history, email and social handles sent by the fellowship
 ## CASOR — Christ Ambassador Student Outreach
 Status: active
 About: The student arm of the Assemblies of God Church at FUTA. "A place where everybody is somebody and Jesus Christ is Lord."
+
+Our mission: a balanced worship, fellowship, discipline and witness; to call others to Christ; and to see individuals and groups grow and succeed for the purpose of service.
+
+Motto: “Be reconciled to God” (2 Corinthians 5:20).
+History: CASOR FUTA was established in 1998.
+
+Its constitution is founded on supreme provisions that bind each succeeding administration together. It sets out the person and claim of Jesus Christ under the guiding hand of the Holy Spirit.
+
+CASOR FUTA serves as a guide to all CASOR members in the FUTA chapter.
+Meetings:
+- Sunday 8:00 AM
+- Monday 6:30 PM
+- Thursday 6:30 PM
 Phone: +234 903 214 9974
 Instagram: https://www.instagram.com/casorfuta1/
 Facebook: https://www.facebook.com/casorFUTA
+TikTok: https://www.tiktok.com/@casor.futa
 Logo: /fellowships/casor.webp
-Notes: Meeting times and exact address not posted publicly. Also @casorfuta on Instagram. Website casorfuta.com did not load. From the fellowship's public pages (JCCF FUTA Fellowship Directory, Nov 2026); not yet confirmed by the fellowship.
+Notes: History, mission, motto, service days and times from CASOR’s general secretary (WhatsApp, 6 Dec 2026); service names and venue not given. They also listed a YouTube channel "CASOR FUTA" with no link: add it in the youtube column once known. Also @casorfuta on Instagram. Website casorfuta.com did not load.
 
 ## CACCF — Christ Apostolic Church Campus Fellowship
 Status: active

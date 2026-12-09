@@ -47,7 +47,7 @@ export default async function HomePage() {
 
   const nextThree = upcoming.filter((p) => p.slug !== featured?.slug).slice(0, 3);
   const president = leaders.find((l) => l.group === 'executive' && l.order === 1);
-  const announcement = posts.find((p) => p.type === 'announcement' && new Date(p.date).getTime() <= now);
+  const announcement = posts.find((p) => p.category === 'news' && new Date(p.date).getTime() <= now);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -72,9 +72,9 @@ export default async function HomePage() {
       <section aria-label="JCCF at a glance" className="section">
         <div className="container-page flex flex-col gap-12 expanded:gap-16">
           {announcement && (
-            <Link href={`/news/${announcement.slug}`}
+            <Link href={`/blog/${announcement.slug}`}
               className="group flex flex-col gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 transition-colors hover:bg-surface-container-low medium:flex-row medium:items-center medium:gap-4 medium:px-6">
-              <StatusChip kind="new" icon="campaign" className="self-start medium:self-auto">Announcement</StatusChip>
+              <StatusChip kind="new" icon="campaign" className="self-start medium:self-auto">News</StatusChip>
               <span className="flex-1 text-title-md font-semibold">{announcement.title}</span>
               <span className="text-body-md text-on-surface-variant">{formatLongDate(announcement.date)}</span>
               <Icon name="arrow_forward" className="hidden text-primary transition-transform group-hover:translate-x-1 medium:block" />

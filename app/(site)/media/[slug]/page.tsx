@@ -18,10 +18,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const s = await getSermon((await params).slug);
   if (!s) return {};
+  const image = s.thumbnail?.url ? `${s.thumbnail.url}?w=1200&h=630&fit=crop` : s.youtubeId ? `https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg` : null;
   return {
     title: s.title,
-    description: [s.preacher, s.series, formatLongDate(s.date)].filter(Boolean).join(' · '),
-    openGraph: { type: 'article', publishedTime: s.date, images: s.youtubeId ? [{ url: `https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg` }] : undefined },
+    description: s.summary ?? [s.preacher, s.scripture, s.series, formatLongDate(s.date)].filter(Boolean).join(' · '),
+    alternates: { canonical: `/media/${s.slug}` },
+    openGraph: { type: 'article', publishedTime: s.date, images: image ? [{ url: image }] : undefined },
   };
 }
 
@@ -42,15 +44,17 @@ export default async function SermonPage({ params }: { params: Promise<{ slug: s
             {s.preacher && <> · {s.preacher}</>}
             {s.programme && <> · <Link href={`/programmes/${s.programme.slug}`} className="underline hover:text-on-stage">{s.programme.title}</Link></>}
           </p>
+          {s.scripture && <p data-hero-item className="text-title-md font-semibold text-on-stage">{s.scripture}</p>}
         </div>
       </header>
 
       <div className="container-page section">
         <div className="mx-auto flex max-w-prose flex-col gap-8">
+          {s.summary && <p className="text-body-lg text-on-surface-variant">{s.summary}</p>}
           {s.youtubeId && (
             <LiteYouTube id={s.youtubeId} title={s.title} thumbnail={`https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg`} sizes="(min-width: 840px) 672px, 100vw" priority className="rounded-xl" />
           )}
-          {s.audioUrl && <SermonAudio audioUrl={s.audioUrl} title={s.title} sizeMb={s.audioSizeMb} />}
+          {s.audioUrl && <SermonAudio audioUrl={s.audioUrl} title={s.title} sizeMb={s.audioSizeMb} durationSec={s.durationSec} />}
           {paragraphs.length > 0 && (
             <section aria-labelledby="notes" className="flex flex-col gap-4">
               <h2 id="notes" className="type-headline text-headline-sm">Sermon notes</h2>

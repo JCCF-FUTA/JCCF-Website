@@ -7,17 +7,15 @@ import { LiveSwitch } from './LiveSwitch';
 
 type Place = { title: string; where: string; icon: string; manage: string; add?: string; inAdmin?: boolean };
 
-const create = (type: string) => `/studio/intent/create/template=${type};type=${type}/`;
 
 /** Every part of the website someone can change, and where to change it. */
 const PLACES: Place[] = [
-  { title: 'Programmes', where: 'Home countdown, Programmes page, calendar links', icon: 'calendar_month', manage: '/studio/structure/programme', add: create('programme') },
+  { title: 'Programmes', where: 'Home countdown, Programmes page, calendar links, and Past Programmes once they end (recap, recording, photos)', icon: 'calendar_month', manage: '/backoffice/programmes', add: '/backoffice/programmes/new', inAdmin: true },
   { title: 'Fellowships', where: 'Fellowships directory and each fellowship’s page', icon: 'church', manage: '/backoffice/fellowships', add: '/backoffice/fellowships/new', inAdmin: true },
-  { title: 'Sermons: audio and notes', where: 'Sermon pages on Sermons & live. Paste the Cloudinary MP3 link and the YouTube ID.', icon: 'mic', manage: '/studio/structure/sermon', add: create('sermon') },
-  { title: 'News & devotionals', where: 'News page and the Home page’s latest posts', icon: 'article', manage: '/studio/structure/post', add: create('post') },
-  { title: 'Leaders', where: 'Leadership page and the Home page: Household Executive, coordinators, advisers', icon: 'groups', manage: '/studio/structure/leader', add: create('leader') },
-  { title: 'Units', where: 'About page: the units students can join', icon: 'handshake', manage: '/studio/structure/unit', add: create('unit') },
-  { title: 'Gallery', where: 'Gallery page albums', icon: 'photo_library', manage: '/studio/structure/galleryAlbum', add: create('galleryAlbum') },
+  { title: 'Sermons: audio and notes', where: 'Sermon pages on Sermons & live. Upload the MP3 and add the YouTube link.', icon: 'mic', manage: '/backoffice/sermons', add: '/backoffice/sermons/new', inAdmin: true },
+  { title: 'Blog', where: 'Blog page (news, devotionals, articles, testimonies) and the Home page’s latest news. Turn a post into a newsletter.', icon: 'article', manage: '/backoffice/blog', add: '/backoffice/blog/new', inAdmin: true },
+  { title: 'Leaders', where: 'Leadership page and the Home page: Household Executive, coordinators, advisers', icon: 'groups', manage: '/backoffice/leaders', add: '/backoffice/leaders/new', inAdmin: true },
+  { title: 'Units', where: 'About page: the units students can join', icon: 'handshake', manage: '/backoffice/units', add: '/backoffice/units/new', inAdmin: true },
   { title: 'Home page settings', where: 'Featured programme, numbers, pinned sermon, Instagram strip', icon: 'dashboard', manage: '/studio/structure/siteSettings' },
   { title: 'Contact & social links', where: 'Footer, Contact page, WhatsApp channel', icon: 'call', manage: '/studio/structure/siteSettings' },
   { title: 'Give page', where: 'Bank details, preset amounts and funds', icon: 'volunteer_activism', manage: '/studio/structure/giveSettings' },
@@ -34,7 +32,7 @@ export default async function ContentPage() {
     <div className="flex flex-col gap-6">
       <PageTitle
         title="Pages & content"
-        intro="Fellowships are edited here. Everything else opens in the Studio, the content editor at /studio, signed in with your Sanity account. Published changes show on the site within a minute."
+        intro="Programmes, sermons, the blog, fellowships, leaders and units are added, edited, deleted and imported (Excel or CSV) here. Site and Give settings open in the Studio, the content editor at /studio. Published changes show on the site within a minute."
         actions={integrations.sanity && <AdminButton href="/studio" icon="open_in_new" variant="outlined" external>Open the Studio</AdminButton>}
       />
 

@@ -14,19 +14,28 @@ export const FELLOWSHIPS_QUERY = `*[_type == "fellowship" && status != "inactive
 export const FELLOWSHIP_COUNT_QUERY = `count(*[_type == "fellowship" && status != "inactive"])`;
 export const FELLOWSHIP_QUERY = `*[_type == "fellowship" && slug.current == $slug][0]{ ${fellowshipFields} }`;
 
+const photo = `{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }`;
+
+/** Lists (cards, calendar, Past Programmes) get the first photo and a count, not the whole album. */
 export const programmeFields = `
   "slug": slug.current, title, kind, theme, start, end, "allDay": coalesce(allDay, false), venue, mapUrl, summary, body,
-  ${img('flyer')}, "ministers": ministers[]{ name, role, ${img('photo')} }, featured, relatedVideoIds`;
+  ${img('flyer')}, "ministers": ministers[]{ name, role, ${img('photo')} }, featured, relatedVideoIds, series,
+  "firstPhoto": photos[0]${photo}, "photoCount": count(photos)`;
 
 export const PROGRAMMES_QUERY = `*[_type == "programme"] | order(start asc){ ${programmeFields} }`;
-export const PROGRAMME_QUERY = `*[_type == "programme" && slug.current == $slug][0]{ ${programmeFields} }`;
 
 export const LEADERS_QUERY = `*[_type == "leader"] | order(coalesce(order, 99) asc){
   name, office, "group": coalesce(group, "executive"), department, level, ${img('photo')}, quote, "order": coalesce(order, 99) }`;
 
-export const postFields = `"slug": slug.current, title, "type": coalesce(type, "announcement"), "date": coalesce(date, _createdAt), excerpt, author, ${img('image')}, body`;
-export const POSTS_QUERY = `*[_type == "post"] | order(date desc){ ${postFields} }`;
-export const POST_QUERY = `*[_type == "post" && slug.current == $slug][0]{ ${postFields} }`;
+/** Category, or (before the blog migration has run) the old type mapped to one. */
+const postCategory = `coalesce(category, select(type == "devotional" => "devotional", type == "blog" => "article", "news"))`;
+/** Body pictures need their URL and size fetched; scripture, pull quote and YouTube blocks come as they are. */
+const postBody = `body[]{ ..., _type == "image" => { ..., "url": asset->url, "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height } }`;
+export const postFields = `"slug": slug.current, title, "category": ${postCategory}, "date": coalesce(date, _createdAt), excerpt, author, authorRole,
+  "featured": coalesce(featured, false), ${img('image')}`;
+/** Lists (blog grid, related posts, RSS) don't need the body. */
+export const POSTS_QUERY = `*[_type == "post" && defined(slug.current)] | order(date desc){ ${postFields} }`;
+export const POST_QUERY = `*[_type == "post" && slug.current == $slug][0]{ ${postFields}, ${postBody} }`;
 
 export const UNITS_QUERY = `*[_type == "unit"] | order(name asc){ name, summary, "icon": coalesce(icon, "groups") }`;
 
@@ -34,9 +43,16 @@ export const GALLERY_QUERY = `*[_type == "galleryAlbum"] | order(date desc){
   "slug": slug.current, title, date, ${img('cover')}, "images": images[]{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }, telegramPost }`;
 
 const sermonFields = `"slug": slug.current, title, date, preacher, series, "programme": programme->{ "slug": slug.current, title },
-  youtubeId, audioUrl, audioSizeMb, telegramPost, notes`;
+  scripture, summary, youtubeId, audioUrl, audioSizeMb, durationSec, ${img('thumbnail')}, telegramPost, notes`;
 export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current)] | order(date desc){ ${sermonFields} }`;
 export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug][0]{ ${sermonFields} }`;
+
+/** One programme with everything its page shows after it ends: recap, photos, recording, and its sermons
+ * (those uploaded with this programme picked, plus any linked from the programme in the Studio). */
+export const PROGRAMME_QUERY = `*[_type == "programme" && slug.current == $slug][0]{ ${programmeFields},
+  "recap": recap[]{ ..., _type == "image" => { ..., "url": asset->url, "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height } },
+  "photos": photos[]${photo}, telegramAlbumLinks, recordingUrl,
+  "relatedSermons": *[_type == "sermon" && defined(slug.current) && (programme._ref == ^._id || _id in coalesce(^.relatedSermons[]._ref, []))] | order(date asc){ ${sermonFields} } }`;
 
 export const SITE_SETTINGS_QUERY = `*[_id == "siteSettings"][0]{
   "isLive": coalesce(isLive, false), liveVideoId, liveTitle, "featuredProgrammeSlug": featuredProgramme->slug.current,

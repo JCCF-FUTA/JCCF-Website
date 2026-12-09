@@ -12,9 +12,18 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'cdn.sanity.io' },
     ],
   },
-  // The Alumni page was removed (Dec 2026); old links land on Leadership.
+  // Old addresses that moved (Dec 2026): Alumni → Leadership; News and Devotionals became the Blog;
+  // the Gallery became photos on each past programme.
   async redirects() {
-    return [{ source: '/alumni', destination: '/leadership', permanent: true }];
+    return [
+      { source: '/alumni', destination: '/leadership', permanent: true },
+      { source: '/news', destination: '/blog?category=news', permanent: true },
+      { source: '/news/:slug', destination: '/blog/:slug', permanent: true },
+      { source: '/devotionals', destination: '/blog?category=devotional', permanent: true },
+      { source: '/devotionals/:slug', destination: '/blog/:slug', permanent: true },
+      { source: '/gallery', destination: '/programmes/past', permanent: true },
+      { source: '/gallery/:path*', destination: '/programmes/past', permanent: true },
+    ];
   },
   async headers() {
     return [

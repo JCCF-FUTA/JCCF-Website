@@ -7,7 +7,9 @@ const client = projectId
       projectId,
       dataset,
       apiVersion,
-      useCdn: true,
+      // Not the CDN: right after a publish the webhook rebuilds pages, and the CDN can still hand back the old
+      // copy, which would then be cached for another 5 minutes. Next's own cache keeps request counts low.
+      useCdn: false,
       token: process.env.SANITY_API_READ_TOKEN || undefined,
       perspective: 'published',
     })

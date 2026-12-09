@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { POST as unsubscribeRoute } from '@/app/api/unsubscribe/route';
-import { POST as brevoWebhook } from '@/app/api/webhooks/brevo/route';
+import { GET as brevoHealth, POST as brevoWebhook } from '@/app/api/webhooks/brevo/route';
 import { resolveAudience } from '@/lib/newsletter/audience';
 import { normaliseDraft } from '@/lib/newsletter/content';
 import { freshDb } from './helpers/db';
@@ -98,6 +98,31 @@ test('the Brevo webhook records events and an unsubscribe reaches the contact li
 
   const bad = await post(brevoWebhook, 'http://localhost/api/webhooks/brevo?token=wrong-token-value', '[]');
   assert.equal(bad.status, 401);
+});
+
+test('the webhook token also works as a Bearer header, and with "+" turned into a space by the URL', async () => {
+  const bearer = await brevoWebhook(new Request('http://localhost/api/webhooks/brevo', { method: 'POST', body: '[]', headers: { authorization: `Bearer ${WEBHOOK_TOKEN}` } }));
+  assert.equal(bearer.status, 200);
+  process.env.BREVO_WEBHOOK_SECRET = 'ab+cd/ef==';
+  try {
+    // Pasted into Brevo unencoded: the "+" arrives as a space.
+    assert.equal((await post(brevoWebhook, 'http://localhost/api/webhooks/brevo?token=ab+cd/ef==', '[]')).status, 200);
+    assert.equal((await post(brevoWebhook, 'http://localhost/api/webhooks/brevo?token=ab%2Bcd%2Fef%3D%3D', '[]')).status, 200);
+    assert.equal((await post(brevoWebhook, 'http://localhost/api/webhooks/brevo?token=ab-cd/ef==', '[]')).status, 401);
+  } finally {
+    process.env.BREVO_WEBHOOK_SECRET = WEBHOOK_TOKEN;
+  }
+});
+
+test('the health check needs the token, reports the last event and shows no addresses', async () => {
+  assert.equal((await brevoHealth(new Request('http://localhost/api/webhooks/brevo'))).status, 401);
+  const res = await brevoHealth(new Request(`http://localhost/api/webhooks/brevo?token=${WEBHOOK_TOKEN}`));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.eventsStored, 2);
+  assert.equal(body.lastEvent.event, 'unsubscribed');
+  assert.doesNotMatch(JSON.stringify(body), /@/);
 });
 
 test('none of it put an email address in a request URL', () => {

@@ -74,7 +74,23 @@ export type Programme = {
   /** YouTube video ids shown as "related sermons" after the event */
   relatedVideoIds?: string[];
   placeholder?: boolean;
+  /** Which recurring programme this is an edition of (Past Programmes filter, "Other editions") */
+  series?: ProgrammeSeries;
+  /** After it ends: what happened */
+  recap?: PortableTextBlock[];
+  /** After it ends: photos (lightbox). Only the programme page loads them; lists get firstPhoto and photoCount. */
+  photos?: Img[];
+  firstPhoto?: Img;
+  photoCount?: number;
+  /** Telegram posts with more photos */
+  telegramAlbumLinks?: string[];
+  /** YouTube link to the full recording */
+  recordingUrl?: string;
+  /** Sermons preached at it (their own pages, with audio) */
+  relatedSermons?: Sermon[];
 };
+
+export type ProgrammeSeries = 'teaching-week' | 'ppw' | 'workers-retreat' | 'freshers-summit' | 'handover-service' | 'other';
 
 export type LeaderGroup = 'executive' | 'unit' | 'adviser';
 
@@ -90,17 +106,20 @@ export type Leader = {
   placeholder?: boolean;
 };
 
-export type PostType = 'announcement' | 'devotional' | 'blog';
+export type PostCategory = 'news' | 'devotional' | 'article' | 'testimony';
 
 export type Post = {
   slug: string;
   title: string;
-  type: PostType;
+  category: PostCategory;
   date: string;
   excerpt: string;
   author?: string;
+  /** e.g. "PRO, JCCF FUTA" */
+  authorRole?: string;
   image?: Img;
   body?: PortableTextBlock[];
+  featured?: boolean;
   placeholder?: boolean;
 };
 
@@ -137,10 +156,15 @@ export type Sermon = {
   preacher?: string;
   series?: string;
   programme?: { slug: string; title: string };
+  scripture?: string;
+  summary?: string;
   youtubeId?: string;
   /** Any https MP3 link: Cloudinary today, maybe the Internet Archive for older sermons */
   audioUrl?: string;
   audioSizeMb?: number;
+  /** Length of the audio in seconds */
+  durationSec?: number;
+  thumbnail?: Img | null;
   /** Telegram post as "channel/123" */
   telegramPost?: string;
   notes?: string;

@@ -11,7 +11,8 @@ import { useSubmit } from '@/components/forms/useSubmit';
  * Email sign-up (PRD F7). `compact` keeps the field and button on one line at every width.
  * `deep` is the site-wide band: light text on the deep red card, with a pale button.
  */
-export function NewsletterForm({ source, compact, tone = 'light' }: { source: string; compact?: boolean; tone?: 'light' | 'stage' | 'deep' }) {
+/** `stacked`: field above the button at every width (for narrow side panels). */
+export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep' }) {
   const dark = tone !== 'light';
   const [email, setEmail] = useState('');
   const [token, setToken] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export function NewsletterForm({ source, compact, tone = 'light' }: { source: st
       className="w-full"
       noValidate
     >
-      <div className={cn('flex gap-2', compact ? 'flex-row' : 'flex-col medium:flex-row')}>
+      <div className={cn('flex gap-2', stacked ? 'flex-col' : compact ? 'flex-row' : 'flex-col medium:flex-row')}>
         <label className="sr-only" htmlFor={`nl-${source}`}>Email address</label>
         <input
           id={`nl-${source}`}
@@ -51,7 +52,7 @@ export function NewsletterForm({ source, compact, tone = 'light' }: { source: st
           className={cn(
             'h-14 min-w-0 rounded-full border px-5 text-body-lg outline-none transition-colors focus:border-2',
             // stacked on phones: keep the field's height; side by side: share the row
-            compact ? 'flex-1' : 'shrink-0 medium:flex-1 medium:shrink',
+            stacked ? 'shrink-0' : compact ? 'flex-1' : 'shrink-0 medium:flex-1 medium:shrink',
             tone === 'stage' && 'border-stage-outline bg-white/5 text-on-stage placeholder:text-on-stage-variant focus:border-glow',
             tone === 'deep' && 'border-white/15 bg-white/10 text-white placeholder:text-white/75 focus:border-white',
             tone === 'light' && 'border-outline bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant focus:border-primary',

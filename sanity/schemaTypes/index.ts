@@ -1,4 +1,5 @@
 import { defineArrayMember, defineField, defineType, type Rule } from 'sanity';
+import { SERIES_OPTIONS } from '../../lib/programmes/series';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -24,11 +25,8 @@ const imageWithAlt = (name: string, title: string, required = false) =>
 const slugField = (source = 'title') =>
   defineField({ name: 'slug', title: 'Web address (slug)', type: 'slug', options: { source, maxLength: 80 }, validation: (r) => r.required() });
 
-const blockContent = defineField({
-  name: 'body',
-  title: 'Body',
-  type: 'array',
-  of: [
+/** Text (normal, headings, quote, bold, italic, links) and pictures with alt text and a caption. */
+const blockMembers = [
     defineArrayMember({
       type: 'block',
       styles: [
@@ -43,8 +41,9 @@ const blockContent = defineField({
       },
     }),
     defineArrayMember({ type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string', title: 'Alt text', validation: (r: Rule) => r.required() }, { name: 'caption', type: 'string', title: 'Caption' }] }),
-  ],
-});
+];
+
+const blockContent = defineField({ name: 'body', title: 'Body', type: 'array', of: blockMembers });
 
 /** Optional Telegram post, written "channel/123" (the part after t.me/). The site shows it with Telegram's widget. */
 const TELEGRAM_POST = /^[\w]+\/\d+$/;
@@ -66,6 +65,7 @@ const programme = defineType({
     defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
     slugField(),
     defineField({ name: 'kind', title: 'Type of programme', type: 'string', description: 'e.g. Combined Sunday Service, Week of Prayers, Change of Pulpit, Teaching Week', validation: (r) => r.required() }),
+    defineField({ name: 'series', type: 'string', options: { list: SERIES_OPTIONS, layout: 'radio' }, description: 'Which yearly programme this is an edition of. Groups it with past editions on Past Programmes.' }),
     defineField({ name: 'theme', type: 'string' }),
     defineField({ name: 'start', title: 'Starts', type: 'datetime', options: { timeStep: 15 }, validation: (r) => r.required() }),
     defineField({ name: 'end', title: 'Ends', type: 'datetime', options: { timeStep: 15 }, validation: (r) => r.min(r.valueOfField('start')).error('The end must be after the start.') }),
@@ -77,33 +77,99 @@ const programme = defineType({
     blockContent,
     defineField({
       name: 'ministers', type: 'array',
-      of: [defineArrayMember({ type: 'object', fields: [{ name: 'name', type: 'string', validation: (r: Rule) => r.required() }, { name: 'role', type: 'string' }, imageWithAlt('photo', 'Photo')], preview: { select: { title: 'name', subtitle: 'role', media: 'photo' } } })],
+      of: [defineArrayMember({ type: 'object', name: 'minister', fields: [{ name: 'name', type: 'string', validation: (r: Rule) => r.required() }, { name: 'role', type: 'string' }, imageWithAlt('photo', 'Photo')], preview: { select: { title: 'name', subtitle: 'role', media: 'photo' } } })],
     }),
     defineField({ name: 'featured', type: 'boolean', description: 'Show the countdown to this programme on the Home page (the Site settings choice wins).', initialValue: false }),
-    defineField({ name: 'relatedVideoIds', title: 'Related YouTube video IDs', type: 'array', of: [{ type: 'string' }], description: 'Shown as “Sermons from this programme” after it ends. The ID is the part after v= in a YouTube link.' }),
+    defineField({ name: 'relatedVideoIds', title: 'Related YouTube video IDs', type: 'array', of: [{ type: 'string' }], fieldset: 'after', description: 'Other videos from the programme. The ID is the part after v= in a YouTube link.' }),
+    defineField({ name: 'recap', title: 'Recap', type: 'array', of: blockMembers, fieldset: 'after', description: 'What happened: shown on the programme’s page once it has ended.' }),
+    defineField({ name: 'recordingUrl', title: 'Recording (YouTube link)', type: 'url', fieldset: 'after', description: 'The full livestream or recording.' }),
+    defineField({
+      name: 'photos', type: 'array', fieldset: 'after', options: { layout: 'grid' },
+      description: 'Shown in a gallery on the programme’s page. Phone photos are fine: the site sends each visitor a right-sized copy.',
+      of: [defineArrayMember({ type: 'image', options: { hotspot: true }, fields: [{ name: 'alt', type: 'string', title: 'Describe the photo', description: 'For people who can’t see it, e.g. “The choir ministering on day two”.', validation: (r: Rule) => r.required() }] })],
+    }),
+    defineField({ name: 'telegramAlbumLinks', title: 'Telegram photo albums', type: 'array', of: [{ type: 'url' }], fieldset: 'after', description: 'Links to Telegram posts with more photos, e.g. https://t.me/jccffuta/123' }),
+    defineField({
+      name: 'relatedSermons', title: 'Sermons', type: 'array', fieldset: 'after',
+      of: [defineArrayMember({ type: 'reference', to: [{ type: 'sermon' }] })],
+      description: 'Sermons uploaded with this programme picked appear by themselves. Add others here.',
+    }),
   ],
+  fieldsets: [{ name: 'after', title: 'After the programme', description: 'Recap, recording, photos and sermons, for Past Programmes.', options: { collapsible: true, collapsed: true } }],
   orderings: [{ title: 'Date, newest', name: 'startDesc', by: [{ field: 'start', direction: 'desc' }] }],
   preview: { select: { title: 'title', subtitle: 'start', media: 'flyer' }, prepare: ({ title, subtitle, media }) => ({ title, subtitle: subtitle ? new Date(subtitle).toDateString() : 'No date', media }) },
 });
 
-/* ───────── Announcement / Post ───────── */
+/* ───────── Blog post ─────────
+   The blog (Dec 2026) replaced "News & devotionals". Same document type ("post"), so every old post, its slug,
+   date and images stay. `category` replaced `type`: scripts/migrate-posts-to-blog.mjs fills it in from the old
+   value (announcement → News, devotional → Devotional, blog → Article); after that the old field is hidden. */
+export const POST_CATEGORIES = [
+  { title: 'News', value: 'news' },
+  { title: 'Devotional', value: 'devotional' },
+  { title: 'Article', value: 'article' },
+  { title: 'Testimony', value: 'testimony' },
+];
+
+/** Body of a blog post: text plus pictures with captions, a scripture, a pull quote and a YouTube video. */
+const postBody = defineField({
+  name: 'body',
+  title: 'Body',
+  type: 'array',
+  of: [
+    ...blockMembers,
+    defineArrayMember({
+      name: 'scripture', title: 'Scripture', type: 'object',
+      fields: [
+        defineField({ name: 'verse', type: 'text', rows: 3, validation: (r) => r.required() }),
+        defineField({ name: 'reference', type: 'string', description: 'e.g. Ephesians 4:13 (KJV)', validation: (r) => r.required() }),
+      ],
+      preview: { select: { title: 'reference', subtitle: 'verse' } },
+    }),
+    defineArrayMember({
+      name: 'pullQuote', title: 'Pull quote', type: 'object',
+      fields: [
+        defineField({ name: 'text', type: 'text', rows: 2, validation: (r) => r.required().max(240) }),
+        defineField({ name: 'attribution', type: 'string', description: 'Optional: who said it' }),
+      ],
+      preview: { select: { title: 'text', subtitle: 'attribution' } },
+    }),
+    defineArrayMember({
+      name: 'youtube', title: 'YouTube video', type: 'object',
+      fields: [
+        defineField({ name: 'url', title: 'YouTube link', type: 'url', validation: (r) => r.required().uri({ scheme: ['https'] }) }),
+        defineField({ name: 'title', type: 'string', description: 'What the video is, for people using screen readers', validation: (r) => r.required() }),
+      ],
+      preview: { select: { title: 'title', subtitle: 'url' } },
+    }),
+  ],
+});
+
 const post = defineType({
   name: 'post',
-  title: 'News & devotionals',
+  title: 'Blog post',
   type: 'document',
   icon: () => '📰',
   fields: [
     defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
     slugField(),
-    defineField({ name: 'type', type: 'string', options: { list: [{ title: 'Announcement', value: 'announcement' }, { title: 'Devotional', value: 'devotional' }, { title: 'Blog post', value: 'blog' }], layout: 'radio' }, initialValue: 'announcement', validation: (r) => r.required() }),
-    defineField({ name: 'date', type: 'datetime', initialValue: () => new Date().toISOString(), validation: (r) => r.required() }),
-    defineField({ name: 'excerpt', type: 'text', rows: 2, validation: (r) => r.required().max(220) }),
-    defineField({ name: 'author', type: 'string' }),
+    defineField({ name: 'category', type: 'string', options: { list: POST_CATEGORIES, layout: 'radio' }, initialValue: 'news', validation: (r) => r.required() }),
+    // Old posts only, until the migration has run. Hidden once a category is set.
+    defineField({
+      name: 'type', title: 'Old type (replaced by Category)', type: 'string', readOnly: true,
+      options: { list: [{ title: 'Announcement', value: 'announcement' }, { title: 'Devotional', value: 'devotional' }, { title: 'Blog post', value: 'blog' }] },
+      hidden: ({ document }) => Boolean(document?.category) || !document?.type,
+    }),
+    defineField({ name: 'date', title: 'Published', type: 'datetime', initialValue: () => new Date().toISOString(), validation: (r) => r.required() }),
+    defineField({ name: 'excerpt', type: 'text', rows: 2, description: 'One or two sentences for cards, link previews and the RSS feed.', validation: (r) => r.required().max(220) }),
+    defineField({ name: 'author', title: 'Author’s name', type: 'string' }),
+    defineField({ name: 'authorRole', title: 'Author’s role', type: 'string', description: 'e.g. PRO, JCCF FUTA' }),
     imageWithAlt('image', 'Cover image'),
-    blockContent,
+    postBody,
+    defineField({ name: 'featured', type: 'boolean', initialValue: false, description: 'Shown large at the top of the blog. The newest featured post wins.' }),
   ],
   orderings: [{ title: 'Newest', name: 'dateDesc', by: [{ field: 'date', direction: 'desc' }] }],
-  preview: { select: { title: 'title', subtitle: 'type', media: 'image' } },
+  preview: { select: { title: 'title', subtitle: 'category', media: 'image' } },
 });
 
 /* ───────── Fellowship ───────── */
@@ -210,6 +276,8 @@ const sermon = defineType({
     defineField({ name: 'preacher', type: 'string', description: 'e.g. Pastor (Dr.) A. B. Name' }),
     defineField({ name: 'series', type: 'string', description: 'Optional, e.g. Prayer and Prophetic Week 2026' }),
     defineField({ name: 'programme', title: 'Programme', type: 'reference', to: [{ type: 'programme' }], description: 'Optional: the programme this was preached at.' }),
+    defineField({ name: 'scripture', type: 'string', description: 'Optional, e.g. Ephesians 4:11–13' }),
+    defineField({ name: 'summary', title: 'Short summary', type: 'text', rows: 3, description: 'Optional. One or two sentences for the sermon page and link previews.', validation: (r) => r.max(300) }),
     defineField({
       name: 'youtubeId',
       title: 'YouTube video ID',
@@ -221,10 +289,12 @@ const sermon = defineType({
       name: 'audioUrl',
       title: 'Audio (MP3) link',
       type: 'url',
-      description: 'Upload the MP3 to Cloudinary (folder sermons/audio, named YYYY-MM-DD-title.mp3), then paste its link here. Any https link works.',
+      description: 'Easiest: upload the MP3 in the backoffice (Sermons), which fills this in. Or paste any https link.',
       validation: (r) => r.uri({ scheme: ['https'] }).error('Use an https:// link.'),
     }),
     defineField({ name: 'audioSizeMb', title: 'Audio file size (MB)', type: 'number', description: 'Optional. Shown next to “Download MP3” so people know before using their data.', validation: (r) => r.positive().max(500) }),
+    defineField({ name: 'durationSec', title: 'Length (seconds)', type: 'number', description: 'Filled in by the backoffice upload. Shown as 52:10.', validation: (r) => r.positive().integer() }),
+    imageWithAlt('thumbnail', 'Thumbnail (16:9)'),
     telegramPostField,
     defineField({ name: 'notes', title: 'Sermon notes', type: 'text', rows: 10, description: 'Optional. Leave a blank line between paragraphs.' }),
   ],

@@ -19,7 +19,7 @@ export function whatsappShare(p: Programme) {
 /** Opens Google Calendar's add-event page for the programme (new tab). */
 export const calendarHref = (p: Programme) => googleCalendarUrl(p);
 
-function DateBlock({ iso, floating }: { iso: string; floating?: boolean }) {
+export function DateBlock({ iso, floating }: { iso: string; floating?: boolean }) {
   const d = dateParts(iso);
   return (
     <span className={cn('flex w-14 shrink-0 flex-col items-center rounded-lg bg-primary py-2 text-white', floating && 'absolute left-3 top-3 shadow-elev-1')}>

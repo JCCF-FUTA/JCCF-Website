@@ -11,6 +11,8 @@ import { SITE } from '@/lib/site';
 import { icsHref } from '@/lib/calendar';
 import { Countdown } from '@/components/programmes/Countdown';
 import { calendarHref, ProgrammeCard, whatsappShare } from '@/components/programmes/ProgrammeCard';
+import { PastProgramme } from '@/components/programmes/PastProgramme';
+import { otherEditions, SERIES, seriesOf } from '@/lib/programmes/series';
 import { SermonCard } from '@/components/media/SermonCard';
 import { LinkButton } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Chip';
@@ -27,10 +29,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await getProgramme((await params).slug);
   if (!p) return {};
+  const image = p.flyer?.url ?? p.photos?.[0]?.url;
   return {
     title: p.title,
-    description: `${programmeLine(p)}. ${p.summary ?? toPlainText(p.body).slice(0, 140)}`,
-    openGraph: p.flyer?.url ? { images: [{ url: p.flyer.url }] } : undefined,
+    description: `${programmeLine(p)}. ${p.summary ?? toPlainText(p.recap?.length ? p.recap : p.body).slice(0, 140)}`,
+    alternates: { canonical: `${SITE.url}/programmes/${p.slug}` },
+    openGraph: image ? { images: [{ url: image.startsWith('https://cdn.sanity.io/') ? `${image}?w=1200&h=630&fit=crop&fm=jpg` : image }] } : undefined,
   };
 }
 
@@ -41,7 +45,10 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
   const now = Date.now();
   const past = isPast(p, now);
   const [related, all] = await Promise.all([past ? getVideosByIds(p.relatedVideoIds ?? []) : Promise.resolve([]), getProgrammes()]);
+  const pastEditions = otherEditions(all.filter((x) => isPast(x, now)), p);
+  if (past) return <PastProgramme p={p} videos={related} editions={pastEditions} />;
   const others = all.filter((x) => x.slug !== p.slug && !isPast(x, now)).slice(0, 3);
+  const series = seriesOf(p);
   const mapUrl = p.mapUrl ?? (p.venue ? `https://maps.google.com/?q=${encodeURIComponent(p.venue)}` : undefined);
 
   const jsonLd = {
@@ -90,6 +97,11 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
                 <LinkButton href={calendarHref(p)} tone="stage" icon="event">Add to Google Calendar</LinkButton>
                 <LinkButton href={whatsappShare(p)} tone="stage" variant="outlined" icon="share">Share on WhatsApp</LinkButton>
               </div>
+            )}
+            {pastEditions.length > 0 && (
+              <Link data-hero-item href={`/programmes/past?series=${series}`} className="inline-flex min-h-12 items-center gap-1.5 self-start text-label-lg font-semibold text-on-stage-variant transition-colors hover:text-on-stage">
+                <Icon name="history" size={20} /> Past editions of {SERIES[series].full} ({pastEditions.length}) <Icon name="arrow_forward" size={16} />
+              </Link>
             )}
             {!past && (
               <a data-hero-item href={icsHref(p)} className="inline-flex min-h-12 items-center gap-1.5 self-start text-label-lg font-semibold text-on-stage-variant transition-colors hover:text-on-stage">

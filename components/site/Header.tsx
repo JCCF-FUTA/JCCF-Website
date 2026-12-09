@@ -37,7 +37,10 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
 
   useEffect(() => setOpen(false), [pathname]);
 
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  // The most specific link wins: on /programmes/past only "Past Programmes" is current, not "Programmes" too.
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) =>
+    href === '/' ? pathname === '/' : under(href) && ![...MAIN_NAV, ...MENU_NAV].some((n) => n.href.length > href.length && n.href.startsWith(`${href}/`) && under(n.href));
   const watchHref = live.live ? '/media#live' : '/media';
 
   return (

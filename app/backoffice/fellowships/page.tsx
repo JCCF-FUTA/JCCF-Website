@@ -3,6 +3,7 @@ import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { adminFellowships, type AdminFellowship } from './data';
 import { ImportButton } from './ImportButton';
+import { ImportPanel } from '../ImportPanel';
 
 function gaps(f: AdminFellowship) {
   const out: string[] = [];
@@ -39,6 +40,7 @@ export default async function FellowshipsAdminPage({ searchParams }: { searchPar
           <ImportButton count={list.length} />
         </section>
       )}
+      {editable && !needsImport && <div className="mb-6"><ImportPanel specKey="fellowships" /></div>}
       {!editable && !needsImport && (
         <Notice tone="warn" title="Read-only for now" className="mb-6">
           {error

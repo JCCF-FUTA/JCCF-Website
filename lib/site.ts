@@ -44,8 +44,8 @@ export const MENU_NAV: NavItem[] = [
   { href: '/fellowships', label: 'Fellowships' },
   { href: '/programmes', label: 'Programmes' },
   { href: '/media', label: 'Media' },
-  { href: '/news', label: 'News' },
-  { href: '/gallery', label: 'Gallery' },
+  { href: '/blog', label: 'Blog' },
+  { href: '/programmes/past', label: 'Past Programmes' },
   { href: '/prayer', label: 'Prayer request' },
   { href: '/give', label: 'Give' },
   { href: '/contact', label: 'Contact' },
@@ -65,8 +65,8 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
     title: 'Watch & read',
     links: [
       { href: '/media', label: 'Sermons & live' },
-      { href: '/news', label: 'News & devotionals' },
-      { href: '/gallery', label: 'Gallery' },
+      { href: '/blog', label: 'Blog' },
+      { href: '/programmes/past', label: 'Past Programmes' },
     ],
   },
   {

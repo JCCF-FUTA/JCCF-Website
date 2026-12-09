@@ -14,7 +14,7 @@ export type HeroSlide = { label: string; content: React.ReactNode };
  * With reduced motion slides swap without the fade. Hidden slides are inert, so their links and fields
  * can't be reached by Tab or a screen reader.
  */
-export function HeroSlider({ slides, initial = 0, interval = 2500, label }: { slides: HeroSlide[]; initial?: number; interval?: number; label: string }) {
+export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { slides: HeroSlide[]; initial?: number; interval?: number; label: string }) {
   const n = slides.length;
   const [active, setActive] = useState(initial);
   const [held, setHeld] = useState(false);

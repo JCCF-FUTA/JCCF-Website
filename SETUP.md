@@ -58,10 +58,14 @@ jccffuta.org is **registered at Spaceship**, and its **DNS is on Cloudflare**: S
 1. Create a project at sanity.io/manage → note the **Project ID**; dataset `production` → `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET`.
 2. API → CORS origins: add `http://localhost:3000` and `https://jccffuta.org` (allow credentials).
 3. Members: the shared Household account as **Administrator**; anyone else editing content (e.g. the media team) as **Editor**. Only Administrators can publish *Give settings*. Sanity has its own logins, separate from the backoffice list.
-4. API → Webhooks: URL `https://www.jccffuta.org/api/revalidate` (with **www**: the bare domain redirects, and webhooks don't follow redirects), all document types, create/update/delete, set a secret, and put the same value in `SANITY_REVALIDATE_SECRET`. Published changes then show within a minute.
-5. API → Tokens → *Add API token*, permission **Editor** → `SANITY_API_WRITE_TOKEN` (server only). The backoffice uses it to edit fellowships and the live banner.
-6. Open `/studio`, fill in **Site settings** and **Give settings**, then add programmes and leaders.
+4. API → Webhooks: URL `https://www.jccffuta.org/api/revalidate` (with **www**: the bare domain redirects, and webhooks don't follow redirects), all document types, create/update/delete, set a secret, and put the same value in `SANITY_REVALIDATE_SECRET`. Published changes then show within a minute. The webhook must cover **every** document type (blog posts are type `post`; programmes, sermons, leaders and units too): leave the filter empty, or if it has one, make sure `post` is in it.
+5. API → Tokens → *Add API token*, permission **Editor** → `SANITY_API_WRITE_TOKEN` (server only). The backoffice uses it to add, edit, delete and import programmes, sermons, blog posts, fellowships, leaders and units, and for the live banner.
+6. Open `/studio`, fill in **Site settings** and **Give settings**. Everything else is managed in the backoffice (step 8).
 7. Open `/backoffice/fellowships` and press **Copy all into Sanity** once. That copies `content/fellowships.csv` with logos and photos. From then on, fellowships are added and edited at `/backoffice/fellowships`.
+8. **Programmes, Blog, Leaders, Units** (`/backoffice/programmes` and so on): while Sanity has none of a type, the website shows the content it was built with. Press **Copy what the site shows now** on that page first, so nothing disappears when the first new item is added. Each page has *Import or export a spreadsheet*: download the template or an export, edit it in Excel, and import the .xlsx or .csv back (rows are matched by web address, or by name for leaders and units; blank cells change nothing; nothing is deleted). Sermons and Fellowships have the same panel.
+9. **Old News & devotionals posts → Blog** (once, after deploying the blog): every post now has a *Category*. The site already reads old posts correctly, but run this once so the Studio shows the category too:
+   - `npm run migrate:blog` → a dry run: lists each post and the category it will get, changes nothing.
+   - `npm run migrate:blog -- --apply` → writes it. Nothing is deleted; posts that already have a category are left alone, so running it twice is safe.
 
 ## 4. Supabase (private form data and backoffice sign-in)
 
@@ -115,7 +119,10 @@ Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (
 8. **Tracking (delivered, estimated views, clicks, bounces).** Make a long random string (for example `openssl rand -hex 32`) and save it as `BREVO_WEBHOOK_SECRET` in Vercel and `.env.local`. Then in Brevo: Transactional → Settings → **Webhook** → *Add a new webhook*:
    - URL: `https://www.jccffuta.org/api/webhooks/brevo?token=` followed by the same string
    - Events: tick **Sent, Delivered, Opened, First opening, Clicked, Soft bounce, Hard bounce, Invalid email, Deferred, Complaint (spam), Unsubscribed, Blocked, Error**
+   - Use the **www** address exactly as above. The bare `jccffuta.org` answers with a redirect, and Brevo doesn't follow redirects, so nothing arrives.
    - Save, then send a test from the backoffice: the webhook's log in Brevo should show `200`. A `401` means the token in the URL doesn't match `BREVO_WEBHOOK_SECRET`; a `503` means the variable isn't set in Vercel yet (redeploy after adding it).
+   - **Health check:** open the same URL (with `?token=…`) in a browser. It shows whether the token is accepted, whether events can be saved (migrations 0003 and 0005), how many events are stored and when the last one arrived. "No event has ever been stored" means Brevo isn't reaching the site.
+   - Vercel → the project → Logs, filtered on `brevo webhook`, says why a post was turned away (wrong token, no token, database missing).
 9. Check that open and click tracking is on for transactional email (Transactional → Settings → *Tracking*: both ticked). Opens are shown as **Estimated views**: Apple Mail and some image proxies open every email by themselves, and some apps block the count. Clicks, deliveries, bounces and unsubscribes are exact.
 
 **Scheduling.** In the confirm dialog choose *At a set time* (Lagos time). The daily job runs once a morning, between 8 and 9 AM (Vercel's free plan). On the scheduled day it hands the emails to Brevo with the exact time, so any time after 9 AM is exact; earlier times go out with the morning run. A schedule for later today is handed over as soon as you confirm. A scheduled send can be cancelled until its day; once Brevo holds the emails they can't be called back from the dashboard.
@@ -145,13 +152,12 @@ Free plan, no card: **25 credits a month**, shared between storage and delivery 
 **Audio only.** The largest file the free plan accepts is 100 MB, so videos stay on YouTube.
 
 1. Sign up at cloudinary.com with the shared Household account → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The newsletter editor uses them to upload photos (to `newsletter/YYYY-MM`); the secret never leaves the server.
-2. Media Library → create the folder `sermons/audio`.
-3. Settings → Users → invite **one** uploader from the media team with a Media Library role, not Admin.
-4. For each sermon:
-   - Export a **64 kbps mono MP3**. Audacity: Tracks → Mix → *Mix Stereo Down to Mono*, then File → Export → MP3, *Constant* 64 kbps. Or with ffmpeg: `ffmpeg -i recording.wav -ac 1 -b:a 64k 2026-12-06-walking-in-the-spirit.mp3`
-   - Name it `YYYY-MM-DD-title-slug.mp3`.
-   - Upload it to `sermons/audio`. Cloudinary files audio as a "video" resource, so the link looks like `https://res.cloudinary.com/<cloud>/video/upload/v123/sermons/audio/<file>.mp3`.
-   - Copy the link. In the Studio → **Sermons** → the sermon → paste it into *Audio (MP3) link*, and the file size into *Audio file size (MB)*. Add the YouTube video ID too if there's a video.
+2. That's all the setup: sermons are uploaded from the backoffice.
+3. For each sermon:
+   - Export a **64–96 kbps mono MP3** (a one-hour sermon becomes about 30–45 MB). Audacity: Tracks → Mix → *Mix Stereo Down to Mono*, then File → Export → MP3, *Constant* 64 kbps. Or with ffmpeg: `ffmpeg -i recording.wav -ac 1 -b:a 64k sermon.mp3`. A phone's M4A recording works too.
+   - Backoffice → **Sermons** → *Add sermon*: title, preacher, date, YouTube link, then *Choose the audio file*. The file goes straight from the browser to Cloudinary (`sermons/audio/YYYY-MM-DD-title`), in pieces, with a progress bar. If the connection drops it tries again by itself, then pauses with a **Retry** button that carries on where it stopped. Length and file size fill in by themselves. Press **Publish sermon**: it's on the site within a minute.
+   - Files over 100 MB (the free plan's limit) are refused before anything uploads, with the export tip above.
+   - The Studio's *Audio (MP3) link* still takes any https link, e.g. a file already on Cloudinary or the Internet Archive.
 
 The sermon page plays the file with the browser's own player (nothing downloads until someone presses play) and has a *Download MP3* button.
 

@@ -317,7 +317,7 @@ export const POSTS: Post[] = [
   {
     slug: 'new-jccf-futa-website',
     title: 'The JCCF FUTA website is live',
-    type: 'announcement',
+    category: 'news',
     date: '2027-01-01T09:00:00+01:00',
     placeholder: true,
     excerpt: 'Find a fellowship, see the next Household programme, watch sermons and give.',
@@ -330,7 +330,7 @@ export const POSTS: Post[] = [
   {
     slug: 'the-unity-of-the-faith',
     title: 'The unity of the faith',
-    type: 'devotional',
+    category: 'devotional',
     date: '2026-11-08T07:00:00+01:00',
     placeholder: true,
     excerpt: 'A short reflection on our motto, Ephesians 4:13.',
@@ -439,3 +439,9 @@ export const GIVE_SETTINGS: GiveSettings = {
   accountName: 'Joint Christian Campus Fellowship',
   accountNumber: '0222953276',
 };
+
+// The Gallery became photos on each past programme (Dec 2026): the sample albums go on their programmes.
+for (const album of GALLERY) {
+  const p = PROGRAMMES.find((x) => x.slug === album.slug);
+  if (p && !p.photos?.length) Object.assign(p, { photos: album.images, firstPhoto: album.images[0], photoCount: album.images.length });
+}
