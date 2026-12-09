@@ -1,6 +1,7 @@
 import { defineArrayMember, defineField, defineType, type Rule } from 'sanity';
 import { SERIES_OPTIONS } from '../../lib/programmes/series';
 import { DEFAULT_OFFICE_ORDER } from '../../lib/leadership/offices';
+import { ILLUSTRATIONS, ILLUSTRATION_LABELS } from '../../lib/join/guide';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -338,6 +339,74 @@ const officeOrder = defineType({
   preview: { prepare: () => ({ title: 'Office order' }) },
 });
 
+/* ───────── Join JCCF guide (singleton) ─────────
+   /join-jccf: how a fellowship registers with the Household. Seeded from the constitution (npm run seed:join).
+   Fields in the "To fill in" group aren't in the constitution: the site hides each until it has text. */
+const simpleText = (name: string, title: string, description?: string, group?: string) => defineField({
+  name, title, type: 'array', group, description,
+  of: [defineArrayMember({
+    type: 'block',
+    styles: [{ title: 'Normal', value: 'normal' }],
+    lists: [{ title: 'Bullet', value: 'bullet' }, { title: 'Numbered', value: 'number' }],
+    marks: {
+      decorators: [{ title: 'Bold', value: 'strong' }, { title: 'Italic', value: 'em' }],
+      annotations: [{ name: 'link', type: 'object', title: 'Link', fields: [{ name: 'href', type: 'url', title: 'URL', validation: (r: Rule) => r.uri({ scheme: ['http', 'https', 'mailto', 'tel'], allowRelative: true }) }] }],
+    },
+  })],
+});
+
+const joinGuide = defineType({
+  name: 'joinGuide',
+  title: 'Join JCCF guide',
+  type: 'document',
+  icon: () => '🤝',
+  groups: [{ name: 'guide', title: 'Guide', default: true }, { name: 'fill', title: 'To fill in (hidden until filled)' }],
+  fields: [
+    defineField({ name: 'intro', type: 'text', rows: 3, group: 'guide', validation: (r) => r.required() }),
+    defineField({
+      name: 'requirements', title: 'Who can apply', type: 'array', group: 'guide',
+      of: [defineArrayMember({
+        type: 'object', name: 'requirementGroup',
+        fields: [
+          defineField({ name: 'title', type: 'string', description: 'e.g. Your fellowship, Your pioneer leader', validation: (r) => r.required() }),
+          defineField({ name: 'items', title: 'Requirements', type: 'array', of: [{ type: 'string' }] }),
+        ],
+        preview: { select: { title: 'title', items: 'items' }, prepare: ({ title, items }: { title?: string; items?: string[] }) => ({ title, subtitle: `${items?.length ?? 0} requirements` }) },
+      })],
+    }),
+    defineField({ name: 'timing', title: 'When registration runs (one line)', type: 'string', group: 'guide' }),
+    defineField({
+      name: 'steps', type: 'array', group: 'guide', description: 'In order. Shown as a numbered list.',
+      of: [defineArrayMember({
+        type: 'object', name: 'joinStep',
+        fields: [
+          defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
+          simpleText('body', 'Body'),
+          defineField({ name: 'illustration', type: 'string', options: { list: ILLUSTRATIONS.map((v) => ({ value: v, title: ILLUSTRATION_LABELS[v] })) }, initialValue: 'checklist', validation: (r) => r.required() }),
+          defineField({ name: 'documents', title: 'Documents for this step (optional)', type: 'array', of: [{ type: 'string' }], description: 'They also appear in the “What you’ll need” checklist.' }),
+        ],
+        preview: { select: { title: 'title', subtitle: 'illustration' } },
+      })],
+    }),
+    defineField({
+      name: 'faq', title: 'Questions', type: 'array', group: 'guide',
+      of: [defineArrayMember({
+        type: 'object', name: 'faqItem',
+        fields: [
+          defineField({ name: 'question', type: 'string', validation: (r) => r.required() }),
+          defineField({ name: 'answer', type: 'text', rows: 4, validation: (r) => r.required() }),
+        ],
+        preview: { select: { title: 'question', subtitle: 'answer' } },
+      })],
+    }),
+    defineField({ name: 'applicationWindow', title: 'This semester’s registration dates', type: 'text', rows: 2, group: 'fill', description: 'Not in the constitution. e.g. when forms are collected this semester. Hidden on the site while empty.' }),
+    defineField({ name: 'whereToApply', title: 'Where to hand in the application letter', type: 'text', rows: 2, group: 'fill', description: 'Not in the constitution. Hidden on the site while empty.' }),
+    simpleText('universityRegistration', 'Registering with the University each year', 'Not in the constitution: how a fellowship registers or renews with FUTA management, and what it submits. Hidden on the site while empty.', 'fill'),
+    simpleText('renewal', 'Renewing JCCF registration each tenure', 'The constitution says members renew every tenure but not how. Hidden on the site while empty.', 'fill'),
+  ],
+  preview: { prepare: () => ({ title: 'Join JCCF guide' }) },
+});
+
 /* ───────── Unit ───────── */
 const unit = defineType({
   name: 'unit',
@@ -474,5 +543,5 @@ const siteSettings = defineType({
   preview: { prepare: () => ({ title: 'Site settings' }) },
 });
 
-export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, executiveGeneration, officeOrder, leader, unit, galleryAlbum];
-export const SINGLETONS = ['siteSettings', 'giveSettings', 'officeOrder'];
+export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, executiveGeneration, officeOrder, joinGuide, leader, unit, galleryAlbum];
+export const SINGLETONS = ['siteSettings', 'giveSettings', 'officeOrder', 'joinGuide'];

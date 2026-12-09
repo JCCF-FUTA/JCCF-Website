@@ -32,6 +32,13 @@ export const GENERATIONS_QUERY = `*[_type == "executiveGeneration" && defined(nu
   number, name, session, theme, "isCurrent": coalesce(isCurrent, false),
   "members": coalesce(members[defined(office) && defined(fullName)]{ office, fullName, fellowship, shortBio, ${img('photo')} }, []) }`;
 
+/** The fellowship registration guide (/join-jccf), a singleton. */
+export const JOIN_GUIDE_QUERY = `*[_id == "joinGuide"][0]{
+  intro, timing, "requirements": requirements[]{ _key, title, "items": coalesce(items, []) },
+  "steps": steps[]{ _key, title, "body": coalesce(body, []), illustration, "documents": coalesce(documents, []) },
+  "faq": faq[defined(question) && defined(answer)]{ _key, question, answer },
+  applicationWindow, whereToApply, universityRegistration, renewal }`;
+
 export const OFFICE_ORDER_QUERY = `*[_id == "officeOrder"][0].offices[defined(office)]{ office, alsoCalled }`;
 
 /** Category, or (before the blog migration has run) the old type mapped to one. */

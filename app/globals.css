@@ -149,7 +149,23 @@
 @media (prefers-reduced-motion: reduce) { .portrait img { transition: none; } }
 
 /* Print: keep it simple (and show anything a scroll reveal hasn't reached yet) */
-@media print { header, footer, .no-print { display: none !important; } body { background: #fff; color: #000; } main * { opacity: 1 !important; transform: none !important; } }
+@media print {
+  header, footer, .no-print { display: none !important; }
+  body { background: #fff; color: #000; }
+  main * { opacity: 1 !important; transform: none !important; }
+  /* Stage sections (page heroes) print as plain black on white: no photo, no overlay */
+  .theme-stage { background: #fff !important; min-height: 0 !important; }
+  .theme-stage, .theme-stage * { color: #000 !important; }
+  .theme-stage [data-parallax], .theme-stage .overlay-stage, [data-global-back], nav[aria-label="Breadcrumb"] { display: none !important; }
+  .theme-stage .hero-top { padding-top: 0 !important; }
+  /* Sections lose their tints and big spacing so a guide prints as a compact checklist */
+  main section { background: #fff !important; padding-block: 1rem !important; }
+  main h2, main h3 { break-after: avoid; }
+  /* Questions open for the printout (components/join/PrintChecklist.tsx opens them; this covers browsers without beforeprint) */
+  details::details-content { content-visibility: visible; display: block; }
+  details > summary svg { display: none; }
+  a { color: #000 !important; text-decoration: none !important; }
+}
 
 /* Countdown digit flip (C06) */
 @keyframes digit-in { from { transform: translateY(100%); } to { transform: none; } }

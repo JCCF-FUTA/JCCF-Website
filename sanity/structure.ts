@@ -14,6 +14,8 @@ export const structure: StructureResolver = (S) =>
       S.documentTypeListItem('sermon').title('Sermons (audio, notes)'),
       S.documentTypeListItem('post').title('Blog (news, devotionals, articles, testimonies)'),
       S.documentTypeListItem('fellowship').title('Fellowships'),
+      S.listItem().title('Join JCCF guide (fellowship registration)').id('joinGuide')
+        .child(S.document().schemaType('joinGuide').documentId('joinGuide')),
       S.divider(),
       S.documentTypeListItem('executiveGeneration').title('Executive generations (current and past)')
         .child(S.documentTypeList('executiveGeneration').title('Executive generations').defaultOrdering([{ field: 'number', direction: 'desc' }])),

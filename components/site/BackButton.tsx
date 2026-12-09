@@ -64,7 +64,7 @@ export function BackButton({ tone = 'light', className }: { tone?: 'light' | 'st
       type="button"
       onClick={() => (previousIsOnSite() ? router.back() : router.push(parentOf(pathname, window.location.search)))}
       className={cn(
-        '-ml-3 inline-flex min-h-12 min-w-12 items-center gap-2 rounded-full px-3 text-label-lg font-semibold transition-colors duration-150 ease-standard',
+        '-ml-3 inline-flex min-h-12 min-w-12 items-center gap-2 rounded-full px-3 print:hidden text-label-lg font-semibold transition-colors duration-150 ease-standard',
         on === 'stage'
           ? 'text-on-stage-variant hover:text-stage-accent-text focus-visible:outline-glow'
           : 'text-on-surface-variant hover:text-primary',

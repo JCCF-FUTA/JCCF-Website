@@ -13,6 +13,8 @@ import type {
 } from './types';
 import { DEFAULT_OFFICE_ORDER, sortMembers, type OfficeEntry } from './leadership/offices';
 import { FROM_CONSTITUTION } from './leadership/constitution';
+import { ILLUSTRATIONS, JOIN_GUIDE_SEED, type JoinGuide } from './join/guide';
+import type { PortableTextBlock } from 'next-sanity';
 import photoManifest from '../content/photos.json';
 
 const FELLOWSHIP_PHOTOS: Record<string, Img[]> = photoManifest.fellowships;
@@ -162,3 +164,33 @@ export const getSermons = cache(async (): Promise<Sermon[]> => fromCms(Q.SERMONS
 export const getSermon = cache(async (slug: string): Promise<Sermon | null> => fromCms<Sermon | null>(Q.SERMON_QUERY, null, { slug }));
 
 export const getGallery = cache(async (): Promise<GalleryAlbum[]> => fromCms(Q.GALLERY_QUERY, seed.GALLERY));
+
+/** Portable Text with at least one word in it (an emptied Studio field leaves empty blocks behind). */
+const hasText = (b?: PortableTextBlock[] | null) =>
+  Boolean(b?.some((x) => ((x as { children?: { text?: string }[] }).children ?? []).some((c) => c.text?.trim())));
+
+/**
+ * The fellowship registration guide: Studio's "Join JCCF guide", else the constitution seed (lib/join/guide.ts).
+ * Intro, requirements, steps and questions fall back to the seed while empty in Studio. The fields the
+ * constitution doesn't cover come from Studio only, and stay undefined (hidden) until someone writes them.
+ */
+export const getJoinGuide = cache(async (): Promise<JoinGuide> => {
+  const cms = integrations.sanity ? await sanityFetch<Partial<JoinGuide> | null>(Q.JOIN_GUIDE_QUERY) : null;
+  const seedOr = <K extends 'requirements' | 'steps' | 'faq'>(k: K): JoinGuide[K] => (cms?.[k]?.length ? cms[k]! : JOIN_GUIDE_SEED[k]);
+  const text = (v?: string | null) => v?.trim() || undefined;
+  return {
+    intro: text(cms?.intro) ?? JOIN_GUIDE_SEED.intro,
+    timing: cms ? text(cms.timing) : JOIN_GUIDE_SEED.timing,
+    requirements: seedOr('requirements').map((r) => ({ ...r, items: (r.items ?? []).filter((i) => i?.trim()) })).filter((r) => r.title && r.items.length),
+    steps: seedOr('steps').filter((st) => st.title).map((st) => ({
+      ...st,
+      illustration: ILLUSTRATIONS.includes(st.illustration) ? st.illustration : 'checklist',
+      documents: (st.documents ?? []).filter((d) => d?.trim()),
+    })),
+    faq: seedOr('faq'),
+    applicationWindow: text(cms?.applicationWindow),
+    whereToApply: text(cms?.whereToApply),
+    universityRegistration: hasText(cms?.universityRegistration) ? cms!.universityRegistration : undefined,
+    renewal: hasText(cms?.renewal) ? cms!.renewal : undefined,
+  };
+});

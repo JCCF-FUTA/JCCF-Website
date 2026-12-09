@@ -32,7 +32,7 @@ export function NewsletterCard({
   if (variant === 'band') {
     return (
       // Top half page colour, bottom half footer colour: the card sits across the join.
-      <section aria-labelledby={`newsletter-${source}`} className={cn('bg-surface pt-8 expanded:pt-12', className)}>
+      <section aria-labelledby={`newsletter-${source}`} className={cn('bg-surface pt-8 expanded:pt-12 print:hidden', className)}>
         <div className="relative">
           <div aria-hidden="true" className="theme-stage absolute inset-x-0 bottom-0 h-1/2" />
           <div className="container-page relative">{card}</div>

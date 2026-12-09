@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { setupReveals } from './reveal';
+import { setupDraws } from './draw';
 
 /**
  * The motion layer (DESIGN §8, as amended by ANTI-SLOP.md). Pages stay server components and
@@ -90,7 +91,10 @@ export function MotionProvider() {
           const desktop = Boolean(ctx.conditions?.desktop);
 
           // M2 / M5 / M15: scroll reveals for everything below the fold in <main>
-          const undoReveals = setupReveals(gsap, ScrollTrigger, { rise: desktop ? 40 : 24 });
+          // + line illustrations drawing themselves in (svg[data-draw]); same no-reduced-motion contexts only
+          const undoRevealsOnly = setupReveals(gsap, ScrollTrigger, { rise: desktop ? 40 : 24 });
+          const undoDraws = setupDraws(gsap, ScrollTrigger);
+          const undoReveals = () => { undoRevealsOnly(); undoDraws(); };
 
           // M14: scroll progress
           q('[data-scroll-progress]').forEach((bar) => {
