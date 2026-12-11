@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { listBySlug, loadContext, loadMembers, type ListContext } from '@/lib/lists/data';
+import { lookupKeys, matchHeadings, NO_DECISIONS, plan, readRows, template, type Decisions, type InRow } from '@/lib/lists/import';
+import { importFacts, runListImport } from '@/lib/lists/import-run';
+import { addEntry } from '@/lib/lists/members';
+import { freshDb } from './helpers/db';
+import { fakeSupabase } from './helpers/fake-supabase';
+
+// Part 5: importing a spreadsheet into one list.
+
+let db: Awaited<ReturnType<typeof freshDb>>;
+let sb: ReturnType<typeof fakeSupabase>;
+let ctx: ListContext;
+const ACTOR = 'exec@example.com';
+const COP = 'committee-of-presidents';
+const session = (n: number) => ctx.sessions.find((s) => s.generation_number === n)!.id;
+const one = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0];
+const decide = (d: Partial<Decisions>): Decisions => ({ ...NO_DECISIONS, ...d });
+const review = async (slug: string, rows: InRow[], d: Partial<Decisions> = {}) => plan(ctx, slug, rows, await importFacts(sb, ctx, slug, lookupKeys(rows)), decide(d));
+const go = (slug: string, rows: InRow[], d: Partial<Decisions> = {}, consent = true) => runListImport(sb, ctx, ACTOR, slug, { filename: 'test.xlsx', consent, rows, decisions: decide(d) });
+const row = (n: number, values: InRow['values']): InRow => ({ row: n, values });
+
+before(async () => {
+  db = await freshDb();
+  sb = fakeSupabase(db);
+  await db.exec(`insert into sessions (generation_number, start_year, end_year, is_current) values (27, 2023, 2025, false), (28, 2025, 2026, false), (29, 2026, 2027, true)`);
+  ctx = await loadContext(sb);
+  const r = await addEntry(sb, ctx, ACTOR, COP, { person: { full_name: 'Tolu Ade', email: 'tolu@example.com' } }, { sessionId: session(29), fellowshipId: 'fellowship-rcf' });
+  assert.equal(r.ok, true);
+});
+
+test('headings: any case, other common names, unknown ones left for the executive; templates per list', () => {
+  assert.deepEqual(matchHeadings(['Full Name', 'E-mail', 'FELLOWSHIP', 'Session', 'Birthday', 'Shoe size'], COP), ['full_name', 'email', 'fellowship', 'session', 'birthday', null]);
+  assert.deepEqual(matchHeadings(['Position', 'Title', 'Name'], 'school-officials'), ['position', 'title', 'full_name']);
+  assert.deepEqual(matchHeadings(['Position'], 'alumni'), ['position_held']);
+  assert.deepEqual(template('household-executives')[0], ['generation', 'session', 'office', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month', 'photo_file']);
+  assert.deepEqual(template('fathers-of-the-land')[0], ['title', 'full_name', 'email', 'phone', 'note', 'birthday_day', 'birthday_month']);
+  const { rows } = readRows([['Name', 'Birthday'], ['A', '14/03/1999'], ['', ''], ['B', '']], matchHeadings(['Name', 'Birthday'], COP));
+  assert.deepEqual(rows.map((r) => r.row), [2, 4]);
+});
+
+test('birthdays (one column, year dropped; months as 3, March or Mar), sessions incl. two-year, fellowship aliases', async () => {
+  const p = await review(COP, [
+    row(2, { full_name: 'A One', fellowship: 'ALF (CACSA)', session: '2023/25', birthday: '14/03/1999' }),
+    row(3, { full_name: 'B Two', fellowship: 'Baptist Students Fellowship', session: '2025-2026', birthday_day: '2', birthday_month: '3' }),
+    row(4, { full_name: 'C Three', fellowship: 'gsf', session: '2026/2027', birthday_day: '5', birthday_month: 'March' }),
+    row(5, { full_name: 'D Four', fellowship: 'ASF', session: '29th', birthday_day: '6', birthday_month: 'mar' }),
+    row(6, { full_name: 'E Five', fellowship: 'RCF', session: '2026/27', birthday: '31 Feb' }),
+  ]);
+  const [a, b, c, d, e] = p.rows;
+  assert.deepEqual([a.status, a.entry!.fellowship_id, a.entry!.session, a.person!.birthday_day, a.person!.birthday_month], ['new', 'fellowship-alf', '2023/2025', 14, 3]);
+  assert.deepEqual([b.entry!.fellowship_id, b.entry!.session, b.person!.birthday_month], ['fellowship-bsf', '2025/2026', 3]);
+  assert.deepEqual([c.person!.birthday_month, d.person!.birthday_month, d.entry!.session], [3, 3, '2026/2027']);
+  assert.equal(e.status, 'problem');
+  assert.match(e.problems[0], /birthday/);
+});
+
+test('a seat someone else holds: asked, never replaced without a choice', async () => {
+  const rows = [row(2, { full_name: 'David Oke', fellowship: 'RCF', session: '2026/2027' })];
+  const p = await review(COP, rows);
+  assert.equal(p.rows[0].status, 'clash');
+  assert.equal(p.rows[0].holder!.name, 'Tolu Ade');
+  assert.equal(p.blocking, 1);
+
+  const refused = await go(COP, rows);
+  assert.equal(refused.ok, false);
+  assert.equal(await one(`select 1 from contacts where full_name = 'David Oke'`), undefined, 'nothing written');
+
+  const kept = await go(COP, rows, { clash: { 2: 'keep' } });
+  assert.equal(kept.ok, true);
+  assert.deepEqual(kept.ok && kept.skipped.map((s) => s.reason), ['Tolu Ade keeps President, RCF, 2026/2027']);
+  assert.equal(await one(`select 1 from contacts where full_name = 'David Oke'`), undefined);
+
+  const replaced = await go(COP, rows, { clash: { 2: 'replace' } });
+  assert.equal(replaced.ok && replaced.replaced, 1);
+  const cop = await loadMembers(sb, ctx, listBySlug(ctx, COP)!.id);
+  assert.deepEqual(cop.filter((m) => m.fellowshipId === 'fellowship-rcf' && m.sessionId === session(29)).map((m) => m.name), ['David Oke']);
+  assert.ok(await one(`select 1 from contacts where full_name = 'Tolu Ade' and deleted_at is null`), 'Tolu stays in contacts');
+  assert.ok(await one(`select 1 from audit_log where action = 'replaced in seat' and summary like 'Replaced Tolu Ade with David Oke%'`));
+});
+
+test('already in this seat: fill in missing details (default) or replace them with the file', async () => {
+  await db.exec(`update contacts set phone = '0801 000 0000' where full_name = 'David Oke'`);
+  const rows = [row(2, { full_name: 'David Oke', phone: '0801 000 0000', email: 'david@example.com', fellowship: 'RCF', session: '2026/2027', birthday_day: '1', birthday_month: 'Jan' })];
+  assert.equal((await review(COP, rows)).rows[0].status, 'same');
+  const fill = await go(COP, rows);
+  assert.equal(fill.ok && fill.same, 1);
+  const after = await one<{ email: string; birthday_day: number }>(`select email, birthday_day from contacts where full_name = 'David Oke'`);
+  assert.deepEqual([after!.email, after!.birthday_day], ['david@example.com', 1]);
+
+  // Fill never overwrites; replace does (empty cells still erase nothing).
+  const again = [row(2, { full_name: 'David Oke', email: 'david@example.com', fellowship: 'RCF', session: '2026/2027', birthday_day: '9', birthday_month: 'Sep' })];
+  await go(COP, again);
+  assert.equal((await one<{ birthday_day: number }>(`select birthday_day from contacts where full_name = 'David Oke'`))!.birthday_day, 1);
+  await go(COP, again, { mode: 'replace' });
+  const r = await one<{ birthday_day: number; phone: string }>(`select birthday_day, phone from contacts where full_name = 'David Oke'`);
+  assert.deepEqual([r!.birthday_day, r!.phone], [9, '0801 000 0000']);
+});
+
+test('two rows for one seat: pick one; the other is skipped', async () => {
+  const rows = [row(2, { full_name: 'P One', fellowship: 'WCF', session: '2026/2027' }), row(3, { full_name: 'P Two', fellowship: 'WCF', session: '2026/27' })];
+  const p = await review(COP, rows);
+  assert.deepEqual(p.rows.map((r) => r.status), ['twice', 'twice']);
+  const seat = p.rows[0].seat!;
+  const picked = await review(COP, rows, { pick: { [seat]: 3 } });
+  assert.deepEqual(picked.rows.map((r) => r.status), ['skipped', 'new']);
+  assert.equal(picked.blocking, 0);
+});
+
+test('couldn’t match: choose, skip, or tick “Create session”', async () => {
+  const rows = [row(2, { full_name: 'Q One', fellowship: 'Nowhere Fellowship', session: '2027/2028' })];
+  const p = await review(COP, rows);
+  assert.equal(p.rows[0].status, 'unmatched');
+  const s = p.rows[0].unmatched.find((u) => u.field === 'session')!;
+  assert.deepEqual(s.newSession, { label: '2027/2028', start: 2027, end: 2028, generation: 30 });
+  assert.equal((await review(COP, rows, { create: ['2027/2028'] })).rows[0].status, 'unmatched', 'the fellowship still needs choosing');
+  const fixed = { create: ['2027/2028'], fixes: { 2: { fellowshipId: 'fellowship-wcf' } } };
+  assert.equal((await review(COP, rows, fixed)).rows[0].status, 'new');
+  const r = await go(COP, rows, fixed);
+  assert.deepEqual(r.ok && r.sessions, ['2027/2028']);
+  const made = await one<{ generation_number: number; is_current: boolean }>(`select generation_number, is_current from sessions where label = '2027/2028'`);
+  assert.deepEqual([made!.generation_number, made!.is_current], [30, false]);
+  ctx = await loadContext(sb);
+});
+
+test('people: matched by email, then name + phone; a name alone is a possible duplicate, skipped unless chosen', async () => {
+  await db.exec(`insert into contacts (full_name, phone) values ('Ngozi Eze', '0809 111 2222'), ('Same Name', null)`);
+  const rows = [
+    row(2, { full_name: 'Tolu Ade', email: 'TOLU@example.com', position_held: 'Secretary' }),
+    row(3, { full_name: 'ngozi  eze', phone: '+234 809 111 2222', position_held: 'Treasurer' }),
+    row(4, { full_name: 'Same Name', position_held: 'PRO' }),
+  ];
+  const p = await review('alumni', rows);
+  assert.deepEqual(p.rows.map((r) => r.status), ['update', 'update', 'dupe']);
+  assert.equal(p.rows[0].who.kind === 'existing' && p.rows[0].who.name, 'Tolu Ade');
+  const r = await go('alumni', rows);
+  assert.equal(r.ok && r.created, 0);
+  assert.deepEqual(r.ok && r.skipped.map((s) => s.row), [4]);
+  assert.equal((await review('alumni', rows, { dupes: { 4: 'new' } })).rows[2].status, 'new');
+});
+
+test('consent is required, and the import is in the change history', async () => {
+  const r = await go('fathers-of-the-land', [row(2, { title: 'Pastor', full_name: 'Father One' })], {}, false);
+  assert.equal(r.ok, false);
+  const ok = await go('fathers-of-the-land', [row(2, { title: 'Pastor', full_name: 'Father One', note: 'Patron' })]);
+  assert.equal(ok.ok && ok.created, 1);
+  const f = await one<{ title: string; notes: string }>(`select title, notes from contacts where full_name = 'Father One'`);
+  assert.deepEqual([f!.title, f!.notes], ['Pastor', 'Patron']);
+  assert.ok(await one(`select 1 from audit_log where action = 'imported' and list_slug = 'fathers-of-the-land' and summary like 'Imported test.xlsx into Fathers of the Land: 1 new person%'`));
+  assert.ok(await one(`select 1 from import_batches where consent_confirmed and filename = 'test.xlsx'`));
+});

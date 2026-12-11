@@ -104,6 +104,9 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
             className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-label-lg font-semibold text-on-primary">
             <Icon name="person_add" size={20} /> Add person
           </button>
+          <Link href={`/backoffice/contacts/${o.slug}/import`} className={barButton}>
+            <Icon name="upload" size={20} /> Import spreadsheet
+          </Link>
           {o.slug === 'household-executives' && (
             <button type="button" onClick={() => setExporting('household')} className={barButton}>
               <Icon name="download" size={20} /> Export

@@ -32,8 +32,7 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
     <div className="flex flex-col gap-6">
       <PageTitle
         title="Contact lists"
-        intro="People the Household keeps in touch with: presidents, general secretaries, alumni, school officials and more. They don’t have to be newsletter subscribers. Only executives can see these lists."
-        actions={<AdminButton href="/backoffice/contacts/import" icon="upload" variant="outlined">Import a spreadsheet</AdminButton>}
+        intro="People the Household keeps in touch with: presidents, general secretaries, alumni, school officials and more. They don’t have to be newsletter subscribers. Only executives can see these lists. To import a spreadsheet, open the list it belongs to."
       />
       {!sb && <Notice title="Supabase isn’t connected">Contact lists need Supabase and migrations 0006 and 0009 (SETUP.md §4).</Notice>}
       {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}

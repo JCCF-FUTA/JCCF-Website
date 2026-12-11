@@ -299,3 +299,4 @@ export async function deletePermanently(contactIds: string[], typed: string): Pr
     return { ok: false, error: `Couldn’t delete them: ${(e as Error).message}` };
   }
 }
+
