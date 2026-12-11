@@ -45,6 +45,10 @@ test('next.config sends the policy, DENY framing, and no X-Powered-By', async ()
   const sermons = rules.find((r) => r.source === '/backoffice/sermons/:path*')!;
   assert.match(sermons.headers[0].value, /'wasm-unsafe-eval'/);
   assert.ok(rules.indexOf(sermons) > rules.indexOf(all), 'the sermon policy comes later, so it wins');
+  // The ffmpeg worker gets its CSP from its own response, so its files need the same allowance.
+  const ffmpeg = rules.find((r) => r.source === '/ffmpeg/:path*')!;
+  assert.match(ffmpeg.headers[0].value, /'wasm-unsafe-eval'/);
+  assert.ok(rules.indexOf(ffmpeg) > rules.indexOf(all));
   const studio = rules.find((r) => r.source === '/studio/:path*')!;
   assert.equal(studio.headers[0].value, STUDIO_CSP);
   assert.match(STUDIO_CSP, /frame-ancestors 'none'/);

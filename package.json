@@ -12,8 +12,8 @@
     "photos": "node scripts/build-photos.mjs",
     "fellowships": "node scripts/build-fellowships.mjs",
     "seed:give": "node --env-file-if-exists=.env.local scripts/seed-give-settings.mjs",
-    "predev": "node scripts/build-fellowships.mjs",
-    "prebuild": "node scripts/build-fellowships.mjs",
+    "predev": "node scripts/build-fellowships.mjs && node scripts/copy-ffmpeg.mjs",
+    "prebuild": "node scripts/build-fellowships.mjs && node scripts/copy-ffmpeg.mjs",
     "backfill:brevo": "node --env-file-if-exists=.env.local scripts/backfill-brevo-events.mjs",
     "test:brevo-webhook": "node --env-file-if-exists=.env.local scripts/test-brevo-webhook.mjs",
     "check:contacts-rls": "node --env-file-if-exists=.env.local scripts/check-contacts-rls.mjs",
@@ -38,6 +38,8 @@
     "typescript": "5.9"
   },
   "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
     "@react-email/components": "1.0.12",
     "@sanity/image-url": "^2.1.1",
     "@sanity/vision": "^6.23.0",

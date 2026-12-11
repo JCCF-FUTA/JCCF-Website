@@ -58,6 +58,12 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
       },
       {
+        // That worker and ffmpeg itself (scripts/copy-ffmpeg.mjs). A worker follows the CSP of its own
+        // script's response, not the page's, so these files need 'wasm-unsafe-eval' too.
+        source: '/ffmpeg/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
+      },
+      {
         source: '/studio/:path*',
         headers: [{ key: 'Content-Security-Policy', value: STUDIO_CSP }],
       },

@@ -180,14 +180,15 @@ Videos are embedded "lite": a thumbnail first, and the youtube-nocookie player l
 
 Free plan, no card: **25 credits a month**, shared between storage and delivery (1 credit ≈ 1 GB). A 45-minute sermon at 64 kbps mono is about 22 MB, so the free plan covers roughly a thousand full plays or downloads a month. Watch *Usage* in the dashboard. If credits run out, delivery pauses until the next month; nothing is billed. Older sermons will later move to the Internet Archive to free credits; the site accepts any https audio link, so only the link in Sanity changes.
 
-**Audio only.** The largest file the free plan accepts is 100 MB, so videos stay on YouTube.
+**Audio only.** The largest file the free plan accepts is 100 MB, so videos stay on YouTube; big recordings are made smaller in the browser before they upload (below).
 
 1. Sign up at cloudinary.com with the shared Household account → note the **cloud name** → `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`. API key and secret (Settings → API Keys) → `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (server only). The newsletter editor uses them to upload photos (to `newsletter/YYYY-MM`); the secret never leaves the server.
 2. That's all the setup: sermons are uploaded from the backoffice.
 3. For each sermon:
-   - Export a **64–96 kbps mono MP3** (a one-hour sermon becomes about 30–45 MB). Audacity: Tracks → Mix → *Mix Stereo Down to Mono*, then File → Export → MP3, *Constant* 64 kbps. Or with ffmpeg: `ffmpeg -i recording.wav -ac 1 -b:a 64k sermon.mp3`. A phone's M4A recording works too.
+   - Any recording up to **250 MB** works: MP3, M4A, AAC, WAV, OGG, Opus, or a video (MP4, MOV, WebM; only its sound is uploaded, so add the YouTube link for the picture). An MP3 under 100 MB goes up as it is. Anything else is first made into an MP3 **in the browser** (step 1, *Preparing your audio*, with a Cancel button), then uploaded (step 2): mono, 96 kbps up to 2 h 10 min, 64 kbps up to 3 h 15 min, 48 kbps beyond, always under 95 MB. It takes a few minutes for a long service; use a laptop for big files (phones get a warning first). If a device can't do it, export an MP3 yourself: **64 kbps mono** (Audacity: Tracks → Mix → *Mix Stereo Down to Mono*, then File → Export → MP3, *Constant* 64 kbps; or `ffmpeg -i recording.wav -ac 1 -b:a 64k sermon.mp3`).
    - Backoffice → **Sermons** → *Add sermon*: title, preacher, date, YouTube link, then *Choose the audio file*. The file goes straight from the browser to Cloudinary (`sermons/audio/YYYY-MM-DD-title`), in pieces, with a progress bar. If the connection drops it tries again by itself, then pauses with a **Retry** button that carries on where it stopped. Length and file size fill in by themselves. Press **Publish sermon**: it's on the site within a minute.
-   - Files over 100 MB (the free plan's limit) are refused before anything uploads, with the export tip above.
+   - Files over 250 MB are refused before anything happens: trim the recording or export an MP3 first. Only a finished MP3 is ever uploaded, never part of one.
+   - The converter is ffmpeg.wasm (single-thread, in a Web Worker), served by the site itself from `/ffmpeg/`: `npm run build` copies it from `node_modules` (scripts/copy-ffmpeg.mjs; not committed, 31 MB). Only the sermon upload page loads it, and only when a file needs converting.
    - The Studio's *Audio (MP3) link* still takes any https link, e.g. a file already on Cloudinary or the Internet Archive.
 
 The sermon page plays the file with the browser's own player (nothing downloads until someone presses play) and has a *Download MP3* button.

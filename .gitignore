@@ -15,3 +15,6 @@ DESIGN (1).md
 
 # Raw messages from fellowships (internal reports, account numbers): kept locally, not published
 Fellowship info/Original messages/
+
+# ffmpeg.wasm, copied from node_modules before dev/build (scripts/copy-ffmpeg.mjs)
+/public/ffmpeg/
