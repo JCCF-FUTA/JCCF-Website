@@ -8,9 +8,15 @@ import type { LiveStatus, Playlist, Video } from './types';
  * - With YOUTUBE_API_KEY: Data API v3 (uploads playlist, durations, playlists), cached 30 min.
  * - Without a key: the public channel RSS feed (latest 15 uploads), cached 30 min.
  * - Offline: a snapshot in seed.ts.
+ * With YOUTUBE_SERMONS_PLAYLIST_ID set, sermons come from that playlist only (API, or its RSS feed).
+ * Shorts and teasers are never sermons: anything 3 minutes or shorter, or with a /shorts/ link, is left out.
  */
 
 const KEY = process.env.YOUTUBE_API_KEY;
+/** Optional: a playlist that holds only sermons (e.g. "PL…"). */
+const SERMONS_PLAYLIST = process.env.YOUTUBE_SERMONS_PLAYLIST_ID?.trim() || undefined;
+/** Shorts are up to 3 minutes; no sermon is that short. */
+export const SHORT_MAX_SECONDS = 180;
 const CHANNEL = SITE.youtubeChannelId;
 const HALF_HOUR = 1800;
 const API = 'https://www.googleapis.com/youtube/v3';
@@ -34,18 +40,31 @@ function seriesFromTitle(t: string) {
   return m[1].replace(/\s+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function isoDuration(d?: string) {
+/** "PT1H2M15S" → 3735, "P0D" (a live stream not started yet) → 0. */
+export function isoSeconds(d?: string) {
   if (!d) return undefined;
-  const m = d.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  const m = d.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
   if (!m) return undefined;
-  const [h, min, s] = [m[1], m[2], m[3]].map((x) => Number(x || 0));
+  const [day, h, min, s] = [m[1], m[2], m[3], m[4]].map((x) => Number(x || 0));
+  return day * 86400 + h * 3600 + min * 60 + s;
+}
+
+function clock(total?: number) {
+  if (total == null) return undefined;
+  const [h, min, s] = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
   const pad = (n: number) => String(n).padStart(2, '0');
   return h ? `${h}:${pad(min)}:${pad(s)}` : `${min}:${pad(s)}`;
 }
 
-async function fromRss(): Promise<Video[] | null> {
+/** A sermon, not a Short or a teaser: no /shorts/ link, and longer than 3 minutes when the length is known. */
+export function isSermonVideo(v: Pick<Video, 'short' | 'seconds'>) {
+  return !v.short && !(v.seconds != null && v.seconds <= SHORT_MAX_SECONDS);
+}
+
+async function fromRss(playlistId?: string): Promise<Video[] | null> {
   try {
-    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL}`, {
+    const feed = playlistId ? `playlist_id=${encodeURIComponent(playlistId)}` : `channel_id=${CHANNEL}`;
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?${feed}`, {
       next: { revalidate: HALF_HOUR, tags: ['youtube'] },
     });
     if (!res.ok) return null;
@@ -61,6 +80,8 @@ async function fromRss(): Promise<Video[] | null> {
         thumbnail: thumb(id),
         description: decodeEntities(e.match(/<media:description>([^<]*)/)?.[1] ?? '').slice(0, 280),
         series: seriesFromTitle(title),
+        // The feed links Shorts as youtube.com/shorts/<id>.
+        short: /<link rel="alternate" href="[^"]*\/shorts\//.test(e),
       };
     }).filter((v) => v.id);
   } catch {
@@ -88,7 +109,7 @@ async function fromApi(playlistId?: string, max = 24): Promise<Video[] | null> {
   if (!items?.items) return null;
   const ids = items.items.map((i) => i.contentDetails?.videoId ?? i.snippet.resourceId?.videoId).filter(Boolean) as string[];
   const details = ids.length ? await api<{ items: ApiItem[] }>(`videos?part=contentDetails&id=${ids.join(',')}`) : null;
-  const durations = new Map(details?.items?.map((d) => [d.id, isoDuration(d.contentDetails?.duration)]) ?? []);
+  const durations = new Map(details?.items?.map((d) => [d.id, isoSeconds(d.contentDetails?.duration)]) ?? []);
   return items.items
     .filter((i) => i.snippet.title !== 'Private video' && i.snippet.title !== 'Deleted video')
     .map((i) => {
@@ -101,16 +122,20 @@ async function fromApi(playlistId?: string, max = 24): Promise<Video[] | null> {
         thumbnail: thumb(id),
         description: i.snippet.description.slice(0, 280),
         series: seriesFromTitle(title),
-        duration: durations.get(id),
+        duration: clock(durations.get(id)),
+        seconds: durations.get(id),
       };
     });
 }
 
-/** Latest uploads, newest first. Never throws. */
+/**
+ * Latest sermons, newest first: the sermons playlist when one is set, otherwise the channel's uploads,
+ * without Shorts and teasers. Never throws.
+ */
 export async function getLatestVideos(count = 12, pinnedId?: string): Promise<Video[]> {
-  const videos = (await fromApi(undefined, Math.max(count, 24))) ?? (await fromRss()) ?? SEED_VIDEOS;
-  // Skip channel trailers/announcements with no real content (very old or very short titles) — keep order.
-  let list = videos.slice();
+  // Fetch extra: Shorts are dropped after.
+  const videos = (await fromApi(SERMONS_PLAYLIST, 50)) ?? (await fromRss(SERMONS_PLAYLIST)) ?? SEED_VIDEOS;
+  let list = videos.filter(isSermonVideo);
   if (pinnedId) {
     const pinned = list.find((v) => v.id === pinnedId);
     list = pinned ? [pinned, ...list.filter((v) => v.id !== pinnedId)] : list;

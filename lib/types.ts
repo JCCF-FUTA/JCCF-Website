@@ -156,6 +156,10 @@ export type Video = {
   series?: string;
   /** e.g. "1:24:05" — only available with the Data API */
   duration?: string;
+  /** Length in seconds (Data API only). */
+  seconds?: number;
+  /** A YouTube Short: never listed as a sermon. */
+  short?: boolean;
   /** Set when a Sanity sermon has this video: its page adds audio and notes */
   sermonSlug?: string;
 };

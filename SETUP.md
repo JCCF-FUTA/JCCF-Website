@@ -170,6 +170,8 @@ Each email's footer has the person's own unsubscribe link (`/unsubscribe`). Unsu
 
 The channel ID is preset (`UCKBys_fv2AYhOVQ81RP0qug`). Optional key: Google Cloud → enable *YouTube Data API v3* → API key restricted to that API → `YOUTUBE_API_KEY`. With it, the site gets playlists and automatic live detection (only in the programme time windows set in Site settings, cached 15 minutes, which stays inside the free quota). The **We're live** switch at `/backoffice/content` always works, with or without a key.
 
+“Latest sermons” never lists YouTube Shorts or teasers (anything 3 minutes or shorter, or with a /shorts/ link). Optional: put sermons in their own playlist and set its ID (`PL…`, from the playlist's link) as `YOUTUBE_SERMONS_PLAYLIST_ID`; then only that playlist is listed. Without an API key only the newest 15 uploads are read, so after Shorts are removed the list can be short: the key or the playlist helps.
+
 Videos are embedded "lite": a thumbnail first, and the youtube-nocookie player loads only after a tap.
 
 ## 8. Cloudinary (audio sermons and newsletter photos)
