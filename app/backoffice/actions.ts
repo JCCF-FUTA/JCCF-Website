@@ -32,9 +32,3 @@ export async function setPrayed(id: number, prayed: boolean) {
   revalidatePath('/backoffice/prayer');
 }
 
-export async function setHandled(id: number, handled: boolean) {
-  const staff = await getStaff();
-  if (!staff?.executive) return;
-  await staff.sb.from('contact_messages').update({ handled }).eq('id', id);
-  revalidatePath('/backoffice/messages');
-}

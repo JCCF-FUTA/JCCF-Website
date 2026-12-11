@@ -76,6 +76,7 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
     links: [
       { href: '/give', label: 'Give' },
       { href: '/prayer', label: 'Prayer request' },
+      { href: '/contact?topic=collaborations', label: 'Partner with us' },
       { href: '/contact', label: 'Contact' },
     ],
   },

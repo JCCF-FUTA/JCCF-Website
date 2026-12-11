@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { SiteSettings } from '@/lib/types';
 import { LinkButton } from '@/components/ui/Button';
 import { Brand, type BrandName } from '@/components/ui/Brand';
@@ -45,6 +46,12 @@ export function JoinCommunity({ settings }: { settings: SiteSettings }) {
               <span className="inline-flex items-center gap-2"><Brand name="whatsapp" size={20} /> Join the WhatsApp channel</span>
             </LinkButton>
           )}
+          <p data-reveal="up" className="text-body-lg text-on-surface-variant">
+            A ministry, church or organisation that wants to work with us?{' '}
+            <Link href="/contact?topic=collaborations" className="inline-flex min-h-12 items-center gap-1 font-semibold text-primary underline-offset-4 hover:underline">
+              Partner with us <Icon name="arrow_forward" size={20} />
+            </Link>
+          </p>
         </div>
 
         {others.length > 0 && (

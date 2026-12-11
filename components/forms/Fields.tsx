@@ -136,6 +136,44 @@ export function Checkbox({ label, description, className, ...rest }: { label: st
   );
 }
 
+/** One choice from a few: a fieldset with a legend, each option a 48px row. */
+export function RadioGroup({
+  label, name, options, value, onChange, required, error, className,
+}: {
+  label: string;
+  name: string;
+  options: readonly { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+  required?: boolean;
+  error?: string;
+  className?: string;
+}) {
+  const id = useId();
+  const sid = `${id}-support`;
+  return (
+    <fieldset className={className} aria-describedby={error ? sid : undefined} aria-invalid={error ? true : undefined}>
+      <legend className={cn('mb-1 text-body-lg font-medium', error ? 'text-error' : 'text-on-surface')}>{labelText(label, required)}</legend>
+      <div className="flex flex-col medium:flex-row medium:flex-wrap medium:gap-x-6">
+        {options.map((o) => (
+          <label key={o.id} className="flex min-h-12 cursor-pointer items-center gap-3">
+            <input
+              type="radio"
+              name={name}
+              value={o.id}
+              checked={value === o.id}
+              onChange={() => onChange(o.id)}
+              className="size-5 cursor-pointer accent-primary"
+            />
+            <span className="text-body-lg">{o.label}</span>
+          </label>
+        ))}
+      </div>
+      <Support id={sid} error={error} />
+    </fieldset>
+  );
+}
+
 export function FormAlert({ kind = 'error', children }: { kind?: 'error' | 'info'; children: React.ReactNode }) {
   return (
     <p role={kind === 'error' ? 'alert' : 'status'} className={cn('flex items-start gap-2 rounded-md p-4 text-body-lg', kind === 'error' ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-on-surface-variant')}>

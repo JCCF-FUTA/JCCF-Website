@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { signOut } from './actions';
 import { AdminNav, type NavGroup } from './AdminNav';
 import { getAdmin } from './guard';
+import { unreadCount } from './messages/data';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -14,10 +15,10 @@ export const dynamic = 'force-dynamic';
 async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin>>>) {
   if (!admin.sb) return { messages: 0, prayer: 0 };
   const [m, p] = await Promise.all([
-    admin.sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false),
+    unreadCount(admin.sb),
     admin.sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false),
   ]);
-  return { messages: m.count ?? 0, prayer: p.count ?? 0 };
+  return { messages: m ?? 0, prayer: p.count ?? 0 };
 }
 
 /** Admin dashboard shell (DESIGN §12 Owner pages): plain and functional, no marketing motion. */

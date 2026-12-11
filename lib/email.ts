@@ -1,6 +1,8 @@
 import 'server-only';
 import { Resend } from 'resend';
 import { isEmail } from './api';
+import { addressesFor } from './contact/categories';
+import { senderConfirmation, staffAlert, type ContactMessage, type Email } from './contact/emails';
 import { SITE } from './site';
 import { supabaseAdmin } from './supabase/admin';
 
@@ -18,11 +20,22 @@ function resend() {
   return (client ??= new Resend(key));
 }
 
-async function send(to: string[], subject: string, text: string, html?: string) {
+/**
+ * Send one email. `tag` names the kind of email for the log; nothing else is logged (no subject, address
+ * or text: a subject can carry a sender's name).
+ */
+async function send(to: string[], email: Email, tag: string) {
   const r = resend();
   if (!r || !to.length) return;
-  const { error } = await r.emails.send({ from: process.env.RESEND_FROM!, to, subject, text, ...(html && { html }) });
-  if (error) console.error(`[resend] "${subject}" not sent: ${error.message}`);
+  const { error } = await r.emails.send({
+    from: process.env.RESEND_FROM!,
+    to,
+    subject: email.subject,
+    text: email.text,
+    ...(email.html && { html: email.html }),
+    ...(email.replyTo && { replyTo: email.replyTo }),
+  });
+  if (error) console.error(`[resend] ${tag} not sent (${error.name ?? 'error'})`);
 }
 
 /**
@@ -53,7 +66,20 @@ export async function notifyStaff(kind: keyof typeof ALERTS) {
   const a = ALERTS[kind];
   const to = await executiveEmails();
   const link = `${SITE.url}${a.path}`;
-  await send(to, a.subject, `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at ${link}\n`);
+  await send(to, { subject: a.subject, text: `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at ${link}\n` }, `alert:${kind}`);
+}
+
+/**
+ * A new contact message: the alert to JCCF and the thank-you to the sender.
+ * Alerts go to CONTACT_INFO_EMAIL / CONTACT_PRO_EMAIL by category (lib/contact/categories.ts); when neither
+ * is set, to the backoffice accounts. What each email may contain is decided in lib/contact/emails.ts
+ * (reports and counselling: the sender's name only, no Reply-To).
+ */
+export async function notifyContact(m: ContactMessage) {
+  let to = addressesFor(m.category, { info: process.env.CONTACT_INFO_EMAIL, pro: process.env.CONTACT_PRO_EMAIL }).filter(isEmail);
+  if (!to.length) to = await executiveEmails();
+  await send(to, staffAlert(m, SITE.url), `alert:contact:${m.category}`);
+  await send([m.email], senderConfirmation(m), `confirmation:contact:${m.category}`);
 }
 
 /** "Thanks, you're subscribed" to a new newsletter subscriber. */
@@ -70,5 +96,5 @@ export async function sendSubscribed(email: string) {
 </td></tr>
 <tr><td style="padding:16px 28px;border-top:1px solid #eadfdd;font-size:13px;color:#5c5150">${SITE.fullName}, FUTA</td></tr>
 </table></body></html>`;
-  await send([email], subject, text, html);
+  await send([email], { subject, text, html }, 'subscribed');
 }

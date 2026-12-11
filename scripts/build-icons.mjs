@@ -20,7 +20,7 @@ const ICONS = [
   'upload', 'format_bold', 'format_italic', 'format_underlined', 'format_list_bulleted', 'format_list_numbered', 'link', 'link_off',
   'format_quote', 'horizontal_rule', 'undo', 'redo', 'format_h2', 'format_h3', 'buttons_alt', 'desktop_windows', 'mobile', 'cancel', 'forward_to_inbox', 'drafts',
   'play_circle', 'list_alt', 'group_add', 'merge', 'schedule_send', 'person_remove', 'history', 'attach_file',
-  'contacts', 'cake', 'person_add', 'arrow_upward', 'arrow_downward', 'unfold_more', 'print',
+  'contacts', 'cake', 'person_add', 'arrow_upward', 'arrow_downward', 'unfold_more', 'print', 'archive', 'unarchive', 'task_alt', 'mark_email_unread',
 ];
 
 // Filled variants (selected states) only where needed, to keep the client bundle small.

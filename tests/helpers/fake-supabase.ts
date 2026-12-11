@@ -79,6 +79,7 @@ class Query {
   eq(c: string, v: unknown) { this.where.push(`${ident(c)} = ${this.p(v)}`); return this.url(`${c}=eq.${v}`); }
   neq(c: string, v: unknown) { this.where.push(`${ident(c)} <> ${this.p(v)}`); return this.url(`${c}=neq.${v}`); }
   lte(c: string, v: unknown) { this.where.push(`${ident(c)} <= ${this.p(v)}`); return this.url(`${c}=lte.${v}`); }
+  gte(c: string, v: unknown) { this.where.push(`${ident(c)} >= ${this.p(v)}`); return this.url(`${c}=gte.${v}`); }
   in(c: string, arr: unknown[]) {
     this.where.push(`${ident(c)}::text = any(${this.p(arr.map(String))}::text[])`);
     return this.url(`${c}=in.(${arr.join(',')})`);

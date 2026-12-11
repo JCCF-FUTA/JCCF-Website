@@ -4,6 +4,7 @@ import { formatRange } from '@/lib/format';
 import { integrations } from '@/lib/integrations';
 import { Icon } from '@/components/ui/Icon';
 import { requireExecutive } from './guard';
+import { unreadCount } from './messages/data';
 import { AdminButton, Panel, StatusPill } from './ui';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export default async function Overview() {
     getUpcomingProgrammes(),
     sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true) : null,
     sb ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true).gte('created_at', thirtyDays) : null,
-    sb ? sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false) : null,
+    sb ? unreadCount(sb).then((count): Count => ({ count, error: count === null })) : null,
     sb ? sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false) : null,
   ]);
 
@@ -31,7 +32,7 @@ export default async function Overview() {
 
   const stats = [
     { label: 'Newsletter subscribers', value: n(subs), note: n(newSubs) != null ? `${n(newSubs)} joined in the last 30 days` : undefined, href: '/backoffice/subscribers' },
-    { label: 'Messages to answer', value: n(messages), href: '/backoffice/messages' },
+    { label: 'Unread messages', value: n(messages), href: '/backoffice/messages' },
     { label: 'Prayer requests waiting', value: n(prayer), href: '/backoffice/prayer' },
   ].filter(Boolean) as { label: string; value: number | string | null; note?: string; href: string }[];
 

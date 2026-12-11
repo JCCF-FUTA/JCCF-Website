@@ -9,7 +9,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Contact',
-  description: 'Reach the JCCF FUTA Secretariat: address, phone, email, social media and a contact form.',
+  description: 'Reach the JCCF FUTA Secretariat: enquiries, programmes, partnerships, reports and private counselling requests.',
 };
 
 export default async function ContactPage() {
@@ -25,7 +25,7 @@ export default async function ContactPage() {
 
   return (
     <>
-      <PageHero crumb="Contact" compact title="Contact the Secretariat" intro="Questions about a fellowship, a programme or giving? Write to the Secretariat." />
+      <PageHero crumb="Contact" compact title="Contact the Secretariat" intro="A question, a programme, a partnership, something to report, or a matter you’d like to talk through in confidence. Choose what it’s about and the right executives will get it." />
       <section className="section">
         <div className="container-page grid gap-10 expanded:grid-cols-12">
           <div className="expanded:col-span-7" data-reveal="up">
@@ -67,7 +67,7 @@ export default async function ContactPage() {
                 </div>
               )}
               <p className="text-body-lg text-on-surface-variant">
-                Fellowship presidents: send profile corrections with the subject “Fellowship profile update”.
+                Fellowship presidents: send profile corrections as a General inquiry with the subject “Fellowship profile update”.
               </p>
             </div>
           </aside>
