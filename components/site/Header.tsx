@@ -2,7 +2,6 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { MAIN_NAV, MENU_NAV } from '@/lib/site';
@@ -11,12 +10,13 @@ import { LinkButton } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Brand } from '@/components/ui/Brand';
 import { LiveBanner } from './LiveBanner';
+import { useSitePath } from './useSitePath';
 
 type Socials = SiteSettings['socials'];
 
 /** Top app bar + live banner + navigation drawer (DESIGN §C01, C02, C24). Always stays at the top; turns solid once scrolled. */
 export function Header({ live, socials }: { live: LiveStatus; socials: Socials }) {
-  const pathname = usePathname();
+  const pathname = useSitePath();
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
 

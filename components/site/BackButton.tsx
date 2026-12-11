@@ -1,9 +1,10 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/Icon';
+import { useSitePath } from './useSitePath';
 
 /** Set once the visitor has moved between pages of this site in this tab (fallback for browsers without the Navigation API). */
 let movedInsideSite = false;
@@ -41,7 +42,7 @@ function previousIsOnSite() {
  */
 export function BackButton({ tone = 'light', className }: { tone?: 'light' | 'stage'; className?: string }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useSitePath();
   const ref = useRef<HTMLButtonElement>(null);
   const [on, setOn] = useState(tone);
 
