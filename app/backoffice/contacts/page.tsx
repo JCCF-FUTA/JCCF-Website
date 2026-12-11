@@ -1,21 +1,25 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { getLists, listCounts, peopleWithRoles, type PersonWithRoles } from '@/lib/contacts/data';
-import type { ContactList } from '@/lib/contacts/fields';
+import { peopleWithRoles, type PersonWithRoles } from '@/lib/contacts/data';
+import { currentSession, listSummaries, loadContext, type ListSummary } from '@/lib/lists/data';
+import { fellowshipRefs } from '@/lib/lists/fellowships';
+import { sessionTitle, type SessionRow } from '@/lib/lists/sessions';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel } from '../ui';
 
-/** The seven private contact lists: how many people are on each, current and in total. */
+/** The seven private contact lists: who is on each now, the empty seats, and the current session. */
 export default async function ContactListsPage({ searchParams }: { searchParams: Promise<{ birthday?: string }> }) {
   const { sb } = await requireExecutive();
   const missingOnly = (await searchParams).birthday === 'missing';
   let missing: PersonWithRoles[] = [];
-  let lists: ContactList[] = [];
-  let count: Awaited<ReturnType<typeof listCounts>> = () => ({ current: 0, total: 0 });
+  let summaries: ListSummary[] = [];
+  let session: SessionRow | null = null;
   let problem = '';
   if (sb) {
     try {
-      [lists, count, missing] = await Promise.all([getLists(sb), listCounts(sb), missingOnly ? peopleWithRoles(sb, 'without') : []]);
+      const ctx = await loadContext(sb, await fellowshipRefs());
+      session = currentSession(ctx);
+      [summaries, missing] = await Promise.all([listSummaries(sb, ctx), missingOnly ? peopleWithRoles(sb, 'without') : []]);
     } catch (e) {
       problem = (e as Error).message;
     }
@@ -28,8 +32,17 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
         intro="People the Household keeps in touch with: presidents, general secretaries, alumni, school officials and more. They don’t have to be newsletter subscribers. Only executives can see these lists."
         actions={<AdminButton href="/backoffice/contacts/import" icon="upload" variant="outlined">Import a spreadsheet</AdminButton>}
       />
-      {!sb && <Notice title="Supabase isn’t connected">Contact lists need Supabase and migration 0006 (SETUP.md §4).</Notice>}
-      {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0006 in Supabase (SETUP.md §4).</Notice>}
+      {!sb && <Notice title="Supabase isn’t connected">Contact lists need Supabase and migrations 0006 and 0009 (SETUP.md §4).</Notice>}
+      {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}
+
+      {sb && !problem && (
+        <p className="flex flex-wrap items-center gap-x-2 text-body-lg">
+          <Icon name="event" size={20} className="text-on-surface-variant" />
+          {session
+            ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
+            : <span className="text-on-surface-variant">No current session yet.</span>}
+        </p>
+      )}
 
       {missingOnly && sb && !problem && (
         <Panel title={`No birthday on file (${missing.length})`} action={<AdminButton href="/backoffice/contacts" variant="text" icon="close">Clear</AdminButton>}>
@@ -47,31 +60,29 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
       )}
 
       <ul className="grid gap-4 medium:grid-cols-2 expanded:grid-cols-3">
-        {lists.map((l) => {
-          const n = count(l.id);
-          return (
-            <li key={l.id}>
-              <Link href={`/backoffice/contacts/${l.slug}`}
-                className="state-layer flex h-full flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-5 transition-colors hover:border-outline">
-                <span className="flex items-start justify-between gap-3">
-                  <span className="text-title-md font-semibold">{l.name}</span>
-                  <Icon name="arrow_forward" size={20} className="mt-0.5 text-primary" />
+        {summaries.map(({ list, current, empty, seats }) => (
+          <li key={list.id}>
+            <Link href={`/backoffice/contacts/${list.slug}`}
+              className="state-layer flex h-full flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-5 transition-colors hover:border-outline">
+              <span className="flex items-start justify-between gap-3">
+                <span className="text-title-md font-semibold">{list.name}</span>
+                <Icon name="arrow_forward" size={20} className="mt-0.5 text-primary" />
+              </span>
+              <span className="mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2">
+                <span className="flex flex-col">
+                  <span className="text-title-lg font-semibold tabular-nums">{current}</span>
+                  <span className="text-body-sm text-on-surface-variant">current {current === 1 ? 'member' : 'members'}</span>
                 </span>
-                {l.description && <span className="text-body-md text-on-surface-variant">{l.description}</span>}
-                <span className="mt-auto flex gap-6 pt-2">
+                {seats != null && empty != null && (
                   <span className="flex flex-col">
-                    <span className="text-title-lg font-semibold tabular-nums">{n.current}</span>
-                    <span className="text-body-sm text-on-surface-variant">current</span>
+                    <span className={`text-title-lg font-semibold tabular-nums ${empty ? 'text-on-tertiary-container' : ''}`}>{empty}</span>
+                    <span className="text-body-sm text-on-surface-variant">empty {empty === 1 ? 'seat' : 'seats'} of {seats}{session ? ` in ${session.label}` : ''}</span>
                   </span>
-                  <span className="flex flex-col">
-                    <span className="text-title-lg font-semibold tabular-nums">{n.total}</span>
-                    <span className="text-body-sm text-on-surface-variant">in total</span>
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+                )}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </div>
   );

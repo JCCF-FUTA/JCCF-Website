@@ -1,0 +1,198 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { cn } from '@/lib/cn';
+import { csvRow } from '@/lib/csv';
+import { Icon } from '@/components/ui/Icon';
+import type { Member } from '@/lib/lists/data';
+import { cell, exportColumns } from '@/lib/lists/templates';
+import { copyEntriesToAlumni, noteListExport, type ActionResult } from '../list-actions';
+import { closeModal, Modal } from '../Modal';
+import { EntryDialog, type EntryMode } from './EntryDialog';
+import { ExportDialog } from './ExportDialog';
+import { MembersTable } from './MembersTable';
+import { CurrentView, GenerationsView, GridView, OfficeView, PastView } from './SeatViews';
+import { UI, type ScreenOptions, type ScreenUI, type Snack } from './shared';
+
+type View = { key: string; label: string };
+const COMMITTEE: View[] = [{ key: 'current', label: 'Current' }, { key: 'past', label: 'Past' }, { key: 'everyone', label: 'Everyone' }];
+export const VIEWS: Record<string, View[]> = {
+  'committee-of-presidents': COMMITTEE,
+  'committee-of-general-secretaries': COMMITTEE,
+  'jccf-unit-assistants': COMMITTEE,
+  'household-executives': [{ key: 'generations', label: 'By generation' }, { key: 'offices', label: 'By office' }, { key: 'grid', label: 'Grid' }, { key: 'everyone', label: 'Everyone' }],
+};
+
+/** Lists whose people can be copied to Alumni with the positions they held. */
+const TO_ALUMNI = new Set(['committee-of-presidents', 'committee-of-general-secretaries', 'household-executives', 'jccf-unit-assistants']);
+
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const barButton = 'state-layer inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold text-on-surface disabled:opacity-50';
+
+/**
+ * One list screen: its views (tabs), “Add person”, and the selection bar that appears at the bottom when
+ * anyone is ticked. Ticks are kept across views and pages until cleared.
+ */
+export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Member[]; view: string }) {
+  const views = VIEWS[o.slug] ?? [];
+  const active = views.find((v) => v.key === view)?.key ?? views[0]?.key ?? 'everyone';
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [entry, setEntry] = useState<EntryMode | null>(null);
+  const [exporting, setExporting] = useState<'household' | 'csv' | null>(null);
+  const [snack, setSnack] = useState<Snack | null>(null);
+  const [pending, start] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Entries that went away (removed elsewhere, or after a save) drop out of the selection.
+  useEffect(() => {
+    setSelected((s) => {
+      const live = new Set(members.map((m) => m.id));
+      const next = new Set([...s].filter((id) => live.has(id)));
+      return next.size === s.size ? s : next;
+    });
+  }, [members]);
+
+  const say = useCallback((r: ActionResult | Snack) => {
+    const s: Snack = 'tone' in r ? r : r.ok ? { tone: 'ok', text: r.message } : { tone: 'error', text: r.error };
+    setSnack(s);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSnack(null), s.undo ? 10000 : 6000);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const ui: ScreenUI = useMemo(() => ({
+    o, members, selected,
+    toggle: (id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    select: (ids, on) => setSelected((s) => { const n = new Set(s); for (const id of ids) { if (on) n.add(id); else n.delete(id); } return n; }),
+    add: (prefill) => setEntry({ kind: 'add', prefill }),
+    edit: (m) => setEntry({ kind: 'edit', member: m }),
+    say,
+  }), [o, members, selected, say]);
+
+  const chosen = members.filter((m) => selected.has(m.id));
+  const n = chosen.length;
+
+  function copyToAlumni() {
+    start(async () => {
+      const r = await copyEntriesToAlumni(chosen.map((m) => m.id)).catch(() => ({ ok: false as const, error: 'That didn’t reach the server. Try again.' }));
+      say(r);
+      if (r.ok) setSelected(new Set());
+    });
+  }
+
+  return (
+    <UI.Provider value={ui}>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setEntry({ kind: 'add' })}
+            className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-label-lg font-semibold text-on-primary">
+            <Icon name="person_add" size={20} /> Add person
+          </button>
+          {o.slug === 'household-executives' && (
+            <button type="button" onClick={() => setExporting('household')} className={barButton}>
+              <Icon name="download" size={20} /> Export
+            </button>
+          )}
+        </div>
+
+        {views.length > 0 && (
+          <nav aria-label="Views" className="-mx-4 overflow-x-auto px-4 medium:mx-0 medium:px-0">
+            <ul className="flex min-w-max gap-1 border-b border-outline-variant">
+              {views.map((v) => (
+                <li key={v.key}>
+                  <Link href={`/backoffice/contacts/${o.slug}?view=${v.key}`} scroll={false} aria-current={v.key === active ? 'page' : undefined}
+                    className={cn('state-layer -mb-px inline-flex h-12 items-center border-b-2 px-4 text-label-lg font-semibold',
+                      v.key === active ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface',
+                      v.key === 'grid' && 'hidden expanded:inline-flex')}>
+                    {v.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
+        {active === 'current' && <CurrentView />}
+        {active === 'past' && <PastView />}
+        {active === 'generations' && <GenerationsView />}
+        {active === 'offices' && <OfficeView />}
+        {active === 'grid' && <GridView />}
+        {active === 'everyone' && <MembersTable groupBy={o.slug === 'alumni' ? 'position' : o.slug === 'school-officials' ? 'status' : null} />}
+
+        {n > 0 && (
+          <div role="region" aria-label="Selected people"
+            className="sticky bottom-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgb(0_0_0/0.08)] medium:mx-0 medium:rounded-2xl medium:border medium:pb-3">
+            <span className="mr-auto text-body-lg" aria-live="polite"><strong className="tabular-nums">{n}</strong> selected</span>
+            <button type="button" onClick={() => setExporting('csv')} className={barButton}><Icon name="download" size={20} /> Export CSV</button>
+            {TO_ALUMNI.has(o.slug) && (
+              <button type="button" disabled={pending} onClick={copyToAlumni} className={barButton}><Icon name="school" size={20} /> Copy to Alumni</button>
+            )}
+            <button type="button" onClick={() => setSelected(new Set())} className="state-layer inline-flex h-10 items-center rounded-full px-3 text-label-lg font-semibold text-primary">Clear</button>
+          </div>
+        )}
+      </div>
+
+      {snack && (
+        <div role={snack.tone === 'error' ? 'alert' : 'status'}
+          className={cn('fixed inset-x-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-xl px-4 py-3 text-body-md shadow-lg',
+            n > 0 ? 'bottom-28 medium:bottom-24' : 'bottom-4',
+            snack.tone === 'error' ? 'bg-error-container text-on-error-container' : 'bg-inverse-surface text-inverse-on-surface')}>
+          <Icon name={snack.tone === 'error' ? 'error' : 'check_circle'} size={20} className="shrink-0" />
+          <span className="flex-1">{snack.text}</span>
+          {snack.undo && (
+            <button type="button" onClick={() => { const u = snack.undo!; setSnack(null); void u(); }}
+              className="state-layer inline-flex h-10 items-center rounded-full px-3 font-semibold text-inverse-primary">Undo</button>
+          )}
+          <button type="button" onClick={() => setSnack(null)} aria-label="Dismiss" className="state-layer inline-flex size-10 items-center justify-center rounded-full"><Icon name="close" size={20} /></button>
+        </div>
+      )}
+
+      {entry && <EntryDialog o={o} mode={entry} onClose={() => setEntry(null)} onSaved={(text) => say({ tone: 'ok', text })} />}
+      {exporting === 'household' && <ExportDialog o={o} onClose={() => setExporting(null)} />}
+      {exporting === 'csv' && <CsvExport o={o} chosen={chosen} onClose={() => setExporting(null)} say={say} />}
+    </UI.Provider>
+  );
+}
+
+/** The selection bar’s “Export CSV”: the list’s own columns; contact details only when ticked. Recorded. */
+function CsvExport({ o, chosen, onClose, say }: { o: ScreenOptions; chosen: Member[]; onClose: () => void; say: ScreenUI['say'] }) {
+  const [contact, setContact] = useState(false);
+  const cols = exportColumns(o.slug, contact);
+  async function go(el: HTMLElement) {
+    const lines = [cols.join(','), ...chosen.map((m) => csvRow(cols.map((c) => cell(m, c))))];
+    download(`JCCF-${o.listName.replace(/[^A-Za-z0-9]+/g, '-')}-${today()}.csv`, lines.join('\r\n'));
+    closeModal(el);
+    const r = await noteListExport(o.slug, chosen.length, contact).catch(() => null);
+    say(r && !r.ok ? r : { tone: 'ok', text: `Downloaded ${people(chosen.length)} from ${o.listName}.` });
+  }
+  return (
+    <Modal title={`Export ${people(chosen.length)} as CSV`} onClose={onClose}>
+      <label className="flex cursor-pointer gap-3 rounded-xl border border-outline-variant p-3">
+        <input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+        <span className="flex flex-col">
+          <span className="text-body-lg font-semibold">Include email, phone and birthday</span>
+          <span className="text-body-md text-on-surface-variant">{contact ? 'Keep the file private and delete it when you’re done.' : 'Off: the file has names and positions only.'}</span>
+        </span>
+      </label>
+      <p className="text-body-md text-on-surface-variant">Columns: {cols.join(', ')}. The export is noted in the change history.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={(e) => void go(e.currentTarget)} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary">
+          <Icon name="download" size={20} /> Download
+        </button>
+        <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+      </div>
+    </Modal>
+  );
+}

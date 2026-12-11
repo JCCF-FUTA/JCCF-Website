@@ -35,3 +35,24 @@ export function signedUpload(resourceType: 'image' | 'video', params: Record<str
     fields: { ...all, api_key: cfg.apiKey, signature: signParams(all, cfg.secret) },
   };
 }
+
+/** Cloudinary public ids we create: letters, digits, _ - / only (never a path that climbs out of a folder). */
+export const isPublicId = (s: unknown): s is string => typeof s === 'string' && /^[\w-]+(\/[\w-]+)*$/.test(s) && s.length <= 200;
+
+/**
+ * Delete one image from Cloudinary (a replaced or removed portrait, or a purged person's). Returns false when
+ * Cloudinary isn't set up or refused; the caller carries on (an orphaned image costs nothing visible).
+ */
+export async function destroyImage(publicId: string | null | undefined): Promise<boolean> {
+  const cfg = cloudinaryConfig();
+  if (!cfg || !isPublicId(publicId)) return false;
+  const params = { public_id: publicId, timestamp: String(Math.floor(Date.now() / 1000)) };
+  const body = new URLSearchParams({ ...params, api_key: cfg.apiKey, signature: signParams(params, cfg.secret) });
+  try {
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`, { method: 'POST', body, cache: 'no-store' });
+    const out = (await res.json().catch(() => ({}))) as { result?: string };
+    return res.ok && (out.result === 'ok' || out.result === 'not found');
+  } catch {
+    return false;
+  }
+}

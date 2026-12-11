@@ -71,9 +71,14 @@ export function BirthdayFields({ day, month, error, onChange }: { day?: number |
 export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>; errors?: Record<string, string> }) {
   return (
     <div className="grid gap-4 medium:grid-cols-2">
-      <Labelled label="Full name" error={errors.full_name} className="medium:col-span-2">
-        <input name="full_name" required maxLength={LIMITS.name} defaultValue={value?.full_name ?? ''} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
-      </Labelled>
+      <div className="grid grid-cols-[7rem_1fr] gap-3 medium:col-span-2">
+        <Labelled label="Title" hint="(optional)">
+          <input name="title" maxLength={40} placeholder="Prof." defaultValue={value?.title ?? ''} autoComplete="off" className={field} />
+        </Labelled>
+        <Labelled label="Full name" error={errors.full_name}>
+          <input name="full_name" required maxLength={LIMITS.name} defaultValue={value?.full_name ?? ''} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
+        </Labelled>
+      </div>
       <Labelled label="Email" hint="(optional)" error={errors.email}>
         <input name="email" type="email" maxLength={LIMITS.email} defaultValue={value?.email ?? ''} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />
       </Labelled>
@@ -91,32 +96,9 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
   );
 }
 
-/** Position (free text, with suggestions), session and current/past for one list entry. */
-export function MembershipFields({ suggestions, value, idPrefix }: { suggestions: string[]; value?: { position?: string | null; session?: string | null; is_current?: boolean }; idPrefix: string }) {
-  const listId = `${idPrefix}-positions`;
-  return (
-    <div className="grid gap-4 medium:grid-cols-[1fr_12rem_auto] medium:items-end">
-      <Labelled label="Position" hint="(optional)">
-        <input name="position" list={listId} maxLength={LIMITS.position} defaultValue={value?.position ?? ''} autoComplete="off" className={field} />
-        <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
-      </Labelled>
-      <Labelled label="Session" hint="(optional)">
-        <input name="session" maxLength={LIMITS.session} placeholder="2025/2026" defaultValue={value?.session ?? ''} autoComplete="off" className={field} />
-      </Labelled>
-      <label className="flex min-h-12 items-center gap-3 text-body-md">
-        <input type="checkbox" name="is_current" defaultChecked={value?.is_current ?? true} className="size-5 shrink-0 accent-primary" />
-        Current
-      </label>
-    </div>
-  );
-}
-
 /** What was typed, as sent back with an error, to fill the form again. */
 export function contactFromValues(v?: Record<string, string>): Partial<Contact> | undefined {
   if (!v) return undefined;
   const n = (s?: string) => (s ? Number(s) : null);
-  return { full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month) };
-}
-export function membershipFromValues(v?: Record<string, string>) {
-  return v ? { position: v.position, session: v.session, is_current: v.is_current === 'on' } : undefined;
+  return { title: v.title, full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month) };
 }

@@ -17,6 +17,8 @@ export const DAYS: Day[] = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursda
 export type Meeting = { day: Day; time?: string; label?: string };
 
 export type Fellowship = {
+  /** Sanity document id (the contact lists store it); absent for the built-in sheet. */
+  id?: string;
   slug: string;
   name: string;
   shortName?: string;

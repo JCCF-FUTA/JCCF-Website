@@ -2,18 +2,21 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { formatBirthday } from '@/lib/contacts/birthday';
-import { getLists, positionSuggestions } from '@/lib/contacts/data';
-import { CONTACT_COLUMNS, type Contact } from '@/lib/contacts/fields';
+import type { Contact } from '@/lib/contacts/fields';
+import { loadContext, MEMBER_FIELDS, PERSON_FIELDS, toMember, type RawMember, type RawPerson } from '@/lib/lists/data';
+import { fellowshipRefs } from '@/lib/lists/fellowships';
+import { ruleFor } from '@/lib/lists/rules';
 import { emailHistory, subscribersByEmail } from '@/lib/newsletter/by-email';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { ConfirmButton } from '../../../ConfirmButton';
 import { requireExecutive, when } from '../../../guard';
 import { RECIPIENT_STATUS } from '../../../newsletters/status';
-import { Empty, Panel, StatusPill } from '../../../ui';
-import { deleteContact, removeMembership } from '../../actions';
-import { AddToList, EditContact, EditMembership } from './PersonForms';
+import { Empty, Notice, Panel, StatusPill } from '../../../ui';
+import { deleteContact } from '../../actions';
+import { baseOptions, listOptions } from '../../[slug]/options';
+import { EditContact } from './PersonForms';
+import { PersonLists, type PersonList } from './PersonLists';
 
-type Entry = { id: string; list_id: string; position: string | null; session: string | null; is_current: boolean; created_at: string };
 type Received = { id: number; status: string; sent_at: string | null; queued_at: string; campaigns: { id: string; subject: string; template: Template } | null };
 
 /** One person: details, every list and position they hold, birthday, and every email they were sent. */
@@ -23,23 +26,25 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const { sb } = await requireExecutive();
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const { data } = await sb.from('contacts').select(`${CONTACT_COLUMNS}, created_at`).eq('id', id).maybeSingle();
+  const { data } = await sb.from('contacts').select(`${PERSON_FIELDS}, created_at`).eq('id', id).maybeSingle();
   if (!data) notFound();
-  const contact = data as Contact & { created_at: string };
+  const contact = data as Contact & RawPerson & { created_at: string };
 
-  const [lists, entriesRes, positionsRes] = await Promise.all([
-    getLists(sb),
-    sb.from('contact_list_members').select('id, list_id, position, session, is_current, created_at').eq('contact_id', id).is('deleted_at', null).order('created_at'),
+  const ctx = await loadContext(sb, await fellowshipRefs());
+  const [entriesRes, positionsRes] = await Promise.all([
+    sb.from('contact_list_members').select(MEMBER_FIELDS).eq('contact_id', id).is('deleted_at', null).order('created_at'),
     sb.from('contact_list_members').select('list_id, position').not('position', 'is', null).is('deleted_at', null).limit(5000),
   ]);
-  const entries = (entriesRes.data ?? []) as Entry[];
   const used = (positionsRes.data ?? []) as { list_id: string; position: string | null }[];
-  const suggestionsFor = (listId: string) => {
-    const list = lists.find((l) => l.id === listId);
-    return list ? positionSuggestions(list, used.filter((u) => u.list_id === listId)) : [];
-  };
-  const listName = (listId: string) => lists.find((l) => l.id === listId)?.name ?? 'A list';
-  const listSlug = (listId: string) => lists.find((l) => l.id === listId)?.slug ?? '';
+  const lists: PersonList[] = ctx.lists.flatMap((l) => {
+    const rule = ruleFor(l.slug);
+    return rule ? [listOptions(l, rule, used.filter((u) => u.list_id === l.id))] : [];
+  });
+  const entries = ((entriesRes.data ?? []) as RawMember[]).map((m) => ({
+    slug: ctx.lists.find((l) => l.id === m.list_id)?.slug ?? '',
+    member: toMember(ctx, m, contact),
+  }));
+  const base = baseOptions(ctx);
 
   // Email history: every newsletter or letter sent to their address, and their subscriber record if any.
   // By rpc (migration 0007), so the address isn't in a request URL.
@@ -54,13 +59,13 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
     subscriber = sub[0] ?? null;
   }
 
-  const back = lists.find((l) => l.slug === from);
+  const back = ctx.lists.find((l) => l.slug === from);
   const birthday = formatBirthday(contact.birthday_day, contact.birthday_month);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-headline-sm font-semibold break-words">{contact.full_name}</h1>
+        <h1 className="text-headline-sm font-semibold break-words">{contact.title ? `${contact.title} ` : ''}{contact.full_name}</h1>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md text-on-surface-variant">
           {contact.fellowship && <span>{contact.fellowship}</span>}
           {birthday ? <span className="inline-flex items-center gap-1"><Icon name="cake" size={16} /> {birthday}</span> : <span>No birthday on file</span>}
@@ -68,35 +73,10 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
         </p>
       </div>
 
+      {contact.deleted_at && <Notice tone="warn" title="This person is in Recently deleted">They were deleted {when(contact.deleted_at)}{contact.deleted_by ? ` by ${contact.deleted_by}` : ''}.</Notice>}
+
       <Panel title="Lists and positions">
-        <div className="flex flex-col gap-5">
-          {!entries.length ? <Empty>Not on any list.</Empty> : (
-            <ul className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant">
-              {entries.map((e) => (
-                <li key={e.id} className="flex flex-col gap-2 p-3">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <Link href={`/backoffice/contacts/${listSlug(e.list_id)}`} className="font-semibold text-primary">{listName(e.list_id)}</Link>
-                    <span className="text-body-md">{[e.position, e.session].filter(Boolean).join(' · ') || <span className="text-on-surface-variant">No position or session</span>}</span>
-                    <StatusPill tone={e.is_current ? 'ok' : 'off'}>{e.is_current ? 'Current' : 'Past'}</StatusPill>
-                    <form action={removeMembership.bind(null, e.id)} className="ml-auto">
-                      <ConfirmButton question={`Take ${contact.full_name} off “${listName(e.list_id)}”${e.position ? ` (${e.position})` : ''}? They stay in contacts.`} icon="person_remove">Remove</ConfirmButton>
-                    </form>
-                  </div>
-                  <details>
-                    <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-label-lg font-semibold text-primary"><Icon name="edit" size={20} /> Edit position, session or current</summary>
-                    <EditMembership entry={e} suggestions={suggestionsFor(e.list_id)} />
-                  </details>
-                </li>
-              ))}
-            </ul>
-          )}
-          <details className="rounded-xl border border-outline-variant">
-            <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-label-lg font-semibold"><Icon name="add" size={20} /> Add to a list</summary>
-            <div className="px-4 pb-4">
-              <AddToList contactId={contact.id} lists={lists.map((l) => ({ id: l.id, name: l.name, suggestions: suggestionsFor(l.id) }))} />
-            </div>
-          </details>
-        </div>
+        <PersonLists person={{ id: contact.id, name: `${contact.title ? `${contact.title} ` : ''}${contact.full_name}` }} base={base} lists={lists} entries={entries} />
       </Panel>
 
       <Panel title="Details">

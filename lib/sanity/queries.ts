@@ -4,7 +4,7 @@ const img = (field: string) =>
   `${field}{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }`;
 
 export const fellowshipFields = `
-  "slug": slug.current, name, shortName, "type": coalesce(type, "fellowship"), description, history,
+  "id": _id, "slug": slug.current, name, shortName, "type": coalesce(type, "fellowship"), description, history,
   "meetings": coalesce(meetings[]{ day, time, label }, []), "meetingDays": [], venue, mapUrl, presidentName,
   phone, email, whatsapp, instagram, facebook, youtube, tiktok, x, telegram, website, ${img('logo')}, ${img('image')},
   "photos": select(defined(image.asset) => [${img('image')}], []) + coalesce(photos[]{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }, []),

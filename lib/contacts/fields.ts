@@ -24,12 +24,7 @@ export type Contact = {
   title?: string | null; deleted_at?: string | null;
 };
 
-/** One row of a list's table: a membership with its person. */
-export type MemberRow = {
-  id: string; contact_id: string; position: string | null; session: string | null; is_current: boolean; created_at: string;
-  contact: Contact;
-};
-
+/** The person columns every contact read uses. */
 export const CONTACT_COLUMNS = 'id, full_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, title, deleted_at';
 
 const INVISIBLE = /[​-‍⁠﻿]/g;

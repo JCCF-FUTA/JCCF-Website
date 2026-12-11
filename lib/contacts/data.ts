@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CONTACT_COLUMNS, type Contact, type ContactList, type MemberRow } from './fields';
+import type { Contact, ContactList } from './fields';
 
 /**
  * Reads for the private contact lists. Always called with the signed-in executive's client (admin.sb),
@@ -8,7 +8,6 @@ import { CONTACT_COLUMNS, type Contact, type ContactList, type MemberRow } from 
  */
 
 export const LIST_COLUMNS = 'id, slug, name, description, sort_order, position_suggestions';
-export const MEMBER_COLUMNS = `id, contact_id, position, session, is_current, created_at, contact:contacts(${CONTACT_COLUMNS})`;
 
 async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
   const out: T[] = [];
@@ -32,25 +31,6 @@ export async function getList(sb: SupabaseClient, slug: string): Promise<Contact
   const { data, error } = await sb.from('contact_lists').select(LIST_COLUMNS).eq('slug', slug).maybeSingle();
   if (error) throw new Error(error.message);
   return (data as ContactList | null) ?? null;
-}
-
-/** Everyone on one list (each membership, with the person). */
-export const getMembers = (sb: SupabaseClient, listId: string) =>
-  all<MemberRow>((f, t) => sb.from('contact_list_members').select(MEMBER_COLUMNS).eq('list_id', listId).is('deleted_at', null).order('created_at').order('id').range(f, t))
-    .then((rows) => rows.filter((r) => r.contact && !(r.contact as { deleted_at?: string | null }).deleted_at));
-
-/** People on each list: current (at least one current membership) and total, each person once. */
-export async function listCounts(sb: SupabaseClient) {
-  const rows = await all<{ list_id: string; contact_id: string; is_current: boolean }>((f, t) =>
-    sb.from('contact_list_members').select('list_id, contact_id, is_current').is('deleted_at', null).order('id').range(f, t));
-  const counts = new Map<string, { current: Set<string>; total: Set<string> }>();
-  for (const r of rows) {
-    const c = counts.get(r.list_id) ?? { current: new Set(), total: new Set() };
-    c.total.add(r.contact_id);
-    if (r.is_current) c.current.add(r.contact_id);
-    counts.set(r.list_id, c);
-  }
-  return (id: string) => ({ current: counts.get(id)?.current.size ?? 0, total: counts.get(id)?.total.size ?? 0 });
 }
 
 /** Everyone in contacts, for "Someone already in contacts" pickers. Names and fellowships only. */
