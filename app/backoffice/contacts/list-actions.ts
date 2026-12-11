@@ -10,6 +10,8 @@ import { deletePeople, previewDelete, purgePeople, removeEntries, restorePeople,
 import { recordListExport } from '@/lib/lists/export-run';
 import { fellowshipRefs } from '@/lib/lists/fellowships';
 import { addEntry, changeEntry, copyToAlumni, type EntryInput, type SaveResult } from '@/lib/lists/members';
+import { startNewSession, type StartResult } from '@/lib/lists/new-session';
+import type { NewSessionInput } from '@/lib/lists/sessions';
 import { ruleFor } from '@/lib/lists/rules';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdmin } from '../guard';
@@ -301,7 +303,7 @@ export async function deletePermanently(contactIds: string[], typed: string): Pr
   }
 }
 
-/* ---------- Needs your attention (Part 6) ---------- */
+/* ---------- Needs your attention ---------- */
 
 /** A seat with more than one person: this entry keeps it; the others come off this seat only. */
 export async function settleSeat(keepMemberId: string): Promise<ActionResult> {
@@ -327,5 +329,26 @@ export async function matchTypedAgain(): Promise<ActionResult> {
     return { ok: true, message: n ? `Matched ${n} more ${n === 1 ? 'entry' : 'entries'}.` : 'Nothing new could be matched. Use Change on each one below.' };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
+  }
+}
+
+/* ---------- Start new session ---------- */
+
+const year = (v: unknown) => (typeof v === 'number' ? v : Number.parseInt(String(v ?? ''), 10));
+
+/** Make a new session the current one. Everyone on the old session's lists becomes past; nothing is deleted. */
+export async function startSession(raw: NewSessionInput): Promise<StartResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, errors: {}, error: s.error };
+  const input: NewSessionInput = {
+    number: year(raw?.number), start: year(raw?.start), end: year(raw?.end),
+    name: text(raw?.name, 200)?.trim() ?? '', theme: text(raw?.theme, 400)?.trim() ?? '', copy: raw?.copy === true,
+  };
+  try {
+    const r = await startNewSession(s.sb, s.ctx, s.email, input);
+    if (r.ok) refresh();
+    return r;
+  } catch (e) {
+    return { ok: false, errors: {}, error: `The new session couldn’t be started: ${(e as Error).message}` };
   }
 }

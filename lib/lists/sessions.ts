@@ -74,3 +74,32 @@ export function ordinal(n: number) {
   const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
   return `${n}${suffix}`;
 }
+
+/** What the executive types in “Start new session”. */
+export type NewSessionInput = { number: number; start: number; end: number; name: string; theme: string; copy: boolean };
+
+/** Plain-word problems with what was typed, by field. Empty when it can go ahead. */
+export function checkNewSession(input: NewSessionInput, sessions: SessionRow[]): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const cur = sessions.find((s) => s.is_current) ?? null;
+  const { number, start, end } = input;
+  if (!Number.isInteger(number) || number < 1 || number > 500) errors.number = 'Type the generation as a number, like 30.';
+  else if (cur && number <= cur.generation_number) errors.number = `The current generation is the ${ordinal(cur.generation_number)}. The new one has to come after it.`;
+  if (!Number.isInteger(start) || start < 1990 || start > 2100) errors.start = 'Type the first year, like 2027.';
+  else if (cur && start <= cur.start_year) errors.start = `The current session is ${cur.label}. The new one has to start after ${cur.start_year}.`;
+  if (!errors.start && (!Number.isInteger(end) || end - start < 1 || end - start > MAX_SPAN)) {
+    errors.end = `The session ends 1 to ${MAX_SPAN} years after it starts (${start + 1} to ${start + MAX_SPAN}).`;
+  }
+  if (input.name.length > 120) errors.name = 'Keep the name under 120 characters.';
+  if (input.theme.length > 300) errors.theme = 'Keep the theme under 300 characters.';
+  if (!errors.number && !errors.start && !errors.end) {
+    const label = sessionLabel(start, end);
+    const byNumber = sessions.find((s) => s.generation_number === number);
+    const byLabel = sessions.find((s) => s.label === label);
+    // A session typed in by an import earlier, but never made current: that one is used.
+    const same = byNumber && byNumber === byLabel;
+    if (!same && byNumber) errors.number = `The ${ordinal(number)} generation is already ${byNumber.label}. Choose another number, or type ${byNumber.label} as the session.`;
+    else if (!same && byLabel) errors.start = `${label} is already the ${ordinal(byLabel.generation_number)} generation. Choose other years, or type ${byLabel.generation_number} as the generation.`;
+  }
+  return errors;
+}

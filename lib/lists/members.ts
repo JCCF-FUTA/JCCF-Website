@@ -183,6 +183,12 @@ export async function copyToAlumni(sb: SupabaseClient, ctx: ListContext, actor: 
     chosen.push(...((data ?? []) as RawMember[]).filter((m) => m.list_id !== alumni.id));
   }
   const key = (c: string, pos: string | null, s: string | null) => `${c}|${(pos ?? '').toLowerCase()}|${s ?? ''}`;
+  // Household Executives hold an office and Unit Assistants a unit, not a typed position: Alumni gets it in words.
+  const office = new Map(ctx.offices.map((o) => [o.id, o.name]));
+  const unit = new Map(ctx.units.map((u) => [u.id, u.name]));
+  const positionOf = (m: RawMember) =>
+    m.position?.trim() || (m.office_id && office.has(m.office_id) ? `Household ${office.get(m.office_id)}` : null)
+    || (m.unit_id && unit.has(m.unit_id) ? `${unit.get(m.unit_id)} Unit Assistant` : null);
   const have = new Set<string>();
   const contacts = [...new Set(chosen.map((m) => m.contact_id))];
   for (let i = 0; i < contacts.length; i += 100) {
@@ -191,10 +197,11 @@ export async function copyToAlumni(sb: SupabaseClient, ctx: ListContext, actor: 
   }
   const fresh = new Map<string, Record<string, unknown>>();
   for (const m of chosen) {
-    const k = key(m.contact_id, m.position, m.session);
+    const position = positionOf(m);
+    const k = key(m.contact_id, position, m.session);
     if (have.has(k) || fresh.has(k)) continue;
     fresh.set(k, {
-      contact_id: m.contact_id, list_id: alumni.id, position: m.position, session: m.session, session_id: m.session_id,
+      contact_id: m.contact_id, list_id: alumni.id, position, session: m.session, session_id: m.session_id,
       fellowship_id: m.fellowship_id, fellowship_name: m.fellowship_name, is_current: true,
     });
   }

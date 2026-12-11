@@ -43,12 +43,15 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
       {problem && <Notice tone="warn" title="The lists couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}
 
       {sb && !problem && (
-        <p className="flex flex-wrap items-center gap-x-2 text-body-lg">
-          <Icon name="event" size={20} className="text-on-surface-variant" />
-          {session
-            ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
-            : <span className="text-on-surface-variant">No current session yet.</span>}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex flex-wrap items-center gap-x-2 text-body-lg">
+            <Icon name="event" size={20} className="text-on-surface-variant" />
+            {session
+              ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
+              : <span className="text-on-surface-variant">No current session yet.</span>}
+          </p>
+          <AdminButton href="/backoffice/contacts/new-session" variant="outlined" icon="add">Start new session</AdminButton>
+        </div>
       )}
 
       {attention.total > 0 && (

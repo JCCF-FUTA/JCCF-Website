@@ -233,6 +233,6 @@ The backoffice belongs to the **shared Household Google account**, so handover i
 3. Hand over the backup private key (password manager).
 4. If the developer changes, swap their row in `public.executives` (`supabase/snippets/add_executive.sql`) and their Google test user (§4b step 3).
 5. Sanity, Vercel, Cloudflare, Resend, Brevo, Cloudinary and GitHub: make sure the Household account (or the role emails) own them, and remove anyone leaving.
-6. Update the Leadership page: in Studio, add the new generation (or import it at `/backoffice/leadership/import`), then turn *current* off on the old generation and on for the new one.
+6. Update the Leadership page: in the backoffice, open **Contact lists → Start new session**. Type the new generation and session (the next ones are suggested) and check what changes before you confirm. Everyone on the old session's lists becomes past; nothing is deleted. You can tick a box to copy the outgoing Household Executives and Presidents to Alumni with their positions. Then add the new Household Executives (by hand, or with *Import spreadsheet* on that list). The public Leadership page shows them as you add them.
 
 Full checklist: the PRD ("Handover checklist").
