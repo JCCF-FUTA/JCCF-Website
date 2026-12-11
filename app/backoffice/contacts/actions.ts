@@ -96,7 +96,10 @@ export async function updateContact(contactId: string, _: FormState, form: FormD
 export async function deleteContact(contactId: string, back: string) {
   const c = await db();
   if ('error' in c || !isId(contactId)) return;
-  await c.sb.from('contacts').delete().eq('id', contactId);
+  // Soft delete (migration 0009): they move to Recently deleted with every list they were on, for 30 days.
+  const at = new Date().toISOString();
+  await c.sb.from('contacts').update({ deleted_at: at, deleted_by: c.email }).eq('id', contactId).is('deleted_at', null);
+  await c.sb.from('contact_list_members').update({ deleted_at: at, deleted_by: c.email }).eq('contact_id', contactId).is('deleted_at', null);
   refresh();
   redirect(/^[a-z0-9-]{1,80}$/.test(back) ? `/backoffice/contacts/${back}` : '/backoffice/contacts');
 }
@@ -129,7 +132,7 @@ export async function updateMembership(memberId: string, _: FormState, form: For
 export async function removeMembership(memberId: string) {
   const c = await db();
   if ('error' in c || !isId(memberId)) return;
-  await c.sb.from('contact_list_members').delete().eq('id', memberId);
+  await c.sb.from('contact_list_members').update({ deleted_at: new Date().toISOString(), deleted_by: c.email }).eq('id', memberId).is('deleted_at', null);
   refresh();
 }
 

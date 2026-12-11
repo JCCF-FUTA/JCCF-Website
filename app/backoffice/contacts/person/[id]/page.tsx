@@ -29,8 +29,8 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
 
   const [lists, entriesRes, positionsRes] = await Promise.all([
     getLists(sb),
-    sb.from('contact_list_members').select('id, list_id, position, session, is_current, created_at').eq('contact_id', id).order('created_at'),
-    sb.from('contact_list_members').select('list_id, position').not('position', 'is', null).limit(5000),
+    sb.from('contact_list_members').select('id, list_id, position, session, is_current, created_at').eq('contact_id', id).is('deleted_at', null).order('created_at'),
+    sb.from('contact_list_members').select('list_id, position').not('position', 'is', null).is('deleted_at', null).limit(5000),
   ]);
   const entries = (entriesRes.data ?? []) as Entry[];
   const used = (positionsRes.data ?? []) as { list_id: string; position: string | null }[];

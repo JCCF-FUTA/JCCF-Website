@@ -15,6 +15,7 @@
     "predev": "node scripts/build-fellowships.mjs",
     "prebuild": "node scripts/build-fellowships.mjs",
     "check:contacts-rls": "node --env-file-if-exists=.env.local scripts/check-contacts-rls.mjs",
+    "check:seats": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/check-seat-rules.mjs",
     "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs",
     "migrate:blog": "node --env-file-if-exists=.env.local scripts/migrate-posts-to-blog.mjs",
     "migrate:leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-leadership.mjs",

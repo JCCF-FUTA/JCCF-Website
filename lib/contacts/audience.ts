@@ -25,7 +25,7 @@ async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: 
 /** Everyone who can be emailed, by contact id (has a valid email, not unsubscribed). */
 async function emailable(sb: SupabaseClient) {
   const people = await pages<Person>((f, t) =>
-    sb.from('contacts').select('id, full_name, email').is('unsubscribed_at', null).order('id').range(f, t));
+    sb.from('contacts').select('id, full_name, email').is('unsubscribed_at', null).is('deleted_at', null).order('id').range(f, t));
   return new Map(people.filter((p) => p.email && isEmail(String(p.email).toLowerCase())).map((p) => [p.id, p]));
 }
 
@@ -41,7 +41,7 @@ export async function contactListRecipients(sb: SupabaseClient, choices: Contact
   const ids = choices.map((c) => idOf.get(c.slug)).filter(Boolean) as string[];
   if (!ids.length) return [];
   const [entries, people] = await Promise.all([
-    pages<Entry>((f, t) => sb.from('contact_list_members').select('contact_id, list_id, is_current').in('list_id', ids).order('id').range(f, t)),
+    pages<Entry>((f, t) => sb.from('contact_list_members').select('contact_id, list_id, is_current').in('list_id', ids).is('deleted_at', null).order('id').range(f, t)),
     emailable(sb),
   ]);
   const out: { email: string; name: string; slug: string }[] = [];
@@ -65,7 +65,7 @@ export async function contactListOptions(sb: SupabaseClient): Promise<ContactLis
   try {
     const [{ data: lists, error }, entries, people] = await Promise.all([
       sb.from('contact_lists').select('id, slug, name').order('sort_order'),
-      pages<Entry>((f, t) => sb.from('contact_list_members').select('contact_id, list_id, is_current').order('id').range(f, t)),
+      pages<Entry>((f, t) => sb.from('contact_list_members').select('contact_id, list_id, is_current').is('deleted_at', null).order('id').range(f, t)),
       emailable(sb),
     ]);
     if (error) return [];

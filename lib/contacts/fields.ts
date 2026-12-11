@@ -21,6 +21,7 @@ export type ContactList = { id: string; slug: string; name: string; description:
 export type Contact = {
   id: string; full_name: string; email: string | null; phone: string | null; fellowship: string | null;
   birthday_day: number | null; birthday_month: number | null; notes: string | null; unsubscribed_at: string | null;
+  title?: string | null; deleted_at?: string | null;
 };
 
 /** One row of a list's table: a membership with its person. */
@@ -29,7 +30,7 @@ export type MemberRow = {
   contact: Contact;
 };
 
-export const CONTACT_COLUMNS = 'id, full_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at';
+export const CONTACT_COLUMNS = 'id, full_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, title, deleted_at';
 
 const INVISIBLE = /[​-‍⁠﻿]/g;
 /** Trim, fold runs of spaces and no-break spaces, drop invisible characters; null when empty. */

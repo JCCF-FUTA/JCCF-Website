@@ -12,7 +12,7 @@ export default async function BirthdaysPage() {
   let problem = '';
   if (sb) {
     try {
-      const [withB, without] = await Promise.all([peopleWithRoles(sb, 'with'), sb.from('contacts').select('id', { count: 'exact', head: true }).is('birthday_day', null)]);
+      const [withB, without] = await Promise.all([peopleWithRoles(sb, 'with'), sb.from('contacts').select('id', { count: 'exact', head: true }).is('birthday_day', null).is('deleted_at', null)]);
       people = withB;
       missing = without.count ?? 0;
     } catch (e) {

@@ -36,13 +36,13 @@ export async function getList(sb: SupabaseClient, slug: string): Promise<Contact
 
 /** Everyone on one list (each membership, with the person). */
 export const getMembers = (sb: SupabaseClient, listId: string) =>
-  all<MemberRow>((f, t) => sb.from('contact_list_members').select(MEMBER_COLUMNS).eq('list_id', listId).order('created_at').order('id').range(f, t))
-    .then((rows) => rows.filter((r) => r.contact));
+  all<MemberRow>((f, t) => sb.from('contact_list_members').select(MEMBER_COLUMNS).eq('list_id', listId).is('deleted_at', null).order('created_at').order('id').range(f, t))
+    .then((rows) => rows.filter((r) => r.contact && !(r.contact as { deleted_at?: string | null }).deleted_at));
 
 /** People on each list: current (at least one current membership) and total, each person once. */
 export async function listCounts(sb: SupabaseClient) {
   const rows = await all<{ list_id: string; contact_id: string; is_current: boolean }>((f, t) =>
-    sb.from('contact_list_members').select('list_id, contact_id, is_current').order('id').range(f, t));
+    sb.from('contact_list_members').select('list_id, contact_id, is_current').is('deleted_at', null).order('id').range(f, t));
   const counts = new Map<string, { current: Set<string>; total: Set<string> }>();
   for (const r of rows) {
     const c = counts.get(r.list_id) ?? { current: new Set(), total: new Set() };
@@ -55,7 +55,7 @@ export async function listCounts(sb: SupabaseClient) {
 
 /** Everyone in contacts, for "Someone already in contacts" pickers. Names and fellowships only. */
 export const getContactNames = (sb: SupabaseClient) =>
-  all<Pick<Contact, 'id' | 'full_name' | 'fellowship'>>((f, t) => sb.from('contacts').select('id, full_name, fellowship').order('full_name').range(f, t));
+  all<Pick<Contact, 'id' | 'full_name' | 'fellowship'>>((f, t) => sb.from('contacts').select('id, full_name, fellowship').is('deleted_at', null).order('full_name').range(f, t));
 
 /** Positions to suggest on a list: the list's starting suggestions, then every position already used there. */
 export function positionSuggestions(list: ContactList, members: { position: string | null }[]) {
@@ -78,11 +78,11 @@ export async function peopleWithRoles(sb: SupabaseClient, birthdays: 'with' | 'w
   const [lists, people, entries] = await Promise.all([
     getLists(sb),
     all<{ id: string; full_name: string; birthday_day: number | null; birthday_month: number | null }>((f, t) => {
-      const q = sb.from('contacts').select('id, full_name, birthday_day, birthday_month');
+      const q = sb.from('contacts').select('id, full_name, birthday_day, birthday_month').is('deleted_at', null);
       return (birthdays === 'with' ? q.not('birthday_day', 'is', null) : q.is('birthday_day', null)).order('full_name').order('id').range(f, t);
     }),
     all<{ contact_id: string; list_id: string; position: string | null; is_current: boolean }>((f, t) =>
-      sb.from('contact_list_members').select('contact_id, list_id, position, is_current').order('id').range(f, t)),
+      sb.from('contact_list_members').select('contact_id, list_id, position, is_current').is('deleted_at', null).order('id').range(f, t)),
   ]);
   const listById = new Map(lists.map((l) => [l.id, l]));
   const roles = new Map<string, Role[]>();
