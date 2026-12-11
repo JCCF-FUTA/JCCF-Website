@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cloudinaryConfig, destroyImage, signedUpload } from '@/lib/cloudinary';
+import { keepInSeat, matchAgain } from '@/lib/lists/attention';
 import { audit, describe } from '@/lib/lists/audit';
 import { listBySlug, loadContext, MEMBER_FIELDS, type ListContext, type RawMember } from '@/lib/lists/data';
 import { deletePeople, previewDelete, purgePeople, removeEntries, restorePeople, undoRemove, type Choice, type DeletePreview, type SeatQuestion } from '@/lib/lists/delete';
@@ -300,3 +301,31 @@ export async function deletePermanently(contactIds: string[], typed: string): Pr
   }
 }
 
+/* ---------- Needs your attention (Part 6) ---------- */
+
+/** A seat with more than one person: this entry keeps it; the others come off this seat only. */
+export async function settleSeat(keepMemberId: string): Promise<ActionResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  if (!isId(keepMemberId)) return { ok: false, error: 'Choose who keeps the seat.' };
+  try {
+    const r = await keepInSeat(s.sb, s.ctx, s.email, keepMemberId);
+    refresh();
+    return r;
+  } catch (e) {
+    return { ok: false, error: `Couldn’t settle it: ${(e as Error).message}` };
+  }
+}
+
+/** Match typed sessions, fellowships, offices and units again. */
+export async function matchTypedAgain(): Promise<ActionResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  try {
+    const n = await matchAgain(s.sb);
+    refresh();
+    return { ok: true, message: n ? `Matched ${n} more ${n === 1 ? 'entry' : 'entries'}.` : 'Nothing new could be matched. Use Change on each one below.' };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

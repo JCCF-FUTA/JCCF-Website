@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { peopleWithRoles, type PersonWithRoles } from '@/lib/contacts/data';
+import { needsAttention } from '@/lib/lists/attention';
 import { currentSession, listSummaries, loadContext, type ListSummary } from '@/lib/lists/data';
 import { fellowshipRefs } from '@/lib/lists/fellowships';
 import { sessionTitle, type SessionRow } from '@/lib/lists/sessions';
@@ -15,6 +16,7 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
   let summaries: ListSummary[] = [];
   let session: SessionRow | null = null;
   let deleted = 0;
+  let attention = { total: 0, seats: 0, unlinked: 0 };
   let problem = '';
   if (sb) {
     try {
@@ -23,6 +25,9 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
       const bin = sb.from('contacts').select('id', { count: 'exact', head: true }).not('deleted_at', 'is', null);
       const [s, m, b] = await Promise.all([listSummaries(sb, ctx), missingOnly ? peopleWithRoles(sb, 'without') : [], bin]);
       [summaries, missing, deleted] = [s, m, b.count ?? 0];
+      // Separate: before migration 0009's functions exist this fails, and the lists still show.
+      const n = await needsAttention(sb, ctx).catch(() => null);
+      if (n) attention = { total: n.total, seats: n.seats.length, unlinked: n.unlinked.length };
     } catch (e) {
       problem = (e as Error).message;
     }
@@ -44,6 +49,19 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
             ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
             : <span className="text-on-surface-variant">No current session yet.</span>}
         </p>
+      )}
+
+      {attention.total > 0 && (
+        <Link href="/backoffice/contacts/attention" className="state-layer flex items-start gap-3 rounded-xl bg-tertiary-container p-4 text-on-tertiary-container">
+          <Icon name="warning" size={24} className="mt-px shrink-0" />
+          <span className="flex flex-col">
+            <span className="text-title-sm font-semibold">{attention.total} {attention.total === 1 ? 'thing needs' : 'things need'} your attention</span>
+            <span className="text-body-md">
+              {[attention.seats ? `${attention.seats} ${attention.seats === 1 ? 'seat has' : 'seats have'} more than one person` : '', attention.unlinked ? `${attention.unlinked} ${attention.unlinked === 1 ? 'entry' : 'entries'} couldn’t be matched to a session, fellowship, office or unit` : ''].filter(Boolean).join('; ')}. Open to settle them.
+            </span>
+          </span>
+          <Icon name="arrow_forward" size={20} className="mt-0.5 ml-auto shrink-0" />
+        </Link>
       )}
 
       {sb && !problem && (
