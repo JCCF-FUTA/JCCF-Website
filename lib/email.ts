@@ -26,16 +26,29 @@ function resend() {
  */
 async function send(to: string[], email: Email, tag: string) {
   const r = resend();
-  if (!r || !to.length) return;
-  const { error } = await r.emails.send({
-    from: process.env.RESEND_FROM!,
-    to,
-    subject: email.subject,
-    text: email.text,
-    ...(email.html && { html: email.html }),
-    ...(email.replyTo && { replyTo: email.replyTo }),
-  });
-  if (error) console.error(`[resend] ${tag} not sent (${error.name ?? 'error'})`);
+  if (!r) {
+    // Not an error while developing; on the live site it means no email goes out at all.
+    if (process.env.NODE_ENV === 'production') console.error(`[resend] ${tag} not sent: RESEND_API_KEY or RESEND_FROM is not set in Vercel`);
+    return;
+  }
+  if (!to.length) {
+    console.error(`[resend] ${tag} not sent: no address to send it to`);
+    return;
+  }
+  try {
+    const { error } = await r.emails.send({
+      from: process.env.RESEND_FROM!,
+      to,
+      subject: email.subject,
+      text: email.text,
+      ...(email.html && { html: email.html }),
+      ...(email.replyTo && { replyTo: email.replyTo }),
+    });
+    if (error) console.error(`[resend] ${tag} not sent (${error.name ?? 'error'})`);
+  } catch (e) {
+    // Network or SDK failure: logged here so the next email (e.g. the sender's thank-you) still goes.
+    console.error(`[resend] ${tag} not sent (${e instanceof Error ? e.name : 'error'})`);
+  }
 }
 
 /**
