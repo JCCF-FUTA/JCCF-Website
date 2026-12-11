@@ -19,6 +19,7 @@
     "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs",
     "migrate:blog": "node --env-file-if-exists=.env.local scripts/migrate-posts-to-blog.mjs",
     "migrate:leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-leadership.mjs",
+    "migrate:lists": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-lists.mjs",
     "seed:join": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed-join-guide.mjs",
     "test": "node tests/run.mjs"
   },

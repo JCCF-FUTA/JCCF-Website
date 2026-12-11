@@ -1,4 +1,5 @@
 import type { StructureResolver } from 'sanity/structure';
+import { MovedNote } from './components/MovedNote';
 
 /** Studio sidebar: settings singletons first, then content in the order admins use it most. */
 export const structure: StructureResolver = (S) =>
@@ -17,10 +18,10 @@ export const structure: StructureResolver = (S) =>
       S.listItem().title('Join JCCF guide (fellowship registration)').id('joinGuide')
         .child(S.document().schemaType('joinGuide').documentId('joinGuide')),
       S.divider(),
-      S.documentTypeListItem('executiveGeneration').title('Executive generations (current and past)')
-        .child(S.documentTypeList('executiveGeneration').title('Executive generations').defaultOrdering([{ field: 'number', direction: 'desc' }])),
-      S.listItem().title('Office order').id('officeOrder')
-        .child(S.document().schemaType('officeOrder').documentId('officeOrder')),
+      // Executive generations and Office order moved to the admin's contact lists (Dec 2026). Their documents
+      // are kept, not deleted; only this note is listed.
+      S.listItem().title('Leadership: now managed in Admin → Contact lists').id('leadershipMoved')
+        .child(S.component(MovedNote).title('Leadership moved')),
       S.documentTypeListItem('leader').title('Staff advisers and patrons (and older leader entries)'),
       S.documentTypeListItem('unit').title('Units'),
       // Gallery albums were replaced by photos on each past programme (Dec 2026). Kept, not deleted; hidden here.

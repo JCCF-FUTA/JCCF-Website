@@ -25,7 +25,12 @@ const echo = (form: FormData) =>
   Object.fromEntries([...form.entries()].filter(([k, v]) => typeof v === 'string' && !k.startsWith('$')).map(([k, v]) => [k, String(v).slice(0, 2000)]));
 export type BulkResult = { ok: true; message: string } | { ok: false; error: string };
 
-const refresh = () => revalidatePath('/backoffice/contacts', 'layout');
+const refresh = () => {
+  revalidatePath('/backoffice/contacts', 'layout');
+  // The Leadership page shows the current Household Executives and Unit Assistants from these lists.
+  revalidatePath('/leadership');
+  revalidatePath('/');
+};
 
 async function db(): Promise<{ sb: SupabaseClient; email: string } | { error: string }> {
   const admin = await getAdmin();

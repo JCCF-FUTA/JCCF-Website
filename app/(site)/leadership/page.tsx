@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { getGenerations, getLeaders } from '@/lib/data';
-import { ordinal } from '@/lib/leadership/offices';
+import { getLeaders } from '@/lib/data';
+import { getCurrentLeadership } from '@/lib/lists/public';
+import { ordinal } from '@/lib/lists/sessions';
 import { ExecutiveCard } from '@/components/leadership/ExecutiveCard';
-import { LeadershipArchive, type ArchiveGeneration } from '@/components/leadership/LeadershipArchive';
 import { PageHero } from '@/components/ui/PageHero';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
@@ -10,21 +10,18 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Leadership',
-  description: 'The current Household Executive of JCCF FUTA, every past generation of executives, and the staff advisers and patrons.',
+  description: 'The current Household Executive of JCCF FUTA, the unit assistants, and the staff advisers and patrons.',
 };
 
 /**
- * Purpose: see who leads the Household now, and find who served in any past generation.
- * Only names, offices, fellowships and photos are shown; no generation document holds contact details.
+ * Purpose: see who leads the Household now. Only the current generation is public (from the contact lists'
+ * public read, lib/lists/public.ts): names, offices or units, fellowships and Household photos. Past
+ * generations stay in the admin.
  */
 export default async function LeadershipPage() {
-  const [{ current, all }, leaders] = await Promise.all([getGenerations(), getLeaders()]);
+  const [{ session, executives, assistants }, leaders] = await Promise.all([getCurrentLeadership(), getLeaders()]);
   const advisers = leaders.filter((l) => l.group === 'adviser');
-  // The browser gets names, offices and fellowships only: photos and bios stay on the server-rendered cards.
-  const archive: ArchiveGeneration[] = all.map((g) => ({
-    number: g.number, name: g.name, session: g.session, theme: g.theme, isCurrent: g.isCurrent,
-    members: g.members.map((m) => ({ office: m.office, fullName: m.fullName, fellowship: m.fellowship })),
-  }));
+  const eyebrow = session ? [`${ordinal(session.generation_number)} generation`, session.label].filter(Boolean).join(' · ') : undefined;
 
   return (
     <>
@@ -36,47 +33,42 @@ export default async function LeadershipPage() {
 
       <section id="current" aria-labelledby="current-title" className="section scroll-mt-24">
         <div className="container-page">
-          {current ? (
-            <>
-              <SectionHeader
-                id="current-title"
-                eyebrow={[`${ordinal(current.number)} generation`, current.session].filter(Boolean).join(' · ')}
-                title={current.name || 'Household Executive'}
-                lead={current.theme ? <>Theme: <span className="font-semibold text-on-surface">{current.theme}</span></> : undefined}
-              />
-              {current.members.length ? (
-                <ul data-reveal-stagger className="grid grid-cols-2 gap-x-4 gap-y-10 medium:grid-cols-3 expanded:grid-cols-4 expanded:gap-x-6">
-                  {current.members.map((m) => <li key={`${m.office}-${m.fullName}`}><ExecutiveCard m={m} /></li>)}
-                </ul>
-              ) : (
-                <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
-                  The officers of the {ordinal(current.number)} generation will be listed here once their names are added.
-                </p>
-              )}
-            </>
+          <SectionHeader
+            id="current-title"
+            eyebrow={eyebrow}
+            title={session?.generation_name || 'Household Executive'}
+            lead={session?.theme ? <>Theme: <span className="font-semibold text-on-surface">{session.theme}</span></> : undefined}
+          />
+          {executives.length ? (
+            <ul data-reveal-stagger className="grid grid-cols-2 gap-x-4 gap-y-10 medium:grid-cols-3 expanded:grid-cols-4 expanded:gap-x-6">
+              {executives.map((m) => <li key={`${m.office}-${m.fullName}`}><ExecutiveCard m={m} /></li>)}
+            </ul>
           ) : (
-            <>
-              <SectionHeader id="current-title" title="Household Executive" />
-              <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
-                The current Household Executive will be listed here with their offices, fellowships and photos once the names are confirmed.
-              </p>
-            </>
+            <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
+              {session
+                ? `The officers of the ${ordinal(session.generation_number)} generation will be listed here once their names are added.`
+                : 'The current Household Executive will be listed here with their offices, fellowships and photos once the names are confirmed.'}
+            </p>
           )}
         </div>
       </section>
 
-      <section aria-labelledby="past-title" className="section bg-surface-container-low">
-        <div className="container-page">
-          <SectionHeader
-            id="past-title"
-            title="Past generations"
-            lead={current
-              ? `The Household has had ${current.number} generations of executives since 1996/97. Open one to see who served, or search by name.`
-              : 'Every Household Executive since 1996/97. Open one to see who served, or search by name.'}
-          />
-          <LeadershipArchive generations={archive} />
-        </div>
-      </section>
+      {assistants.length > 0 && (
+        <section aria-labelledby="assistants-title" className="section bg-surface-container-low">
+          <div className="container-page">
+            <SectionHeader id="assistants-title" title="Unit Assistants" lead="Each Household unit has an assistant coordinator, appointed by the Household Executive." />
+            <ul data-reveal-stagger className="grid gap-x-6 gap-y-px overflow-hidden rounded-xl border border-outline-variant bg-outline-variant medium:grid-cols-2">
+              {assistants.map((a) => (
+                <li key={`${a.unit}-${a.full_name}`} className="flex flex-col gap-0.5 bg-surface-container-lowest p-5">
+                  <p className="text-label-md font-semibold uppercase text-primary">{a.unit}</p>
+                  <p className="text-title-md font-semibold">{a.full_name}</p>
+                  {a.fellowship && <p className="text-body-md text-on-surface-variant">{a.fellowship}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {advisers.length > 0 && (
         <section aria-labelledby="advisers-title" className="section">

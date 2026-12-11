@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'i.ytimg.com' },
       { protocol: 'https', hostname: 'cdn.sanity.io' },
+      // Household Executive photos (contact lists, uploaded in the admin)
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
   },
   // Old addresses that moved (Dec 2026): Alumni → Leadership; News and Devotionals became the Blog;

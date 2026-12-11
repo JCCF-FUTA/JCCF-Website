@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initials, memberKey, officeRank, ordinal, sortMembers } from '@/lib/leadership/offices';
-import { checkLeadershipRows, columnFor, normalizeSession, TEMPLATE_LINES, type ExistingGeneration } from '@/lib/leadership/import';
 import { GENERATIONS_QUERY } from '@/lib/sanity/queries';
 // @ts-expect-error plain JS script, no types
 import { FROM_CONSTITUTION, planLeadershipMigration } from '../scripts/migrate-leadership.mjs';
@@ -24,55 +23,6 @@ test('ordinals, initials and member matching', () => {
   assert.equal(initials('Olayinka'), 'O');
   assert.equal(initials(''), '?');
   assert.equal(memberKey('Household President', 'Ada  OBI'), memberKey('president', 'ada obi'));
-});
-
-test('headings are matched in any case, and sessions are normalised', () => {
-  assert.equal(columnFor('Full Name'), 'full_name');
-  assert.equal(columnFor('PHOTO_FILE'), 'photo_file');
-  assert.equal(columnFor('Generation-Name'), 'generation_name');
-  assert.equal(columnFor('phone'), null);
-  assert.equal(columnFor('email'), null);
-  assert.equal(normalizeSession('2026/27'), '2026/2027');
-  assert.equal(normalizeSession('2026 - 2027'), '2026/2027');
-  assert.equal(normalizeSession('2026/2028'), null);
-  assert.equal(normalizeSession('next year'), null);
-  assert.equal(TEMPLATE_LINES.length, 2);
-  assert.equal(TEMPLATE_LINES[0], 'generation,generation_name,session,office,full_name,fellowship,photo_file');
-});
-
-const existing: ExistingGeneration[] = [{
-  _id: 'g29', number: 29, session: '2026/2027',
-  members: [{ _key: 'k1', office: 'President', fullName: 'Ada Obi', hasPhoto: true }, { _key: 'k2', office: 'General Secretary', fullName: 'Tunde Ade', hasPhoto: false }],
-}];
-
-test('the import preview groups by generation and flags every problem', () => {
-  const p = checkLeadershipRows([
-    { generation: '29', office: 'Household President', full_name: 'ADA OBI', photo_file: 'missing.jpg' }, // update, keeps photo
-    { generation: '29', office: 'General Secretary', full_name: 'Tunde Ade', photo_file: 'Tunde.JPG' },      // update, photo uploaded
-    { generation: '29', office: 'General Secretary', full_name: 'tunde ade' },                              // duplicate
-    { generation: '28', generation_name: 'Watchmen', session: '2025/26', office: 'President', full_name: 'Kemi Bello', photo_file: 'kemi.jpg' }, // photo not uploaded
-    { generation: '28', generation_name: 'Other name', office: 'Choir Coordinator', full_name: 'Bola Ade' }, // name conflict
-    { generation: '', office: 'President', full_name: 'No Gen' },
-    { generation: '27th', office: '', full_name: '' },
-    { generation: 'abc', office: 'President', full_name: 'X' },
-  ], ['photos/tunde.jpg'], existing);
-
-  assert.deepEqual(p.generations.map((g) => [g.number, g.exists]), [[29, true], [28, false], [27, false]]);
-  const [g29, g28, g27] = p.generations;
-  assert.deepEqual(g29.rows.map((r) => r.action), ['update', 'update', 'error']);
-  assert.equal(g29.rows[0].key, 'k1');
-  assert.match(g29.rows[0].notes[0], /keeps the current photo/);
-  assert.match(g29.rows[2].errors[0], /Same person and office as row 3/);
-  assert.equal(g28.name, 'Watchmen');
-  assert.equal(g28.session, '2025/2026');
-  assert.deepEqual(g28.rows[0].errors, ['No uploaded photo named kemi.jpg.']);
-  assert.match(g28.rows[1].errors[0], /already named “Watchmen”/);
-  assert.deepEqual(g27.rows[0].errors, ['Office is missing.', 'Full name is missing.']);
-  assert.equal(p.unplaced.length, 2);
-  assert.match(p.unplaced[0].errors[0], /Generation number is missing/);
-  assert.match(p.unplaced[1].errors[0], /isn’t a generation number/);
-  assert.equal(p.ready, 2);
-  assert.equal(p.problems, 6);
 });
 
 test('the public generations query asks for names, offices, fellowships and photos only', () => {

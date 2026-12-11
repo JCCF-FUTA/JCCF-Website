@@ -51,7 +51,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
         { href: '/backoffice/sermons', label: 'Sermons', icon: 'mic' },
         { href: '/backoffice/blog', label: 'Blog', icon: 'article' },
         { href: '/backoffice/fellowships', label: 'Fellowships', icon: 'church' },
-        { href: '/backoffice/leadership', label: 'Leadership', icon: 'groups' },
+        { href: '/backoffice/contacts/household-executives', label: 'Leadership', icon: 'groups' },
         { href: '/backoffice/leaders', label: 'Advisers & patrons', icon: 'person' },
         { href: '/backoffice/units', label: 'Units', icon: 'handshake' },
         { href: '/backoffice/content', label: 'Pages & content', icon: 'web' },
