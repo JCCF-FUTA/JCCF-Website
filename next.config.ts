@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
+import { contentSecurityPolicy, STUDIO_CSP } from './lib/csp';
 
 const nextConfig: NextConfig = {
+  // No X-Powered-By: Next.js header.
+  poweredByHeader: false,
   // The local fellowship sheet is read at request time on revalidation, so ship it with every route.
   outputFileTracingIncludes: { '/**': ['./content/fellowships.csv'] },
   // Admin fellowship form uploads logos and photos (shrunk in the browser first). Vercel caps requests at 4.5 MB.
@@ -31,14 +34,32 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    // lib/csp.ts. When two entries match a path, the later one wins: sermon uploads and Studio come last.
+    const csp = {
+      dev: process.env.NODE_ENV === 'development',
+      preview: process.env.VERCEL_ENV === 'preview',
+      behold: Boolean(process.env.NEXT_PUBLIC_BEHOLD_FEED_ID),
+    };
     return [
       {
         source: '/:path*',
         headers: [
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy(csp) },
+          // Older browsers that don't read frame-ancestors: no page is ever shown inside another site's frame.
+          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
+      },
+      {
+        // Add sermon / Edit sermon: audio is converted in the browser with ffmpeg.wasm in a Web Worker.
+        source: '/backoffice/sermons/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
+      },
+      {
+        source: '/studio/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: STUDIO_CSP }],
       },
     ];
   },

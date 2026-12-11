@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { contentSecurityPolicy, STUDIO_CSP } from '@/lib/csp';
+import config from '../next.config';
+
+const directive = (csp: string, name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `))?.split(' ').slice(1) ?? [];
+
+test('the policy allows only the services the site uses, and no framing', () => {
+  const csp = contentSecurityPolicy();
+  assert.deepEqual(directive(csp, 'frame-ancestors'), ["'none'"]);
+  assert.deepEqual(directive(csp, 'object-src'), ["'none'"]);
+  assert.deepEqual(directive(csp, 'default-src'), ["'self'"]);
+  assert.ok(directive(csp, 'script-src').includes('https://challenges.cloudflare.com'));
+  assert.ok(directive(csp, 'script-src').includes('https://telegram.org'));
+  assert.ok(directive(csp, 'frame-src').includes('https://www.youtube-nocookie.com'));
+  assert.ok(directive(csp, 'img-src').includes('https://cdn.sanity.io'));
+  assert.ok(directive(csp, 'img-src').includes('https://res.cloudinary.com'));
+  assert.ok(directive(csp, 'style-src').includes('https://fonts.googleapis.com'));
+  assert.ok(directive(csp, 'font-src').includes('https://fonts.gstatic.com'));
+  assert.ok(csp.includes('upgrade-insecure-requests'));
+  // Not in production, and not on public pages.
+  for (const bad of ["'unsafe-eval'", "'wasm-unsafe-eval'", 'blob:']) assert.ok(!directive(csp, 'script-src').includes(bad), bad);
+  assert.ok(!directive(csp, 'worker-src').includes('blob:'));
+  assert.ok(!csp.includes('behold'), 'Behold only when a feed is set');
+  assert.ok(!csp.includes('*.'.concat(' ')), 'no bare wildcards');
+  assert.ok(!/(^|\s)\*(\s|;|$)/.test(csp), 'no bare *');
+});
+
+test('ffmpeg.wasm is allowed on the sermon upload pages only; Behold only when configured', () => {
+  const wasm = contentSecurityPolicy({ wasm: true });
+  assert.ok(directive(wasm, 'script-src').includes("'wasm-unsafe-eval'"));
+  assert.ok(directive(wasm, 'worker-src').includes('blob:'));
+  assert.ok(!directive(wasm, 'script-src').includes("'unsafe-eval'"));
+  assert.ok(directive(contentSecurityPolicy({ behold: true }), 'script-src').includes('https://w.behold.so'));
+  assert.ok(directive(contentSecurityPolicy({ dev: true }), 'script-src').includes("'unsafe-eval'"), 'React needs eval in development only');
+});
+
+test('next.config sends the policy, DENY framing, and no X-Powered-By', async () => {
+  assert.equal(config.poweredByHeader, false);
+  const rules = await config.headers!();
+  const all = rules.find((r) => r.source === '/:path*')!;
+  const get = (k: string) => all.headers.find((h) => h.key === k)?.value;
+  assert.equal(get('X-Frame-Options'), 'DENY');
+  assert.match(get('Content-Security-Policy')!, /frame-ancestors 'none'/);
+  const sermons = rules.find((r) => r.source === '/backoffice/sermons/:path*')!;
+  assert.match(sermons.headers[0].value, /'wasm-unsafe-eval'/);
+  assert.ok(rules.indexOf(sermons) > rules.indexOf(all), 'the sermon policy comes later, so it wins');
+  const studio = rules.find((r) => r.source === '/studio/:path*')!;
+  assert.equal(studio.headers[0].value, STUDIO_CSP);
+  assert.match(STUDIO_CSP, /frame-ancestors 'none'/);
+});
