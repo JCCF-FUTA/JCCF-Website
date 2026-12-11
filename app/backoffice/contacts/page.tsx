@@ -14,12 +14,15 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
   let missing: PersonWithRoles[] = [];
   let summaries: ListSummary[] = [];
   let session: SessionRow | null = null;
+  let deleted = 0;
   let problem = '';
   if (sb) {
     try {
       const ctx = await loadContext(sb, await fellowshipRefs());
       session = currentSession(ctx);
-      [summaries, missing] = await Promise.all([listSummaries(sb, ctx), missingOnly ? peopleWithRoles(sb, 'without') : []]);
+      const bin = sb.from('contacts').select('id', { count: 'exact', head: true }).not('deleted_at', 'is', null);
+      const [s, m, b] = await Promise.all([listSummaries(sb, ctx), missingOnly ? peopleWithRoles(sb, 'without') : [], bin]);
+      [summaries, missing, deleted] = [s, m, b.count ?? 0];
     } catch (e) {
       problem = (e as Error).message;
     }
@@ -42,6 +45,13 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
             ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
             : <span className="text-on-surface-variant">No current session yet.</span>}
         </p>
+      )}
+
+      {sb && !problem && (
+        <nav aria-label="More" className="flex flex-wrap gap-2">
+          <AdminButton href="/backoffice/contacts/deleted" variant="outlined" icon="delete">Recently deleted{deleted ? ` (${deleted})` : ''}</AdminButton>
+          <AdminButton href="/backoffice/contacts/history" variant="outlined" icon="history">Change history</AdminButton>
+        </nav>
       )}
 
       {missingOnly && sb && !problem && (

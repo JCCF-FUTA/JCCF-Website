@@ -1,15 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import type { Member } from '@/lib/lists/data';
-import { ConfirmButton } from '../../../ConfirmButton';
 import { Empty, StatusPill } from '../../../ui';
-import { removeMembership } from '../../actions';
+import { DeleteDialog, RemoveDialog } from '../../Danger';
+import { useSnack } from '../../Snackbar';
 import { field } from '../../Fields';
 import { EntryDialog, type EntryMode } from '../../[slug]/EntryDialog';
 import type { ScreenOptions } from '../../[slug]/shared';
+
+const PUBLIC = new Set(['household-executives', 'jccf-unit-assistants']);
 
 export type PersonList = Pick<ScreenOptions, 'slug' | 'listId' | 'listName' | 'rule' | 'positions'>;
 type Base = Omit<ScreenOptions, 'slug' | 'listId' | 'listName' | 'rule' | 'positions' | 'contacts'>;
@@ -24,7 +27,8 @@ function what(m: Member, slug: string) {
 export function PersonLists({ person, base, lists, entries }: { person: { id: string; name: string }; base: Base; lists: PersonList[]; entries: { slug: string; member: Member }[] }) {
   const [open, setOpen] = useState<{ list: PersonList; mode: EntryMode } | null>(null);
   const [pick, setPick] = useState('');
-  const [saved, setSaved] = useState('');
+  const [removing, setRemoving] = useState<{ m: Member; list: string; slug: string } | null>(null);
+  const { say, snackbar } = useSnack();
   const o = (l: PersonList): ScreenOptions => ({ ...base, ...l, contacts: [] });
   const listOf = (slug: string) => lists.find((l) => l.slug === slug);
 
@@ -47,11 +51,10 @@ export function PersonLists({ person, base, lists, entries }: { person: { id: st
                     <Icon name="edit" size={20} /> Change
                   </button>
                 )}
-                <form action={removeMembership.bind(null, m.id)}>
-                  <ConfirmButton question={`Remove ${person.name}${what(m, slug) ? ` (${what(m, slug).replaceAll(' · ', ', ')})` : ''} from ${list?.listName ?? 'this list'}? They stay in your contacts and on any other lists.`} icon="person_remove">
-                    Remove
-                  </ConfirmButton>
-                </form>
+                <button type="button" onClick={() => setRemoving({ m, list: list?.listName ?? 'this list', slug })}
+                  className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-primary">
+                  <Icon name="person_remove" size={20} /> Remove
+                </button>
               </li>
             );
           })}
@@ -72,9 +75,30 @@ export function PersonLists({ person, base, lists, entries }: { person: { id: st
           <Icon name="add" size={20} /> Add
         </button>
       </div>
-      {saved && <p role="status" className="flex items-center gap-1.5 text-body-md text-[#0b5a28]"><Icon name="check_circle" size={20} /> {saved}</p>}
 
-      {open && <EntryDialog o={o(open.list)} mode={open.mode} onClose={() => setOpen(null)} onSaved={(t) => { setSaved(t); setPick(''); }} />}
+      {open && <EntryDialog o={o(open.list)} mode={open.mode} onClose={() => setOpen(null)} onSaved={(t) => { say({ tone: 'ok', text: t }); setPick(''); }} />}
+      {removing && (
+        <RemoveDialog entries={[{ id: removing.m.id, label: `${person.name}${what(removing.m, removing.slug) ? ` (${what(removing.m, removing.slug).replaceAll(' · ', ', ')})` : ''}` }]}
+          listName={removing.list} onPublic={PUBLIC.has(removing.slug) && removing.m.isCurrent ? 1 : 0} onClose={() => setRemoving(null)} say={say} />
+      )}
+      {snackbar}
     </div>
+  );
+}
+
+/** “Delete this person”: off every list, into Recently deleted (the question names how many lists). */
+export function DeletePerson({ id, name }: { id: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { say, snackbar } = useSnack();
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="state-layer inline-flex h-10 items-center gap-1.5 self-start rounded-full border border-error px-4 text-label-lg font-semibold text-error">
+        <Icon name="delete" size={20} /> Delete {name} completely
+      </button>
+      {open && <DeleteDialog contactIds={[id]} onClose={() => setOpen(false)} say={say} onDone={() => router.push('/backoffice/contacts/deleted')} />}
+      {snackbar}
+    </>
   );
 }

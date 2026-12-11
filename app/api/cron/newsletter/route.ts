@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { purgeExpired } from '@/lib/lists/delete';
 import { processNewsletterQueue } from '@/lib/newsletter/queue';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
@@ -7,7 +8,9 @@ export const maxDuration = 60;
 
 /**
  * Daily Vercel Cron (vercel.json, ~8 AM Lagos): sends the next newsletter batches within the daily cap
- * (NEWSLETTER_DAILY_CAP), starts scheduled campaigns, and keeps the free Supabase project from pausing.
+ * (NEWSLETTER_DAILY_CAP), starts scheduled campaigns, keeps the free Supabase project from pausing, and
+ * empties Recently deleted of contacts deleted more than 30 days ago (with their photos; their name, email
+ * and phone in the change history become "Deleted person").
  * Vercel sends `Authorization: Bearer CRON_SECRET`; anything else is refused.
  */
 export async function GET(req: Request) {
@@ -22,5 +25,8 @@ export async function GET(req: Request) {
   const { error: pingError } = await db.from('newsletter_subscribers').select('id', { count: 'exact', head: true });
   const run = process.env.BREVO_API_KEY ? await processNewsletterQueue({ maxBatches: 3 }) : { sent: 0, batches: 0, left: 0, error: 'BREVO_API_KEY not set' };
   if (run.error) console.error('[cron/newsletter]', run.error);
-  return NextResponse.json({ ok: !pingError && !run.error, sent: run.sent, batches: run.batches, leftToday: run.left, at: new Date().toISOString() });
+  // Counts only: never names or contact details in the logs.
+  const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));
+  if ('error' in purge) console.error('[cron/newsletter] contacts clean-up:', purge.error);
+  return NextResponse.json({ ok: !pingError && !run.error && !('error' in purge), sent: run.sent, batches: run.batches, leftToday: run.left, purged: 'error' in purge ? null : purge, at: new Date().toISOString() });
 }

@@ -77,7 +77,7 @@ export async function holderOf(sb: SupabaseClient, listId: string, seat: string 
 }
 
 /** Take someone out of a seat for a replacement: only that entry, recorded in the history. */
-async function vacate(sb: SupabaseClient, actor: string, slug: string, holder: Holder, label: string, byName: string) {
+export async function vacate(sb: SupabaseClient, actor: string, slug: string, holder: Holder, label: string, byName: string) {
   const { error } = await sb.from('contact_list_members').update({ deleted_at: new Date().toISOString(), deleted_by: actor }).eq('id', holder.memberId).is('deleted_at', null);
   if (error) throw new Error(error.message);
   await audit(sb, actor, [{

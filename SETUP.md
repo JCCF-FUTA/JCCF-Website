@@ -90,6 +90,7 @@ The backoffice (`/backoffice`) has no passwords. People sign in **with Google**,
    3. Deploy the new code **after** 0009 (the backoffice and newsletters read the new columns).
    4. Run `npm run migrate:lists` (dry run), then `npm run migrate:lists -- --apply` (Sanity step 12): it creates the sessions and links existing entries to them.
    5. Open Admin → Contact lists → **Needs your attention** and settle each case. When it says everything is resolved, run `0010_seat_rules.sql` the same way. Until then, 0010 stops with "could not create unique index" and changes nothing.
+   Deleting: "Delete person completely" moves someone to Admin → Contact lists → **Recently deleted** for 30 days. The daily cron (`/api/cron/newsletter`, needs `CRON_SECRET`) then deletes them for good with their Cloudinary photos, and replaces their name, email and phone in the change history with "Deleted person". "Delete permanently now" does the same at once; both need `SUPABASE_SECRET_KEY` on the server, because signed-in executives can't delete rows or change the history.
 2. Project Settings → API Keys → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`) and `SUPABASE_SECRET_KEY` (`sb_secret_…`, server only). Older projects' `anon` and `service_role` keys also work, as `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
 
 **b. Google sign-in** (do this signed in to Google as the shared Household account, so the setup stays with JCCF)

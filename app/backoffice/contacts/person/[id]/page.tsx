@@ -8,21 +8,20 @@ import { fellowshipRefs } from '@/lib/lists/fellowships';
 import { ruleFor } from '@/lib/lists/rules';
 import { emailHistory, subscribersByEmail } from '@/lib/newsletter/by-email';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
-import { ConfirmButton } from '../../../ConfirmButton';
 import { requireExecutive, when } from '../../../guard';
 import { RECIPIENT_STATUS } from '../../../newsletters/status';
 import { Empty, Notice, Panel, StatusPill } from '../../../ui';
-import { deleteContact } from '../../actions';
 import { baseOptions, listOptions } from '../../[slug]/options';
+import { HISTORY_FIELDS, HistoryList, type HistoryRow } from '../../history/HistoryList';
 import { EditContact } from './PersonForms';
-import { PersonLists, type PersonList } from './PersonLists';
+import { DeletePerson, PersonLists, type PersonList } from './PersonLists';
 
 type Received = { id: number; status: string; sent_at: string | null; queued_at: string; campaigns: { id: string; subject: string; template: Template } | null };
 
 /** One person: details, every list and position they hold, birthday, and every email they were sent. */
-export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
-  const { from = '' } = await searchParams;
+  const tab = (await searchParams).tab === 'history' ? 'history' : 'details';
   const { sb } = await requireExecutive();
   if (!sb || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
@@ -59,8 +58,11 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
     subscriber = sub[0] ?? null;
   }
 
-  const back = ctx.lists.find((l) => l.slug === from);
   const birthday = formatBirthday(contact.birthday_day, contact.birthday_month);
+  const history = tab === 'history'
+    ? (((await sb.from('audit_log').select(HISTORY_FIELDS).eq('contact_id', id).order('created_at', { ascending: false }).limit(200)).data ?? []) as HistoryRow[])
+    : [];
+  const tabs = [{ key: 'details', label: 'Details', href: `/backoffice/contacts/person/${id}` }, { key: 'history', label: 'History', href: `/backoffice/contacts/person/${id}?tab=history` }];
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,6 +77,25 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
 
       {contact.deleted_at && <Notice tone="warn" title="This person is in Recently deleted">They were deleted {when(contact.deleted_at)}{contact.deleted_by ? ` by ${contact.deleted_by}` : ''}.</Notice>}
 
+      <nav aria-label="Sections">
+        <ul className="flex gap-1 border-b border-outline-variant">
+          {tabs.map((t) => (
+            <li key={t.key}>
+              <Link href={t.href} aria-current={t.key === tab ? 'page' : undefined}
+                className={`state-layer -mb-px inline-flex h-12 items-center border-b-2 px-4 text-label-lg font-semibold ${t.key === tab ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant'}`}>
+                {t.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {tab === 'history' ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-body-md text-on-surface-variant">Every change to {contact.full_name}’s lists and details, newest first.</p>
+          <HistoryList rows={history} lists={ctx.lists} personLinks={false} />
+        </div>
+      ) : (<>
       <Panel title="Lists and positions">
         <PersonLists person={{ id: contact.id, name: `${contact.title ? `${contact.title} ` : ''}${contact.full_name}` }} base={base} lists={lists} entries={entries} />
       </Panel>
@@ -117,11 +138,8 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
         )}
       </Panel>
 
-      <form action={deleteContact.bind(null, contact.id, back?.slug ?? '')}>
-        <ConfirmButton question={`Delete ${contact.full_name} from contacts? They come off every list. Emails already sent to them stay in the history.`} icon="delete" className="text-error">
-          Delete this person
-        </ConfirmButton>
-      </form>
+      {!contact.deleted_at && <DeletePerson id={contact.id} name={contact.full_name} />}
+      </>)}
     </div>
   );
 }

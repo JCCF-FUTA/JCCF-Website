@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkContact, clean } from '@/lib/contacts/fields';
+import { audit } from '@/lib/lists/audit';
 import { getAdmin } from '../guard';
 
 /**
@@ -52,28 +52,20 @@ export async function updateContact(contactId: string, _: FormState, form: FormD
   if (!isId(contactId)) return { error: 'That person doesn’t exist.', values: echo(form) };
   const checked = contactFrom(form);
   if (!checked.ok) return { fields: checked.fields, values: echo(form) };
-  const { error } = await c.sb.from('contacts').update({ ...checked.value, title: clean(form.get('title'), 40) }).eq('id', contactId);
+  const next: Record<string, unknown> = { ...checked.value, title: clean(form.get('title'), 40) };
+  const { data: was } = await c.sb.from('contacts').select('full_name, title, email, phone, fellowship, birthday_day, birthday_month, notes').eq('id', contactId).maybeSingle();
+  const { error } = await c.sb.from('contacts').update(next).eq('id', contactId);
   if (error) return { ...(duplicate(error) ? { fields: { email: 'Someone else in contacts already has this email.' } } : { error: `Couldn’t save: ${error.message}` }), values: echo(form) };
+  // The change history: which details changed, before and after.
+  const changed = was ? Object.keys(next).filter((k) => (was as Record<string, unknown>)[k] !== next[k]) : [];
+  if (changed.length) {
+    const words: Record<string, string> = { full_name: 'name', title: 'title', email: 'email', phone: 'phone', fellowship: 'fellowship', birthday_day: 'birthday', birthday_month: 'birthday', notes: 'notes' };
+    await audit(c.sb, c.email, [{
+      action: 'changed', contact_id: contactId,
+      summary: `Changed the ${[...new Set(changed.map((k) => words[k]))].join(', ')} of ${next.full_name as string}`,
+      before: Object.fromEntries(changed.map((k) => [k, (was as Record<string, unknown>)[k]])), after: Object.fromEntries(changed.map((k) => [k, next[k]])),
+    }]);
+  }
   refresh();
   return { ok: 'Saved.' };
-}
-
-/** Delete a person and every list they're on. Their email history (campaign_recipients) is kept. */
-export async function deleteContact(contactId: string, back: string) {
-  const c = await db();
-  if ('error' in c || !isId(contactId)) return;
-  // Soft delete (migration 0009): they move to Recently deleted with every list they were on, for 30 days.
-  const at = new Date().toISOString();
-  await c.sb.from('contacts').update({ deleted_at: at, deleted_by: c.email }).eq('id', contactId).is('deleted_at', null);
-  await c.sb.from('contact_list_members').update({ deleted_at: at, deleted_by: c.email }).eq('contact_id', contactId).is('deleted_at', null);
-  refresh();
-  redirect(/^[a-z0-9-]{1,80}$/.test(back) ? `/backoffice/contacts/${back}` : '/backoffice/contacts');
-}
-
-/** Take one entry off a list. The person stays in contacts (and on any other list). */
-export async function removeMembership(memberId: string) {
-  const c = await db();
-  if ('error' in c || !isId(memberId)) return;
-  await c.sb.from('contact_list_members').update({ deleted_at: new Date().toISOString(), deleted_by: c.email }).eq('id', memberId).is('deleted_at', null);
-  refresh();
 }

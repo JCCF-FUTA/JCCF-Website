@@ -5,10 +5,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { cloudinaryConfig, destroyImage, signedUpload } from '@/lib/cloudinary';
 import { audit, describe } from '@/lib/lists/audit';
 import { listBySlug, loadContext, MEMBER_FIELDS, type ListContext, type RawMember } from '@/lib/lists/data';
+import { deletePeople, previewDelete, purgePeople, removeEntries, restorePeople, undoRemove, type Choice, type DeletePreview, type SeatQuestion } from '@/lib/lists/delete';
 import { recordListExport } from '@/lib/lists/export-run';
 import { fellowshipRefs } from '@/lib/lists/fellowships';
 import { addEntry, changeEntry, copyToAlumni, type EntryInput, type SaveResult } from '@/lib/lists/members';
 import { ruleFor } from '@/lib/lists/rules';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdmin } from '../guard';
 
 /**
@@ -189,4 +191,111 @@ export async function removePhoto(memberId: string): Promise<ActionResult> {
   }]);
   refresh();
   return { ok: true, message: `Photo removed for ${e.name}.` };
+}
+
+/* ---------- Removing, deleting, restoring (Part 4) ---------- */
+
+const n = (k: number) => `${k} ${k === 1 ? 'person' : 'people'}`;
+const theList = (name: string) => (/^(Committee|Household|JCCF)/.test(name) ? `the ${name}` : name);
+
+export type RemoveResult = { ok: true; message: string; ids: string[] } | { ok: false; error: string };
+
+/** “Remove from this list”: only these entries. The snackbar offers Undo with the ids returned. */
+export async function removeFromList(memberIds: string[]): Promise<RemoveResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  const chosen = ids(memberIds);
+  if (!chosen.length) return { ok: false, error: 'Tick the people to remove first.' };
+  try {
+    const { data } = await s.sb.from('contact_list_members').select('list_id').eq('id', chosen[0]).maybeSingle();
+    const list = s.ctx.lists.find((l) => l.id === data?.list_id);
+    const r = await removeEntries(s.sb, s.ctx, s.email, chosen);
+    refresh();
+    if (!r.ids.length) return { ok: false, error: 'Nobody was removed: they were already off the list.' };
+    const where = list ? ` from ${theList(list.name)}` : '';
+    return { ok: true, ids: r.ids, message: r.ids.length === 1 ? `Removed ${r.names[0]}${where}.` : `Removed ${n(r.ids.length)}${where}.` };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t remove them: ${(e as Error).message}` };
+  }
+}
+
+export async function undoRemoval(memberIds: string[]): Promise<ActionResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  try {
+    const r = await undoRemove(s.sb, s.ctx, s.email, ids(memberIds));
+    refresh();
+    if (!r.restored) return { ok: false, error: r.kept ? 'Nothing was put back: someone else holds that seat now.' : 'Nothing was put back.' };
+    return { ok: true, message: `Put back ${n(r.restored)}.${r.kept ? ` ${n(r.kept)} not put back: someone else holds the seat now.` : ''}` };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t undo: ${(e as Error).message}` };
+  }
+}
+
+/** For the delete question: how many lists each person is on, and who is on the public Leadership page. */
+export async function deleteQuestion(contactIds: string[]): Promise<{ ok: true; people: DeletePreview } | { ok: false; error: string }> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  try {
+    return { ok: true, people: await previewDelete(s.sb, s.ctx, ids(contactIds)) };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** “Delete person completely”: off every list, into Recently deleted for 30 days. */
+export async function deleteCompletely(contactIds: string[]): Promise<RemoveResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  const chosen = ids(contactIds);
+  if (!chosen.length) return { ok: false, error: 'Tick the people to delete first.' };
+  try {
+    const r = await deletePeople(s.sb, s.ctx, s.email, chosen);
+    refresh();
+    if (!r.ids.length) return { ok: false, error: 'Nobody was deleted: they were already in Recently deleted.' };
+    return { ok: true, ids: r.ids, message: `${r.ids.length === 1 ? `Deleted ${r.names[0]}` : `Deleted ${n(r.ids.length)}`}. They’re in Recently deleted for 30 days.` };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t delete them: ${(e as Error).message}` };
+  }
+}
+
+export type RestoreResult = { ok: true; message: string } | { ok: false; error: string; questions?: SeatQuestion[] };
+
+/** Restore from Recently deleted. A seat filled since comes back as a question unless answered in `choices`. */
+export async function restore(contactIds: string[], choices: Record<string, Choice> = {}): Promise<RestoreResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  const answers = Object.fromEntries(Object.entries(choices ?? {}).filter(([k, v]) => isId(k) && (v === 'keep' || v === 'replace')));
+  try {
+    const r = await restorePeople(s.sb, s.ctx, s.email, ids(contactIds), answers);
+    if (r.restored.length || r.blocked.length) refresh();
+    const blocked = r.blocked.length ? ` Not restored: ${r.blocked.join(', ')} (someone in contacts has the same email now; change one of them first).` : '';
+    if (r.questions.length) {
+      return { ok: false, questions: r.questions, error: `${r.restored.length ? `Restored ${n(r.restored.length)}. ` : ''}Some seats were filled while they were deleted. Choose what to do with each.${blocked}` };
+    }
+    if (!r.restored.length) return { ok: false, error: blocked.trim() || 'Nobody was restored.' };
+    const kept = r.kept ? ` ${r.kept === 1 ? 'One seat stays' : `${r.kept} seats stay`} with the person who holds it now.` : '';
+    return { ok: true, message: `Restored ${r.restored.length === 1 ? r.restored[0] : n(r.restored.length)} to the same lists.${kept}${blocked}` };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t restore them: ${(e as Error).message}` };
+  }
+}
+
+/** “Delete permanently now” (typed DELETE): photos, the person and their name in the history, for good. */
+export async function deletePermanently(contactIds: string[], typed: string): Promise<ActionResult> {
+  if (typed !== 'DELETE') return { ok: false, error: 'Type DELETE in capitals to confirm.' };
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: SIGNED_OUT };
+  if (!admin.sb) return { ok: false, error: NO_DB };
+  const server = supabaseAdmin();
+  if (!server) return { ok: false, error: 'Deleting permanently needs SUPABASE_SECRET_KEY on the server (SETUP.md §4).' };
+  try {
+    const r = await purgePeople(server, admin.email, ids(contactIds));
+    refresh();
+    return r.people
+      ? { ok: true, message: `Deleted ${n(r.people)} permanently.` }
+      : { ok: false, error: 'Nobody was deleted: only people in Recently deleted can be deleted permanently.' };
+  } catch (e) {
+    return { ok: false, error: `Couldn’t delete them: ${(e as Error).message}` };
+  }
 }

@@ -7,13 +7,14 @@ import { csvRow } from '@/lib/csv';
 import { Icon } from '@/components/ui/Icon';
 import type { Member } from '@/lib/lists/data';
 import { cell, exportColumns } from '@/lib/lists/templates';
+import { DeleteDialog, RemoveDialog } from '../Danger';
 import { copyEntriesToAlumni, noteListExport, type ActionResult } from '../list-actions';
 import { closeModal, Modal } from '../Modal';
 import { EntryDialog, type EntryMode } from './EntryDialog';
 import { ExportDialog } from './ExportDialog';
 import { MembersTable } from './MembersTable';
 import { CurrentView, GenerationsView, GridView, OfficeView, PastView } from './SeatViews';
-import { UI, type ScreenOptions, type ScreenUI, type Snack } from './shared';
+import { entryLabel, UI, type ScreenOptions, type ScreenUI, type Snack } from './shared';
 
 type View = { key: string; label: string };
 const COMMITTEE: View[] = [{ key: 'current', label: 'Current' }, { key: 'past', label: 'Past' }, { key: 'everyone', label: 'Everyone' }];
@@ -25,6 +26,8 @@ export const VIEWS: Record<string, View[]> = {
 };
 
 /** Lists whose people can be copied to Alumni with the positions they held. */
+/** Lists shown on the public Leadership page (the current session's people). */
+const PUBLIC = new Set(['household-executives', 'jccf-unit-assistants']);
 const TO_ALUMNI = new Set(['committee-of-presidents', 'committee-of-general-secretaries', 'household-executives', 'jccf-unit-assistants']);
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -51,6 +54,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [entry, setEntry] = useState<EntryMode | null>(null);
   const [exporting, setExporting] = useState<'household' | 'csv' | null>(null);
+  const [danger, setDanger] = useState<'remove' | 'delete' | null>(null);
   const [snack, setSnack] = useState<Snack | null>(null);
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -135,6 +139,8 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
           <div role="region" aria-label="Selected people"
             className="sticky bottom-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgb(0_0_0/0.08)] medium:mx-0 medium:rounded-2xl medium:border medium:pb-3">
             <span className="mr-auto text-body-lg" aria-live="polite"><strong className="tabular-nums">{n}</strong> selected</span>
+            <button type="button" onClick={() => setDanger('remove')} className={barButton}><Icon name="person_remove" size={20} /> Remove from this list</button>
+            <button type="button" onClick={() => setDanger('delete')} className={cn(barButton, 'border-error text-error')}><Icon name="delete" size={20} /> Delete person completely</button>
             <button type="button" onClick={() => setExporting('csv')} className={barButton}><Icon name="download" size={20} /> Export CSV</button>
             {TO_ALUMNI.has(o.slug) && (
               <button type="button" disabled={pending} onClick={copyToAlumni} className={barButton}><Icon name="school" size={20} /> Copy to Alumni</button>
@@ -160,6 +166,14 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
       )}
 
       {entry && <EntryDialog o={o} mode={entry} onClose={() => setEntry(null)} onSaved={(text) => say({ tone: 'ok', text })} />}
+      {danger === 'remove' && (
+        <RemoveDialog entries={chosen.map((m) => ({ id: m.id, label: entryLabel(m, o.slug) }))} listName={o.listName}
+          onPublic={PUBLIC.has(o.slug) ? chosen.filter((m) => m.isCurrent).length : 0}
+          onClose={() => setDanger(null)} say={say} onDone={() => setSelected(new Set())} />
+      )}
+      {danger === 'delete' && (
+        <DeleteDialog contactIds={[...new Set(chosen.map((m) => m.contactId))]} onClose={() => setDanger(null)} say={say} onDone={() => setSelected(new Set())} />
+      )}
       {exporting === 'household' && <ExportDialog o={o} onClose={() => setExporting(null)} />}
       {exporting === 'csv' && <CsvExport o={o} chosen={chosen} onClose={() => setExporting(null)} say={say} />}
     </UI.Provider>
