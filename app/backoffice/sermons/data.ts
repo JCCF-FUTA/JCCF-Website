@@ -1,4 +1,5 @@
 import 'server-only';
+import { byShownDateDesc } from '@/lib/sermons/dates';
 import { sanityWriteClient } from '@/lib/sanity/write';
 
 /** A sermon as the backoffice edits it (published version, straight from Sanity: no cache). */
@@ -6,7 +7,11 @@ export type AdminSermon = {
   _id: string;
   title: string;
   slug?: string;
+  /** Date added (uploaded). */
   date?: string;
+  datePreached?: string;
+  /** The linked programme's start, used when there is no date preached. */
+  programmeStart?: string;
   preacher?: string;
   series?: string;
   scripture?: string;
@@ -23,7 +28,7 @@ export type AdminSermon = {
   notes?: string;
 };
 
-const FIELDS = `_id, title, "slug": slug.current, date, preacher, series, scripture, summary,
+const FIELDS = `_id, title, "slug": slug.current, date, datePreached, "programmeStart": programme->start, preacher, series, scripture, summary,
   "programmeId": programme._ref, "programmeTitle": programme->title, youtubeId, audioUrl, audioSizeMb, durationSec,
   "thumbnailUrl": thumbnail.asset->url, "thumbnailAlt": thumbnail.alt, telegramPost, notes`;
 const PUBLISHED = `!(_id in path("drafts.**"))`;
@@ -32,7 +37,9 @@ export async function adminSermons(): Promise<{ list: AdminSermon[]; error?: str
   const client = sanityWriteClient();
   if (!client) return null;
   try {
-    return { list: await client.fetch<AdminSermon[]>(`*[_type == "sermon" && ${PUBLISHED}] | order(date desc){ ${FIELDS} }`) };
+    // Newest first by the date the site shows (lib/sermons/dates.ts).
+    const list = await client.fetch<AdminSermon[]>(`*[_type == "sermon" && ${PUBLISHED}]{ ${FIELDS} }`);
+    return { list: list.sort(byShownDateDesc) };
   } catch (err) {
     return { list: [], error: err instanceof Error ? err.message : 'unknown error' };
   }

@@ -56,9 +56,11 @@ export const UNITS_QUERY = `*[_type == "unit"] | order(name asc){ name, summary,
 export const GALLERY_QUERY = `*[_type == "galleryAlbum"] | order(date desc){
   "slug": slug.current, title, date, ${img('cover')}, "images": images[]{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }, telegramPost }`;
 
-const sermonFields = `"slug": slug.current, title, date, preacher, series, "programme": programme->{ "slug": slug.current, title },
+/** The date a sermon shows and sorts by (lib/sermons/dates.ts): preached, else its programme's date, else added. */
+const SHOWN_DATE = `coalesce(datePreached, programme->start, date)`;
+const sermonFields = `"slug": slug.current, title, "date": ${SHOWN_DATE}, "uploaded": date, datePreached, preacher, series, "programme": programme->{ "slug": slug.current, title },
   scripture, summary, youtubeId, audioUrl, audioSizeMb, durationSec, ${img('thumbnail')}, telegramPost, notes`;
-export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current)] | order(date desc){ ${sermonFields} }`;
+export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current)] | order(${SHOWN_DATE} desc){ ${sermonFields} }`;
 export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug][0]{ ${sermonFields} }`;
 
 /** One programme with everything its page shows after it ends: recap, photos, recording, and its sermons
@@ -66,7 +68,7 @@ export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug][0]{ $
 export const PROGRAMME_QUERY = `*[_type == "programme" && slug.current == $slug][0]{ ${programmeFields},
   "recap": recap[]{ ..., _type == "image" => { ..., "url": asset->url, "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height } },
   "photos": photos[]${photo}, telegramAlbumLinks, recordingUrl,
-  "relatedSermons": *[_type == "sermon" && defined(slug.current) && (programme._ref == ^._id || _id in coalesce(^.relatedSermons[]._ref, []))] | order(date asc){ ${sermonFields} } }`;
+  "relatedSermons": *[_type == "sermon" && defined(slug.current) && (programme._ref == ^._id || _id in coalesce(^.relatedSermons[]._ref, []))] | order(${SHOWN_DATE} asc){ ${sermonFields} } }`;
 
 export const SITE_SETTINGS_QUERY = `*[_id == "siteSettings"][0]{
   "isLive": coalesce(isLive, false), liveVideoId, liveTitle, "featuredProgrammeSlug": featuredProgramme->slug.current,

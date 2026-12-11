@@ -48,7 +48,10 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
           <Field label="Preacher" hint="e.g. Pastor (Dr.) A. B. Name">
             <input name="preacher" defaultValue={s?.preacher} disabled={off} className={fieldClass} />
           </Field>
-          <Field label="Date preached" required>
+          <Field label="Date preached" hint="Optional. Shown on the site. Without it, the programme’s date is shown, or else the date added.">
+            <input name="datePreached" type="date" defaultValue={s?.datePreached} max={new Date().toISOString().slice(0, 10)} disabled={off} className={fieldClass} />
+          </Field>
+          <Field label="Date added" required hint="When it was uploaded.">
             <input name="date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} disabled={off} className={fieldClass} />
           </Field>
           <Field label="Preached at (programme)" hint="Optional">

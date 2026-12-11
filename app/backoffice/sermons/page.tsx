@@ -5,6 +5,7 @@ import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { adminSermons } from './data';
 import { ImportPanel } from '../ImportPanel';
+import { shownSermonDate } from '@/lib/sermons/dates';
 
 const day = (d?: string) => (d ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)) : 'No date');
 
@@ -48,7 +49,7 @@ export default async function SermonsAdminPage({ searchParams }: { searchParams:
             <li key={s._id} className="flex flex-col gap-3 p-4 medium:flex-row medium:items-center medium:gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{s.title}</p>
-                <p className="text-body-md text-on-surface-variant">{[day(s.date), s.preacher, s.programmeTitle ?? s.series].filter(Boolean).join(' · ')}</p>
+                <p className="text-body-md text-on-surface-variant">{[day(shownSermonDate(s)), s.preacher, s.programmeTitle ?? s.series].filter(Boolean).join(' · ')}</p>
                 <p className="mt-1 flex flex-wrap gap-2">
                   {s.youtubeId && <StatusPill tone="neutral">Video</StatusPill>}
                   {s.audioUrl ? <StatusPill tone="ok">Audio{s.durationSec ? ` · ${formatDuration(s.durationSec)}` : ''}</StatusPill> : <StatusPill tone="off">No audio</StatusPill>}

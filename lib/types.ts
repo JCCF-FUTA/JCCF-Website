@@ -180,7 +180,11 @@ export type GalleryAlbum = {
 export type Sermon = {
   slug: string;
   title: string;
+  /** The date shown and sorted by: date preached, else the programme's date, else the date added. */
   date: string;
+  /** When it was added (uploaded). */
+  uploaded?: string;
+  datePreached?: string;
   preacher?: string;
   series?: string;
   programme?: { slug: string; title: string };

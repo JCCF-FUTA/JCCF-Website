@@ -431,7 +431,8 @@ const sermon = defineType({
   fields: [
     defineField({ name: 'title', type: 'string', validation: (r) => r.required() }),
     slugField(),
-    defineField({ name: 'date', type: 'date', validation: (r) => r.required() }),
+    defineField({ name: 'date', title: 'Date added', type: 'date', description: 'When it was uploaded. Shown only when there is no date preached and no programme.', validation: (r) => r.required() }),
+    defineField({ name: 'datePreached', title: 'Date preached', type: 'date', description: 'Optional. When it was preached, e.g. at Teaching Week 2023. Shown on the site and used to sort sermons.' }),
     defineField({ name: 'preacher', type: 'string', description: 'e.g. Pastor (Dr.) A. B. Name' }),
     defineField({ name: 'series', type: 'string', description: 'Optional, e.g. Prayer and Prophetic Week 2026' }),
     defineField({ name: 'programme', title: 'Programme', type: 'reference', to: [{ type: 'programme' }], description: 'Optional: the programme this was preached at.' }),
@@ -459,7 +460,7 @@ const sermon = defineType({
   ],
   validation: (r) => r.custom((doc) =>
     !doc || doc.youtubeId || doc.audioUrl ? true : 'Add a YouTube video ID, an audio link, or both.'),
-  orderings: [{ title: 'Newest first', name: 'dateDesc', by: [{ field: 'date', direction: 'desc' }] }],
+  orderings: [{ title: 'Newest first', name: 'dateDesc', by: [{ field: 'datePreached', direction: 'desc' }, { field: 'date', direction: 'desc' }] }],
   preview: { select: { title: 'title', subtitle: 'date' } },
 });
 

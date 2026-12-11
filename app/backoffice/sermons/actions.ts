@@ -52,6 +52,7 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
   const id = text(form, '_id') || null;
   const title = text(form, 'title');
   const date = text(form, 'date');
+  const datePreached = text(form, 'datePreached');
   const slug = slugify(text(form, 'slug') || title).slice(0, 80);
   const youtubeRaw = text(form, 'youtube');
   const youtubeId = youtubeRaw ? youtubeIdFrom(youtubeRaw) : null;
@@ -67,7 +68,8 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
   const thumbnail = thumb instanceof File && thumb.size > 0 ? thumb : null;
 
   if (!title) errors.push('Add the sermon’s title.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push('Add the date it was preached.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push('Add the date it was added.');
+  if (datePreached && !/^\d{4}-\d{2}-\d{2}$/.test(datePreached)) errors.push('The date preached doesn’t look right. Choose it from the calendar.');
   if (!slug) errors.push('The web address can’t be empty.');
   if (youtubeRaw && !youtubeId) errors.push('That YouTube link doesn’t look right. Paste the video’s link from the Share button.');
   if (audioUrl && !/^https:\/\/\S+$/.test(audioUrl)) errors.push('The audio link must start with https://');
@@ -85,7 +87,7 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
 
   const values: Record<string, unknown> = { title, slug: { _type: 'slug', current: slug }, date };
   const optional: Record<string, unknown> = {
-    preacher: text(form, 'preacher'), series: text(form, 'series'), scripture: text(form, 'scripture'), summary,
+    datePreached, preacher: text(form, 'preacher'), series: text(form, 'series'), scripture: text(form, 'scripture'), summary,
     youtubeId, audioUrl, audioSizeMb, durationSec, telegramPost, notes: text(form, 'notes'),
     programme: programme ? { _type: 'reference', _ref: programme } : null,
   };
