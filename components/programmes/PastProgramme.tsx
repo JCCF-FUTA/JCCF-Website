@@ -36,12 +36,12 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
           <SmartImage image={hero} sizes="50vw" decorative />
         </div>
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-stage/60 to-stage" aria-hidden="true" />
-        <div className="container-page grid gap-10 pt-28 pb-16 expanded:grid-cols-12 expanded:items-center expanded:pt-36 expanded:pb-24">
+        <div className="container-page hero-top grid gap-10 pb-16 expanded:grid-cols-12 expanded:items-center expanded:pb-24">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-[420px] overflow-hidden rounded-xl shadow-elev-5 expanded:col-span-5" data-hero-item>
             <SmartImage image={hero} sizes="(min-width: 840px) 420px, 90vw" priority fallbackLabel={s.label} imgClassName={p.flyer?.url ? '' : 'object-center'} />
           </div>
           <div className="flex flex-col items-start gap-6 expanded:col-span-7">
-            <Crumbs items={[{ label: 'Past programmes', href: '/programmes/past' }, { label: s.label, href: series === 'other' ? undefined : `/programmes/past?series=${series}` }]} />
+            <Crumbs back={false} items={[{ label: 'Past programmes', href: '/programmes/past' }, { label: s.label, href: series === 'other' ? undefined : `/programmes/past?series=${series}` }]} />
             <div className="flex flex-wrap gap-2" data-hero-item>
               <StatusChip kind="stage">Past programme</StatusChip>
               {!!photos.length && <StatusChip kind="stage" icon="photo_library">{photos.length} photos</StatusChip>}

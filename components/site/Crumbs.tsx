@@ -7,12 +7,18 @@ export type Crumb = { label: string; href?: string; current?: boolean };
 /**
  * Back and the breadcrumb on one row, at the top of a stage hero. A page that shows this hides the site-wide
  * Back under the header (globals.css: `body:has([data-crumbs])`), so there is one Back per page.
+ * `back={false}`: the breadcrumb only, and the site-wide Back under the header stays (programme pages, whose
+ * breadcrumb sits below the flyer on phones).
  */
-export function Crumbs({ items, style }: { items: Crumb[]; style?: React.CSSProperties }) {
+export function Crumbs({ items, style, back = true }: { items: Crumb[]; style?: React.CSSProperties; back?: boolean }) {
   return (
-    <div data-crumbs data-hero-item style={style} className="flex flex-wrap items-center gap-x-3">
-      <BackButton tone="stage" />
-      <span aria-hidden="true" className="h-5 w-px bg-white/25" />
+    <div data-crumbs={back ? '' : undefined} data-hero-item style={style} className="flex flex-wrap items-center gap-x-3">
+      {back && (
+        <>
+          <BackButton tone="stage" />
+          <span aria-hidden="true" className="h-5 w-px bg-white/25" />
+        </>
+      )}
       <nav aria-label="Breadcrumb">
         <ol className="flex items-center gap-1.5 text-label-md font-semibold uppercase text-on-stage-variant">
           {items.map((c, i) => (

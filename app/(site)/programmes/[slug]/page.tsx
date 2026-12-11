@@ -73,12 +73,12 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
           <SmartImage image={p.flyer} sizes="50vw" decorative />
         </div>
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-stage/60 to-stage" aria-hidden="true" />
-        <div className="container-page grid gap-10 pt-28 pb-16 expanded:grid-cols-12 expanded:items-center expanded:pt-36 expanded:pb-24">
+        <div className="container-page hero-top grid gap-10 pb-16 expanded:grid-cols-12 expanded:items-center expanded:pb-24">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-[420px] overflow-hidden rounded-xl shadow-elev-5 expanded:col-span-5" data-hero-item>
             <SmartImage image={p.flyer} sizes="(min-width: 840px) 420px, 90vw" priority fallbackLabel={p.kind} />
           </div>
           <div className="flex flex-col items-start gap-6 expanded:col-span-7">
-            <Crumbs items={[{ label: 'Programmes', href: '/programmes' }, { label: p.kind, current: true }]} />
+            <Crumbs back={false} items={[{ label: 'Programmes', href: '/programmes' }, { label: p.kind, current: true }]} />
             <div className="flex flex-wrap gap-2" data-hero-item>
               <StatusChip kind="stage">{past ? 'Past programme' : 'Upcoming'}</StatusChip>
               {p.placeholder && <StatusChip kind="stage-dashed">Sample</StatusChip>}

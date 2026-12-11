@@ -36,7 +36,7 @@ function previousIsOnSite() {
 }
 
 /**
- * "Back" on every page except Home and the Studio. Goes back in history when the previous page is on this
+ * "Back" on every page except Home, the backoffice Overview and the Studio. Goes back in history when the previous page is on this
  * site, otherwise to the parent page. No border, fill or shadow; readable on light and stage sections:
  * `tone` is the background it's placed on, and it re-checks what is actually underneath after each navigation.
  */
@@ -57,7 +57,8 @@ export function BackButton({ tone = 'light', className }: { tone?: 'light' | 'st
     if (under) setOn(under.closest('.theme-stage') ? 'stage' : 'light');
   }, [pathname]);
 
-  if (pathname === '/' || pathname.startsWith('/studio')) return null;
+  // Home pages: the site's and the backoffice Overview (the admin home).
+  if (pathname === '/' || pathname === '/backoffice' || pathname.startsWith('/studio')) return null;
 
   return (
     <button
