@@ -61,17 +61,18 @@ export function ordinal(n: number) {
   return `${n}${suffix}`;
 }
 
-/** Two letters for an avatar: first and last name, skipping titles ("Prof. Ada Obi" → "AO"). */
+/** Titles that are never part of a name ("Prof.", "Dr", "Rev.", "Pastor", "Apostle", …). */
+const TITLES = /^(prof|professor|dr|doctor|rev|revd|reverend|ven|venerable|pastor|pst|apostle|bishop|evangelist|evang|mr|mrs|miss|ms|engr|bro|sis)$/i;
+
+/** One letter for an avatar: the surname's initial, skipping titles ("Prof. E. O. Laseinde" → "L"). */
 export function initials(fullName: string) {
   const words = fullName
     .replace(/\(.*?\)/g, ' ')
     .split(/\s+/)
     .map((w) => w.replace(/[^\p{L}'-]/gu, ''))
-    .filter((w) => w && !/^(prof|dr|rev|ven|venerable|pastor|mr|mrs|miss|ms|engr|bro|sis)$/i.test(w));
+    .filter((w) => w && !TITLES.test(w));
   if (!words.length) return '?';
-  const first = words[0][0];
-  const last = words.length > 1 ? words[words.length - 1][0] : '';
-  return (first + last).toUpperCase();
+  return words[words.length - 1][0].toUpperCase();
 }
 
 /** Same person in the same office? Case, spacing and punctuation don't matter. */

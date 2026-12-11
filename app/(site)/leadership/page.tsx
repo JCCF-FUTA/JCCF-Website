@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getLeaders } from '@/lib/data';
+import { initials } from '@/lib/leadership/offices';
 import { getCurrentLeadership } from '@/lib/lists/public';
 import { ordinal } from '@/lib/lists/sessions';
 import { ExecutiveCard } from '@/components/leadership/ExecutiveCard';
@@ -78,7 +79,7 @@ export default async function LeadershipPage() {
               {advisers.map((a) => (
                 <li key={a.name} className="flex items-center gap-4 rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
                   <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-container font-display text-title-lg text-on-primary-container" aria-hidden="true">
-                    {a.name.replace(/^(Prof\.|Dr\.?|\(Mrs\)|Venerable|Ven\.|Rev\.|\s)+/gi, '').slice(0, 1)}
+                    {initials(a.name)}
                   </span>
                   <div>
                     <p className="text-title-md font-semibold">{a.name}</p>

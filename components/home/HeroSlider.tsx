@@ -13,8 +13,7 @@ export type HeroSlide = { label: string; content: React.ReactNode };
  * at least 30% of the hero is on screen and the tab is visible, and it holds while a mouse is over it or
  * something inside has focus (a tapped button keeps focus, so after a manual move it stays put until the
  * visitor taps elsewhere), so a slide never changes under someone typing in the search or about to click.
- * The buttons sit under the header on phones, where the slide's text is bottom-aligned, and at the bottom
- * right on wide screens. While it is held, slide changes are announced politely. With reduced motion slides
+ * The buttons sit in a row below the slide's buttons on phones, and at the bottom right on wide screens. While it is held, slide changes are announced politely. With reduced motion slides
  * swap without the fade. Hidden slides are inert, so their links and fields can't be reached by Tab or a
  * screen reader.
  */
@@ -78,8 +77,10 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
       </div>
 
       {n > 1 && (
-        <div className="pointer-events-none absolute inset-x-0 top-20 z-20 expanded:top-auto expanded:bottom-5">
-          <div className="container-page flex justify-end gap-2">
+        // Phones: a row of their own below the slide's buttons and search, so they never sit on the headline.
+        // Wide screens: over the slide, bottom right.
+        <div className="relative z-20 pb-6 expanded:pointer-events-none expanded:absolute expanded:inset-x-0 expanded:bottom-5 expanded:pb-0">
+          <div className="container-page flex gap-2 expanded:justify-end">
             {([[-1, 'arrow_back', 'Previous slide'], [1, 'arrow_forward', 'Next slide']] as const).map(([step, icon, name]) => (
               <button
                 key={step}

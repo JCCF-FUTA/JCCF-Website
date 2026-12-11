@@ -32,8 +32,9 @@ export function Pillars({ headingLevel = 'h2' }: { headingLevel?: 'h2' | 'h3' })
           <h3 className="mb-5 text-title-lg font-semibold">Our mission</h3>
           <Carousel label="Our mission" autoPlay={3500} trackClassName="auto-cols-[78%] medium:auto-cols-[42%] expanded:auto-cols-[280px]">
             {MISSION.map((m, i) => (
-              <li key={m.title} className="relative min-h-60 overflow-hidden rounded-xl bg-stage-container expanded:min-h-80">
-                <div className="relative flex h-full flex-col justify-between gap-8 p-5 medium:p-6">
+              // Sized by its content; the track stretches every card in the row to the tallest one.
+              <li key={m.title} className="relative overflow-hidden rounded-xl bg-stage-container">
+                <div className="relative flex h-full flex-col gap-3 p-5 medium:p-6">
                   {/* The constitution lists the mission as i–vii, so the numbers are a real sequence. */}
                   <span className="font-display text-display-sm text-on-stage-variant tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                   <div>

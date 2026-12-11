@@ -19,7 +19,10 @@ test('offices sort in the constitution’s order, matched loosely and by other n
 
 test('ordinals, initials and member matching', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 29].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '29th']);
-  assert.equal(initials('Prof. Ada Ngozi Obi'), 'AO');
+  assert.equal(initials('Prof. Ada Ngozi Obi'), 'O');
+  assert.equal(initials('Prof. E. O. Laseinde'), 'L', 'the surname, skipping the title and initials');
+  for (const t of ['Prof.', 'Dr', 'Rev.', 'Mrs', 'Mr', 'Pastor', 'Apostle', 'Bishop']) assert.equal(initials(`${t} Tolu Ade`), 'A', t);
+  assert.equal(initials('Pastor (Dr.) A. B. Name'), 'N');
   assert.equal(initials('Olayinka'), 'O');
   assert.equal(initials(''), '?');
   assert.equal(memberKey('Household President', 'Ada  OBI'), memberKey('president', 'ada obi'));

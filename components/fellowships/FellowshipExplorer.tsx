@@ -31,7 +31,8 @@ export function FellowshipExplorer({ fellowships }: { fellowships: Fellowship[] 
 
   return (
     <>
-      <div className="sticky top-20 z-30 -mt-10 mb-8 expanded:top-[5.25rem]">
+      {/* Sticky from 600px only: on phones a stuck bar covers the cards while scrolling. */}
+      <div className="relative z-30 -mt-10 mb-8 medium:sticky medium:top-20 expanded:top-[5.25rem]">
         <FinderBar values={v} onChange={setV} />
       </div>
 
