@@ -1,6 +1,7 @@
 import 'server-only';
 import { after, NextResponse } from 'next/server';
-import { verifyTurnstile } from './turnstile';
+import { overFormLimit, RATE_LIMITED } from './rate-limit';
+import { checkTurnstile } from './turnstile';
 import { supabaseAdmin } from './supabase/admin';
 
 export const ok = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...extra });
@@ -23,7 +24,7 @@ export { isEmail, isPhone } from './validate';
 export const errorKind = (e: unknown) => (e instanceof Error ? e.name : typeof e);
 
 /**
- * Shared steps for every public form: Turnstile check, then insert with the service role.
+ * Shared steps for every public form: Turnstile check, per-connection limit, then insert with the service role.
  * Supabase is always written FIRST. Follow-up work (staff alerts, Brevo, confirmation emails) runs
  * after the response through `after`, so a slow or failing email service never loses a submission
  * or delays the reply.
@@ -48,10 +49,12 @@ export async function storeSubmission(
   } = {},
 ) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  if (!(await verifyTurnstile(typeof token === 'string' ? token : null, ip))) {
-    return fail('Please complete the spam check and try again.', 400);
-  }
+  // 1. Spam check, on the server, before anything is saved or sent (fails closed: lib/turnstile.ts).
+  const human = await checkTurnstile(token, ip);
+  if (!human.ok) return fail(human.error, human.status);
+  // 2. At most 5 from one connection in 10 minutes, per form (lib/rate-limit.ts).
   const db = supabaseAdmin();
+  if (await overFormLimit(db, table, ip)) return fail(RATE_LIMITED, 429);
   if (!db) {
     if (process.env.NODE_ENV !== 'production') {
       console.info(`[dev] Supabase not configured: a row for ${table} was not saved (contents not logged).`);

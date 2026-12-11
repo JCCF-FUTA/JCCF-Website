@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { turnstileEnabled } from './Turnstile';
 
 export type SubmitState = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -12,6 +13,13 @@ export function useSubmit<T extends Record<string, unknown>>(url: string) {
   const [resetKey, setResetKey] = useState(0);
 
   async function submit(body: T) {
+    // Forms with a spam check send `token`. Until Cloudflare has given one, don't send a request the
+    // server will refuse; say what's happening instead.
+    if (turnstileEnabled && 'token' in body && !body.token) {
+      setError('One moment: the spam check is still running. Try again in a few seconds.');
+      setState('error');
+      return null;
+    }
     setState('submitting');
     setError(null);
     setFieldErrors({});
