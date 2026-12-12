@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   getFeaturedProgramme, getFellowshipCount, getGiveSettings, getLeaders, getPosts, getSiteSettings, getUpcomingProgrammes,
@@ -29,6 +30,12 @@ import { StatusChip } from '@/components/ui/Chip';
 
 export const revalidate = 300;
 
+/** The full title on the home page only (other pages: "Page · JCCF FUTA"), and its www canonical. */
+export const metadata: Metadata = {
+  title: { absolute: SITE.title },
+  alternates: { canonical: '/' },
+};
+
 /**
  * Home. Purpose (ANTI-SLOP Part B): help a FUTA student find a fellowship.
  * Second: see the next programme and watch live. Third: give.
@@ -56,22 +63,35 @@ export default async function HomePage() {
     : leaders.find((l) => l.group === 'executive' && l.order === 1);
   const announcement = posts.find((p) => p.category === 'news' && new Date(p.date).getTime() <= now);
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: SITE.fullName,
-    alternateName: 'JCCF FUTA',
-    url: SITE.url,
-    logo: `${SITE.url}/brand/jccf-logo.png`,
-    slogan: SITE.motto,
-    foundingDate: '1997',
-    sameAs: Object.values(settings.socials).filter(Boolean),
-    parentOrganization: { '@type': 'CollegeOrUniversity', name: SITE.institution },
-  };
+  // For Google's results: the site name ("JCCF FUTA") and the organisation behind it, with a square logo.
+  const socials = settings.socials;
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE.name,
+      alternateName: ['Joint Christian Campus Fellowship, FUTA', 'JCCF'],
+      url: `${SITE.url}/`,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'Joint Christian Campus Fellowship, FUTA',
+      alternateName: SITE.name,
+      url: `${SITE.url}/`,
+      logo: `${SITE.url}/icon-512.png`,
+      slogan: SITE.motto,
+      foundingDate: '1997',
+      sameAs: [socials.instagram, socials.facebook, socials.youtube, socials.telegram].filter(Boolean),
+      parentOrganization: { '@type': 'CollegeOrUniversity', name: SITE.institution },
+    },
+  ];
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {jsonLd.map((d) => (
+        <script key={d['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d).replace(/</g, '\\u003c') }} />
+      ))}
 
       <Hero programme={featured} live={live} now={now} fellowshipCount={fellowshipCount} />
 

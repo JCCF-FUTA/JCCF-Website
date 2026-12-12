@@ -25,9 +25,17 @@ export const metadata: Metadata = {
   title: { default: SITE.title, template: `%s · ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
+  // Plain files in public/ with fixed URLs (no hashes), so Google's favicon crawler always finds them.
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/icon.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: [{ url: '/apple-icon.png' }],
+  },
   openGraph: {
     type: 'website',
-    siteName: SITE.title,
+    siteName: SITE.name,
     locale: 'en_NG',
     title: SITE.title,
     description: SITE.description,
