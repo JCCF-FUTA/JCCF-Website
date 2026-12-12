@@ -74,7 +74,7 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
           </Button>
         )}
       </div>
-      <Turnstile onToken={setToken} resetKey={resetKey} />
+      <Turnstile action="newsletter" onToken={setToken} resetKey={resetKey} />
       {error && (
         <p id={`nl-${source}-err`} role="alert" className={cn('mt-2 px-5 text-body-sm', tone === 'stage' && 'text-stage-accent-text', tone === 'deep' && 'font-semibold text-primary-container', tone === 'light' && 'text-error')}>
           {error}

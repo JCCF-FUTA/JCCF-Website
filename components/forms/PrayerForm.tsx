@@ -44,7 +44,7 @@ export function PrayerForm() {
       </div>
       <TextArea label="Your prayer request" required rows={6} maxLength={2000} value={request} onChange={(e) => setRequest(e.target.value)} error={fieldErrors.request} />
       <Checkbox label="You may contact me" description="A member of the prayer team may reach out to pray with you." checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
-      <Turnstile onToken={setToken} resetKey={resetKey} />
+      <Turnstile action="prayer" onToken={setToken} resetKey={resetKey} />
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex flex-col gap-4 medium:flex-row medium:items-center medium:justify-between">
         <PrivacyNote>Prayer requests are read only in the Household’s private backoffice. They are never published or emailed.</PrivacyNote>

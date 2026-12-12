@@ -18,6 +18,9 @@ const env = process.env as Record<string, string | undefined>;
 const NODE_ENV = env.NODE_ENV;
 let siteverify: { calls: number; answer: () => Promise<Response> };
 let ipSeq = 0;
+/** The action of the form being sent: what Cloudflare reports back for a token solved on it. */
+let currentAction = '';
+const solved = (extra: Record<string, unknown> = {}) => Response.json({ success: true, action: currentAction, hostname: 'www.jccffuta.org', ...extra });
 const freshIp = () => `203.0.113.${++ipSeq}`;
 
 before(async () => {
@@ -26,7 +29,8 @@ before(async () => {
 });
 beforeEach(() => {
   env.TURNSTILE_SECRET_KEY = 'test-secret';
-  siteverify = { calls: 0, answer: async () => Response.json({ success: true }) };
+  delete env.TURNSTILE_HOSTNAMES;
+  siteverify = { calls: 0, answer: async () => solved() };
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     if (String(url).includes('challenges.cloudflare.com/turnstile/v0/siteverify')) {
       siteverify.calls++;
@@ -43,13 +47,14 @@ afterEach(() => {
 });
 
 const FORMS = {
-  contact: { post: contact, table: 'contact_messages', body: { name: 'Ada', email: 'ada@example.com', message: 'Hello there' } },
-  prayer: { post: prayer, table: 'prayer_requests', body: { request: 'Please pray for my exams' } },
-  newsletter: { post: newsletter, table: 'newsletter_subscribers', body: { email: 'sub@example.com' } },
+  contact: { post: contact, table: 'contact_messages', action: 'contact', body: { name: 'Ada', email: 'ada@example.com', message: 'Hello there' } },
+  prayer: { post: prayer, table: 'prayer_requests', action: 'prayer', body: { request: 'Please pray for my exams' } },
+  newsletter: { post: newsletter, table: 'newsletter_subscribers', action: 'newsletter', body: { email: 'sub@example.com' } },
 } as const;
 
 async function send(form: keyof typeof FORMS, extra: Record<string, unknown> = {}, ip = freshIp()) {
   const f = FORMS[form];
+  currentAction = f.action;
   const res = await f.post(new Request(`http://localhost/api/${form}`, {
     method: 'POST', headers: { 'x-forwarded-for': ip }, body: JSON.stringify({ ...f.body, ...extra }),
   }));
@@ -91,6 +96,25 @@ test('a good token: saved', async () => {
   assert.equal(await rows('contact_messages'), 1);
   assert.equal(await rows('prayer_requests'), 1);
   assert.equal(await rows('newsletter_subscribers'), 1);
+});
+
+test('a token solved on another form, or on another site, is refused', async () => {
+  const before = await counts();
+  siteverify.answer = async () => solved({ action: 'newsletter' });
+  const wrongForm = await send('contact', { token: 'from-the-newsletter-box' });
+  assert.equal(wrongForm.status, 400);
+  assert.equal(wrongForm.body.error, 'The spam check didn’t go through. Please try again.');
+
+  siteverify.answer = async () => solved({ hostname: 'evil.example' });
+  assert.equal((await send('prayer', { token: 'elsewhere' })).status, 400);
+  assert.deepEqual(await counts(), before);
+
+  // A preview deployment lists its own hostname; then the live one no longer counts.
+  env.TURNSTILE_HOSTNAMES = 'preview.example.vercel.app';
+  siteverify.answer = async () => solved({ hostname: 'preview.example.vercel.app' });
+  assert.equal((await send('prayer', { token: 'preview' })).status, 200);
+  siteverify.answer = async () => solved();
+  assert.equal((await send('prayer', { token: 'live' })).status, 400);
 });
 
 test('fails closed: no secret in production, or Cloudflare unreachable, refuses and saves nothing', async () => {

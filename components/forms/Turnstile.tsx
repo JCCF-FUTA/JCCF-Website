@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { useEffect, useRef } from 'react';
+import { TURNSTILE_SITE_KEY, type TurnstileAction } from '@/lib/turnstile-config';
 
 declare global {
   interface Window {
@@ -13,13 +14,15 @@ declare global {
   }
 }
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const SITE_KEY = TURNSTILE_SITE_KEY;
 
 /**
- * Cloudflare Turnstile (invisible/managed). Renders nothing when no site key is configured.
+ * Cloudflare Turnstile (invisible/managed). Renders nothing when no site key is configured (local development).
  * Loaded only on pages with a form (DESIGN §14: no third-party script on first paint elsewhere).
+ * `action` names the form; the server checks Cloudflare reports the same one (lib/turnstile.ts).
+ * Tokens are single-use: the form bumps `resetKey` after each submission to get a fresh one.
  */
-export function Turnstile({ onToken, resetKey }: { onToken: (token: string | null) => void; resetKey?: number }) {
+export function Turnstile({ action, onToken, resetKey }: { action: TurnstileAction; onToken: (token: string | null) => void; resetKey?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | undefined>(undefined);
 
@@ -27,6 +30,7 @@ export function Turnstile({ onToken, resetKey }: { onToken: (token: string | nul
     if (!SITE_KEY || !ref.current || !window.turnstile || id.current) return;
     id.current = window.turnstile.render(ref.current, {
       sitekey: SITE_KEY,
+      action,
       size: 'flexible',
       appearance: 'interaction-only',
       callback: (t: string) => onToken(t),
@@ -45,7 +49,9 @@ export function Turnstile({ onToken, resetKey }: { onToken: (token: string | nul
   }, []);
 
   useEffect(() => {
-    if (resetKey && id.current) window.turnstile?.reset(id.current);
+    if (!resetKey || !id.current) return;
+    onToken(null); // the old token is spent; wait for the new one
+    window.turnstile?.reset(id.current);
   }, [resetKey]);
 
   if (!SITE_KEY) return null;

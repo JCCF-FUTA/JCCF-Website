@@ -2,6 +2,7 @@ import 'server-only';
 import { after, NextResponse } from 'next/server';
 import { overFormLimit, RATE_LIMITED } from './rate-limit';
 import { checkTurnstile } from './turnstile';
+import { TURNSTILE_ACTIONS } from './turnstile-config';
 import { supabaseAdmin } from './supabase/admin';
 
 export const ok = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...extra });
@@ -50,7 +51,7 @@ export async function storeSubmission(
 ) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
   // 1. Spam check, on the server, before anything is saved or sent (fails closed: lib/turnstile.ts).
-  const human = await checkTurnstile(token, ip);
+  const human = await checkTurnstile(token, ip, TURNSTILE_ACTIONS[table as keyof typeof TURNSTILE_ACTIONS]);
   if (!human.ok) return fail(human.error, human.status);
   // 2. At most 5 from one connection in 10 minutes, per form (lib/rate-limit.ts).
   const db = supabaseAdmin();

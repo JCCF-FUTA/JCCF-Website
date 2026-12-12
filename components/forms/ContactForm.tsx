@@ -111,7 +111,7 @@ function Form({ preset }: { preset: Preset }) {
 
       <TextField label="Subject" maxLength={120} value={v.subject} onChange={set('subject')} error={fieldErrors.subject} />
       <TextArea label="Message" required rows={6} maxLength={3000} value={v.message} onChange={set('message')} error={fieldErrors.message} />
-      <Turnstile onToken={setToken} resetKey={resetKey} />
+      <Turnstile action="contact" onToken={setToken} resetKey={resetKey} />
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex flex-col gap-4 medium:flex-row medium:items-center medium:justify-between">
         <PrivacyNote>Read only by the JCCF FUTA executives. We never share your details.</PrivacyNote>

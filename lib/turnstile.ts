@@ -1,4 +1,5 @@
 import 'server-only';
+import { TURNSTILE_HOSTNAMES } from './turnstile-config';
 
 /**
  * Cloudflare Turnstile, checked on the server with siteverify before any public form saves or emails
@@ -7,6 +8,7 @@ import 'server-only';
  * Fails closed: in production a missing TURNSTILE_SECRET_KEY refuses every submission (and says so in the
  * logs), and so does a token Cloudflare can't confirm. Only local development and tests, where there is
  * no key, skip the check, so forms can be tried without Cloudflare.
+ * A token only counts for the form it was solved on (its action) and on our own site (its hostname).
  * The token itself is never logged.
  */
 
@@ -21,7 +23,13 @@ export const TURNSTILE_MESSAGES = {
   unreachable: 'We couldn’t run the spam check just now. Please try again in a minute.',
 } as const;
 
-export async function checkTurnstile(token: unknown, ip?: string | null): Promise<TurnstileCheck> {
+/** Hostnames a token may come from: TURNSTILE_HOSTNAMES if set, else the live site's. */
+function allowedHostnames() {
+  const set = (process.env.TURNSTILE_HOSTNAMES ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return set.length ? set : TURNSTILE_HOSTNAMES;
+}
+
+export async function checkTurnstile(token: unknown, ip?: string | null, action?: string): Promise<TurnstileCheck> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
@@ -38,8 +46,19 @@ export async function checkTurnstile(token: unknown, ip?: string | null): Promis
     const body = new URLSearchParams({ secret, response: token });
     if (ip) body.set('remoteip', ip);
     const res = await fetch(SITEVERIFY, { method: 'POST', body, signal: AbortSignal.timeout(10_000), cache: 'no-store' });
-    const data = (await res.json().catch(() => ({}))) as { success?: boolean; 'error-codes'?: string[] };
-    if (data.success === true) return { ok: true };
+    const data = (await res.json().catch(() => ({}))) as { success?: boolean; 'error-codes'?: string[]; action?: string; hostname?: string };
+    if (data.success === true) {
+      // Solved, but on another form or another site: not valid here.
+      if (action && data.action !== action) {
+        console.warn(`[turnstile] token was for another form (expected "${action}").`);
+        return { ok: false, status: 400, error: TURNSTILE_MESSAGES.invalid };
+      }
+      if (!allowedHostnames().includes(String(data.hostname ?? '').toLowerCase())) {
+        console.warn('[turnstile] token was solved on a hostname that is not ours (see TURNSTILE_HOSTNAMES).');
+        return { ok: false, status: 400, error: TURNSTILE_MESSAGES.invalid };
+      }
+      return { ok: true };
+    }
     const codes = (data['error-codes'] ?? []).filter((c) => /^[a-z-]{1,40}$/.test(c));
     if (codes.some((c) => c === 'invalid-input-secret' || c === 'missing-input-secret')) {
       console.error('[turnstile] Cloudflare rejected TURNSTILE_SECRET_KEY: check it matches the site key’s widget.');

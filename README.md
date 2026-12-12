@@ -26,7 +26,7 @@ npm run dev                  # http://localhost:3000
 | Sanity | Pages use the seed content in `lib/content/seed.ts` (from the constitution). `/studio` shows setup instructions. |
 | Supabase | In development, forms succeed and log to the terminal (prayer text is never logged). **In production they refuse with a friendly message**, so nothing a student sends is silently lost. |
 | YouTube API key | Sermons come from the channel’s public RSS feed (latest 15 videos). Playlists/series and automatic live detection need the key. |
-| Turnstile | In development, forms work without the spam check. **In production every form refuses submissions** (and the logs say why) until both Turnstile keys are set. |
+| Turnstile | In development, forms work without the spam check. **In production every form refuses submissions** (and the logs say why) until `TURNSTILE_SECRET_KEY` is set in Vercel; the site key is in the code. |
 | Resend / Brevo | Forms still save to Supabase; no alert or confirmation emails, and subscribers wait in `/backoffice/newsletters` until Brevo is connected. |
 
 Other scripts: `npm run build`, `npm run typecheck`, `npm test` (database and server tests: the real migrations in an in-memory Postgres, PGlite; no Supabase project, keys or network needed; `npm test -- import` runs only files with “import” in the name), `npm run theme -- "#FA0404"` (regenerate colours), `npm run icons` (rebuild the icon set after adding a name to `scripts/build-icons.mjs`).

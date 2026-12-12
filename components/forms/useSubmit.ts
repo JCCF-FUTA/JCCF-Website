@@ -34,6 +34,8 @@ export function useSubmit<T extends Record<string, unknown>>(url: string) {
         return null;
       }
       setState('success');
+      // Turnstile tokens are single-use: a second submission from this page needs a fresh one.
+      setResetKey((k) => k + 1);
       return data;
     } catch {
       setError('We couldn’t reach the server. Check your connection and try again.');
