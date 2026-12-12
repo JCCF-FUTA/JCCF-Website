@@ -20,7 +20,7 @@ export function NewsletterCard({
       <div className="flex flex-col gap-4 expanded:col-span-6">
         <h2 id={`newsletter-${source}`} className="type-headline text-headline-lg text-white">Subscribe to our newsletter</h2>
         <p className="max-w-[46ch] text-body-lg text-white/85">
-          Household programme dates, announcements and devotionals in your inbox. Programme reminders, news and the occasional devotional. Unsubscribe any time.
+          Programme reminders, news and the occasional devotional, straight to your inbox. Unsubscribe any time.
         </p>
       </div>
       <div className="expanded:col-span-6 expanded:col-start-7">

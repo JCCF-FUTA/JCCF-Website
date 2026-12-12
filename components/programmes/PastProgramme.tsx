@@ -111,7 +111,7 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
             {/* Notify me: the site's sign-up, tagged with the series, Turnstile included. */}
             <div className="flex flex-col gap-4 rounded-2xl bg-surface-container p-6 expanded:sticky expanded:top-24">
               <h2 className="text-title-lg font-semibold">Notify me about the next {series === 'other' ? 'programme' : s.full}</h2>
-              <p className="text-body-md text-on-surface-variant">Get the date, theme and flyer by email as soon as they’re out. Programme reminders, news and the occasional devotional. Unsubscribe any time.</p>
+              <p className="text-body-md text-on-surface-variant">Programme reminders, news and the occasional devotional, straight to your inbox. Unsubscribe any time.</p>
               <NewsletterForm source={`next-${series}`} stacked />
             </div>
           </aside>
