@@ -96,8 +96,21 @@ const second = (date) => new Date(Math.floor(new Date(date).getTime() / 1000) * 
 console.log(`${APPLY ? 'Applying' : 'Dry run (nothing is changed)'}: Brevo events from the last ${DAYS} days.\n`);
 
 // What's already in the database.
-const recipients = new Set((await all(() => db.from('campaign_recipients').select('brevo_message_id').not('brevo_message_id', 'is', null))).map((r) => bare(r.brevo_message_id)));
-const stored = new Set((await all(() => db.from('email_events').select('brevo_message_id, event, occurred_at, link'))).map((e) => `${bare(e.brevo_message_id)}|${e.event}|${new Date(e.occurred_at).toISOString()}|${e.link ?? ''}`));
+const recipientRows = await all(() => db.from('campaign_recipients').select('brevo_message_id, campaign_id').not('brevo_message_id', 'is', null));
+const campaignOf = new Map(recipientRows.map((r) => [bare(r.brevo_message_id), r.campaign_id]));
+const subjects = new Map((await all(() => db.from('campaigns').select('id, subject'))).map((c) => [c.id, c.subject || '(no subject)']));
+/**
+ * Events already stored, by message + event + link → the seconds they happened. The webhook and the API can
+ * disagree by a second on the same event, so anything within 2 seconds counts as stored: running this again,
+ * or after the webhook caught an event, never counts it twice.
+ */
+const stored = new Map();
+for (const e of await all(() => db.from('email_events').select('brevo_message_id, event, occurred_at, link'))) {
+  const k = `${bare(e.brevo_message_id)}|${e.event}|${e.link ?? ''}`;
+  if (!stored.has(k)) stored.set(k, []);
+  stored.get(k).push(new Date(e.occurred_at).getTime() / 1000);
+}
+const isStored = (mid, event, link, at) => (stored.get(`${mid}|${event}|${link ?? ''}`) ?? []).some((t) => Math.abs(t - new Date(at).getTime() / 1000) <= 2);
 
 const rows = [];
 for (const [apiName, event] of Object.entries(EVENTS)) {
@@ -111,6 +124,16 @@ rows.sort((a, b) => new Date(a.date) - new Date(b.date));
 
 const tally = {};
 const count = (event, k) => { tally[event] ??= { 'in Brevo': 0, 'already stored': 0, 'to add': 0, 'not one of our newsletters': 0, test: 0, added: 0 }; tally[event][k]++; };
+/** What would be (or was) added, per newsletter. */
+const COLUMNS = { delivered: 'delivered', opened: 'opens', proxy_open: 'opens', click: 'clicks', hard_bounce: 'hard bounces', invalid_email: 'hard bounces', soft_bounce: 'soft bounces', deferred: 'deferred', blocked: 'blocked', spam: 'spam', error: 'errors', request: 'sent' };
+const perNewsletter = {};
+const countNewsletter = (campaign, event) => {
+  const name = campaign ? `${subjects.get(campaign) ?? 'Deleted newsletter'} (${campaign.slice(0, 8)})` : 'Test sends';
+  perNewsletter[name] ??= {};
+  const col = COLUMNS[event] ?? event;
+  perNewsletter[name][col] = (perNewsletter[name][col] ?? 0) + 1;
+};
+const oldest = {};
 let failed = 0;
 for (const e of rows) {
   const event = e._event;
@@ -121,11 +144,12 @@ for (const e of rows) {
   const isTest = tags.includes('test');
   const campaign = isTest ? null : tags.map((t) => CAMPAIGN_TAG.exec(t)?.[1]).find(Boolean) ?? null;
   count(event, 'in Brevo');
-  if (stored.has(`${mid}|${event}|${at}|${link ?? ''}`)) { count(event, 'already stored'); continue; }
+  if (!oldest[event] || e.date < oldest[event]) oldest[event] = e.date;
+  if (isStored(mid, event, link, at)) { count(event, 'already stored'); continue; }
   if (isTest) count(event, 'test');
-  else if (!recipients.has(mid) && !campaign) { count(event, 'not one of our newsletters'); continue; }
+  else if (!campaignOf.has(mid) && !campaign) { count(event, 'not one of our newsletters'); continue; }
   count(event, 'to add');
-  if (!APPLY) continue;
+  if (!APPLY) { countNewsletter(isTest ? null : campaignOf.get(mid) ?? campaign, event); continue; }
   const { data, error } = await db.rpc('newsletter_record_event', {
     p_message_id: mid,
     p_email: typeof e.email === 'string' ? e.email.toLowerCase().slice(0, 254) : null,
@@ -137,10 +161,18 @@ for (const e of rows) {
     p_payload: { source: 'brevo-api-backfill', event: e.event, date: e.date, 'message-id': e.messageId, tag: e.tag ?? null, link },
   });
   if (error) { failed++; if (failed <= 3) console.error(`Couldn’t store a ${event} event: ${error.message}`); continue; }
-  if (data !== 'duplicate') count(event, 'added');
+  if (data !== 'duplicate') { count(event, 'added'); countNewsletter(isTest ? null : campaignOf.get(mid) ?? campaign, event); }
 }
 
+const first = Object.values(oldest).sort()[0];
+console.log(first
+  ? `Brevo still has events back to ${new Date(first).toISOString().slice(0, 16).replace('T', ' ')} UTC (asked for the last ${DAYS} days).`
+  : `Brevo returned no events for the last ${DAYS} days.`);
+console.table(Object.fromEntries(Object.entries(oldest).map(([k, v]) => [k, { 'oldest event (UTC)': new Date(v).toISOString().slice(0, 16).replace('T', ' ') }])));
+console.log('By event type:');
 console.table(tally);
+console.log(APPLY ? 'Added, per newsletter:' : 'Would be added, per newsletter:');
+console.table(perNewsletter);
 if (!APPLY) {
   console.log('\nNothing was changed. To add these, run: npm run backfill:brevo -- --apply');
 } else {
