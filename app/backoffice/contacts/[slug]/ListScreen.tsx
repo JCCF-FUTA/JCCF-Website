@@ -10,6 +10,7 @@ import { cell, exportColumns } from '@/lib/lists/templates';
 import { DeleteDialog, RemoveDialog } from '../Danger';
 import { copyEntriesToAlumni, noteListExport, type ActionResult } from '../list-actions';
 import { closeModal, Modal } from '../Modal';
+import { BulkChangeDialog } from './BulkChange';
 import { EntryDialog, type EntryMode } from './EntryDialog';
 import { ExportDialog } from './ExportDialog';
 import { MembersTable } from './MembersTable';
@@ -55,6 +56,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
   const [entry, setEntry] = useState<EntryMode | null>(null);
   const [exporting, setExporting] = useState<'household' | 'csv' | null>(null);
   const [danger, setDanger] = useState<'remove' | 'delete' | null>(null);
+  const [bulk, setBulk] = useState(false);
   const [snack, setSnack] = useState<Snack | null>(null);
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -86,6 +88,8 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
   }), [o, members, selected, say]);
 
   const chosen = members.filter((m) => selected.has(m.id));
+  // “Change selected” needs something a whole group can share: a session, fellowship, position or current/past.
+  const canBulk = o.rule.usesSession || o.rule.usesFellowship || (o.rule.usesPosition && !o.rule.fixedPosition) || !!o.rule.ownCurrentFlag;
   const n = chosen.length;
 
   function copyToAlumni() {
@@ -142,6 +146,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
           <div role="region" aria-label="Selected people"
             className="sticky bottom-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgb(0_0_0/0.08)] medium:mx-0 medium:rounded-2xl medium:border medium:pb-3">
             <span className="mr-auto text-body-lg" aria-live="polite"><strong className="tabular-nums">{n}</strong> selected</span>
+            {canBulk && <button type="button" onClick={() => setBulk(true)} className={barButton}><Icon name="edit" size={20} /> Change selected</button>}
             <button type="button" onClick={() => setDanger('remove')} className={barButton}><Icon name="person_remove" size={20} /> Remove from this list</button>
             <button type="button" onClick={() => setDanger('delete')} className={cn(barButton, 'border-error text-error')}><Icon name="delete" size={20} /> Delete person completely</button>
             <button type="button" onClick={() => setExporting('csv')} className={barButton}><Icon name="download" size={20} /> Export CSV</button>
@@ -169,6 +174,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
       )}
 
       {entry && <EntryDialog o={o} mode={entry} onClose={() => setEntry(null)} onSaved={(text) => say({ tone: 'ok', text })} />}
+      {bulk && <BulkChangeDialog o={o} chosen={chosen} onClose={() => setBulk(false)} say={say} onDone={() => setSelected(new Set())} />}
       {danger === 'remove' && (
         <RemoveDialog entries={chosen.map((m) => ({ id: m.id, label: entryLabel(m, o.slug) }))} listName={o.listName}
           onPublic={PUBLIC.has(o.slug) ? chosen.filter((m) => m.isCurrent).length : 0}

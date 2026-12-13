@@ -18,8 +18,17 @@ type Col = { key: string; label: string; show: (m: Member) => React.ReactNode; s
 
 const newest = (a: Member, b: Member) => (b.generation ?? -1) - (a.generation ?? -1) || by(b.session, a.session);
 
+/** An empty email or phone: a quiet button that opens Change to fill it in. */
+function AddDetail({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="state-layer -mx-2 -my-1 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-primary">
+      <Icon name="add" size={16} /> {label}
+    </button>
+  );
+}
+
 /** The columns a list shows, after the name: what its people are on it for. */
-function columns(o: ScreenOptions): Col[] {
+function columns(o: ScreenOptions, edit: (m: Member) => void): Col[] {
   const s = o.slug;
   const c: Col[] = [];
   if (s === 'household-executives') c.push({ key: 'office', label: 'Office', show: (m) => m.office ?? m.position ?? dash, sort: (a, b) => a.officeOrder - b.officeOrder });
@@ -27,8 +36,8 @@ function columns(o: ScreenOptions): Col[] {
   if (o.rule.usesPosition) c.push({ key: 'position', label: s === 'alumni' ? 'Position held' : 'Position', show: (m) => m.position ?? dash, sort: (a, b) => by(a.position, b.position) });
   if (o.rule.usesFellowship) c.push({ key: 'fellowship', label: 'Fellowship', show: (m) => m.fellowship ?? dash, sort: (a, b) => by(a.fellowship, b.fellowship) });
   if (o.rule.usesSession) c.push({ key: 'session', label: 'Session', show: (m) => m.session ?? <span className="text-on-surface-variant">No session</span>, sort: newest, wrap: false });
-  c.push({ key: 'email', label: 'Email', show: (m) => m.email ?? dash, sort: (a, b) => by(a.email, b.email), wrap: false });
-  c.push({ key: 'phone', label: 'Phone', show: (m) => m.phone ?? dash, sort: (a, b) => by(a.phone, b.phone), wrap: false });
+  c.push({ key: 'email', label: 'Email', show: (m) => m.email ?? <AddDetail label="Add email" onClick={() => edit(m)} />, sort: (a, b) => by(a.email, b.email), wrap: false });
+  c.push({ key: 'phone', label: 'Phone', show: (m) => m.phone ?? <AddDetail label="Add phone" onClick={() => edit(m)} />, sort: (a, b) => by(a.phone, b.phone), wrap: false });
   c.push({ key: 'birthday', label: 'Birthday', show: (m) => m.birthday || dash, sort: (a, b) => birthdayKey(a.birthdayDay, a.birthdayMonth) - birthdayKey(b.birthdayDay, b.birthdayMonth), wrap: false });
   c.push({ key: 'status', label: 'Status', show: (m) => <Status m={m} />, sort: (a, b) => Number(b.isCurrent) - Number(a.isCurrent) });
   return c;
@@ -52,8 +61,8 @@ const groupOf = (g: GroupBy, m: Member) => (g === 'position' ? m.position || 'No
  * URL). The header checkbox ticks this page; then “Select all N” ticks everyone who matches.
  */
 export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
-  const { o, members, selected, select } = useUI();
-  const cols = useMemo(() => columns(o), [o]);
+  const { o, members, selected, select, edit } = useUI();
+  const cols = useMemo(() => columns(o, edit), [o, edit]);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<'all' | 'current' | 'past'>('all');
   const [session, setSession] = useState('');

@@ -169,6 +169,50 @@ export async function changeEntry(sb: SupabaseClient, ctx: ListContext, actor: s
   return { ok: true, memberId, message: 'Saved.' };
 }
 
+/** What “Change selected” sets on every ticked entry. A field left out stays as each entry has it. */
+export type BulkChange = { sessionId?: string | null; fellowshipId?: string | null; position?: string | null; isCurrent?: boolean };
+export type BulkResult = { changed: number; unchanged: number; skipped: { name: string; why: string }[] };
+
+/**
+ * “Change selected”: the same change on many entries, each checked like a single change. Nobody is ever
+ * replaced: an entry whose new seat is taken (by someone not in the selection, or by another ticked person
+ * moved there first) is skipped and named, so the executive can settle it with Change.
+ */
+export async function changeEntries(sb: SupabaseClient, ctx: ListContext, actor: string, memberIds: string[], change: BulkChange): Promise<BulkResult> {
+  const out: BulkResult = { changed: 0, unchanged: 0, skipped: [] };
+  const rows: RawMember[] = [];
+  for (let i = 0; i < memberIds.length; i += 100) {
+    const { data, error } = await sb.from('contact_list_members').select(MEMBER_FIELDS).in('id', memberIds.slice(i, i + 100)).is('deleted_at', null);
+    if (error) throw new Error(error.message);
+    rows.push(...((data ?? []) as RawMember[]));
+  }
+  const names = new Map<string, string>();
+  const contacts = [...new Set(rows.map((r) => r.contact_id))];
+  for (let i = 0; i < contacts.length; i += 100) {
+    const { data } = await sb.from('contacts').select('id, full_name').in('id', contacts.slice(i, i + 100));
+    for (const c of data ?? []) names.set(c.id, c.full_name);
+  }
+  for (const m of rows) {
+    const input: EntryInput = {
+      sessionId: 'sessionId' in change ? change.sessionId : m.session_id,
+      fellowshipId: 'fellowshipId' in change ? change.fellowshipId : m.fellowship_id,
+      officeId: m.office_id,
+      unitId: m.unit_id,
+      position: 'position' in change ? change.position : m.position,
+      isCurrent: 'isCurrent' in change ? change.isCurrent : m.is_current,
+    };
+    const same = input.sessionId === m.session_id && input.fellowshipId === m.fellowship_id
+      && (input.position ?? null) === (m.position ?? null) && input.isCurrent === m.is_current;
+    if (same) { out.unchanged++; continue; }
+    const name = names.get(m.contact_id) ?? 'Someone';
+    const res = await changeEntry(sb, ctx, actor, m.id, input, false);
+    if (res.ok) out.changed++;
+    else if ('clash' in res) out.skipped.push({ name, why: `${res.seat} is already held by ${res.clash.name}` });
+    else out.skipped.push({ name, why: res.fields ? Object.values(res.fields)[0] : res.error });
+  }
+  return out;
+}
+
 /**
  * "Copy to Alumni": the chosen entries go on the Alumni list with the position they held, their session and
  * fellowship. Entries already on Alumni the same way are skipped.

@@ -9,7 +9,7 @@ import { listBySlug, loadContext, MEMBER_FIELDS, type ListContext, type RawMembe
 import { deletePeople, previewDelete, purgePeople, removeEntries, restorePeople, undoRemove, type Choice, type DeletePreview, type SeatQuestion } from '@/lib/lists/delete';
 import { recordListExport } from '@/lib/lists/export-run';
 import { fellowshipRefs } from '@/lib/lists/fellowships';
-import { addEntry, changeEntry, copyToAlumni, type EntryInput, type SaveResult } from '@/lib/lists/members';
+import { addEntry, changeEntries, changeEntry, copyToAlumni, type BulkChange, type EntryInput, type SaveResult } from '@/lib/lists/members';
 import { startNewSession, type StartResult } from '@/lib/lists/new-session';
 import type { NewSessionInput } from '@/lib/lists/sessions';
 import { ruleFor } from '@/lib/lists/rules';
@@ -98,6 +98,47 @@ export async function saveEntry(p: EntryPayload): Promise<SaveResult> {
   }
   if (res.ok) refresh();
   return res;
+}
+
+export type BulkChangeResult = { ok: true; message: string; skipped: { name: string; why: string }[] } | { ok: false; error: string };
+
+/** “Change selected”: set the session, fellowship, position or current/past on every ticked entry of one list. */
+export async function changeSelected(slug: string, memberIds: string[], raw: BulkChange): Promise<BulkChangeResult> {
+  const s = await signedIn();
+  if ('error' in s) return { ok: false, error: s.error };
+  const rule = ruleFor(slug);
+  const list = listBySlug(s.ctx, slug);
+  if (!rule || !list) return { ok: false, error: 'That list doesn’t exist.' };
+  const chosen = ids(memberIds);
+  if (!chosen.length) return { ok: false, error: 'Tick the people to change first.' };
+  // Only what this list records can be changed; office and unit seats are changed one by one.
+  const change: BulkChange = {};
+  if (rule.usesSession && 'sessionId' in raw) {
+    if (raw.sessionId != null && !isId(raw.sessionId)) return { ok: false, error: 'That session doesn’t exist.' };
+    change.sessionId = raw.sessionId ?? null;
+  }
+  if (rule.usesFellowship && 'fellowshipId' in raw) change.fellowshipId = text(raw.fellowshipId, 120);
+  if (rule.usesPosition && !rule.fixedPosition && 'position' in raw) change.position = text(raw.position, 120);
+  if (rule.ownCurrentFlag && 'isCurrent' in raw) change.isCurrent = raw.isCurrent !== false;
+  if (!Object.keys(change).length) return { ok: false, error: 'Choose what to change.' };
+  // Only entries on this list: a stale tick from another screen can't change another list.
+  const mine: string[] = [];
+  for (let i = 0; i < chosen.length; i += 200) {
+    const { data, error } = await s.sb.from('contact_list_members').select('id').eq('list_id', list.id).in('id', chosen.slice(i, i + 200)).is('deleted_at', null);
+    if (error) return { ok: false, error: `Couldn’t load them: ${error.message}` };
+    mine.push(...(data ?? []).map((m) => m.id as string));
+  }
+  let r;
+  try {
+    r = await changeEntries(s.sb, s.ctx, s.email, mine, change);
+  } catch (e) {
+    return { ok: false, error: `Couldn’t finish: ${(e as Error).message}. Some may have changed; reload to see.` };
+  }
+  if (r.changed) refresh();
+  const parts = [`Changed ${r.changed} ${r.changed === 1 ? 'entry' : 'entries'}`];
+  if (r.unchanged) parts.push(`${r.unchanged} already had that`);
+  if (r.skipped.length) parts.push(`${r.skipped.length} skipped`);
+  return { ok: true, message: `${parts.join(' · ')}.`, skipped: r.skipped };
 }
 
 /** “Copy to Alumni”: the chosen entries go on Alumni with the position they held, their session and fellowship. */

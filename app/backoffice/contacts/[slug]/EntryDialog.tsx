@@ -6,6 +6,7 @@ import { LIMITS } from '@/lib/contacts/fields';
 import { HOUSEHOLD } from '@/lib/lists/catalog';
 import type { Member } from '@/lib/lists/data';
 import type { EntryInput, Holder } from '@/lib/lists/members';
+import { updateContactDetails } from '../actions';
 import { saveEntry } from '../list-actions';
 import { BirthdayFields, Err, field } from '../Fields';
 import { closeModal, Modal } from '../Modal';
@@ -45,6 +46,8 @@ const first = (name: string) => name.split(/\s+/)[0] || name;
  * “Add person” and “Change”. The fields follow the list: session, fellowship, office, unit, position, title,
  * current. When the seat is taken, nothing is saved: the executive sees who holds it and chooses
  * “Keep …” or “Replace with …” (neither is chosen for them).
+ * “Change” also edits the person's own details (name, email, phone, birthday, notes). Those belong to the
+ * person, so they change on every list they're on.
  */
 export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; mode: EntryMode; onClose: () => void; onSaved: (message: string) => void }) {
   const r = o.rule;
@@ -57,8 +60,12 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
   const [who, setWho] = useState<'new' | 'existing'>('new');
   const [find, setFind] = useState('');
   const [contactId, setContactId] = useState('');
-  const [person, setPerson] = useState<Record<string, string>>({});
-  const [birthday, setBirthday] = useState<{ day: number | null; month: number | null }>({ day: null, month: null });
+  const detailsOf = (m: Member) => ({ title: m.title ?? '', full_name: m.name, email: m.email ?? '', phone: m.phone ?? '', notes: m.notes ?? '' });
+  const [person, setPerson] = useState<Record<string, string>>(editing ? detailsOf(editing) : {});
+  const [birthday, setBirthday] = useState<{ day: number | null; month: number | null }>(
+    editing ? { day: editing.birthdayDay, month: editing.birthdayMonth } : { day: null, month: null });
+  // The details as last saved, so a second press (e.g. "Replace" after a seat question) doesn't save them twice.
+  const savedDetails = useRef(JSON.stringify({ person, birthday }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [clash, setClash] = useState<{ holder: Holder; sentence: string } | null>(null);
@@ -78,7 +85,7 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
     return o.contacts.filter((c) => c.full_name.toLowerCase().includes(needle) || c.fellowship?.toLowerCase().includes(needle)).slice(0, 8);
   }, [find, o.contacts]);
 
-  const name = editing ? displayName(editing)
+  const name = editing ? (person.full_name?.trim() ? `${person.title?.trim() ? `${person.title.trim()} ` : ''}${person.full_name.trim()}` : displayName(editing))
     : fixed ? fixed.name
     : who === 'existing' ? o.contacts.find((c) => c.id === contactId)?.full_name ?? 'this person'
     : person.full_name?.trim() || 'this person';
@@ -88,6 +95,26 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
     if (!editing && !fixed && who === 'existing' && !contactId) { setErrors({ contact_id: 'Choose who to add.' }); return; }
     setPending(true);
     try {
+      if (editing) {
+        // 1. The person's details, when they changed. A problem there stops before the entry is touched.
+        const now = JSON.stringify({ person, birthday });
+        let detailsSaved = false;
+        if (now !== savedDetails.current) {
+          const d = await updateContactDetails(editing.contactId, {
+            ...person, full_name: person.full_name ?? '',
+            birthday_day: birthday.day ? String(birthday.day) : '', birthday_month: birthday.month ? String(birthday.month) : '',
+          });
+          if (!d.ok) { setError(d.error ?? 'Please fix the highlighted fields.'); setErrors(d.fields ?? {}); return; }
+          savedDetails.current = now;
+          detailsSaved = d.changed;
+        }
+        // 2. The entry, when it changed (or the executive chose to replace whoever holds the seat).
+        if (!replace && JSON.stringify(input) === JSON.stringify(start)) {
+          onSaved(detailsSaved ? `Saved ${name}’s details.` : 'Nothing changed.');
+          closeModal(formRef.current);
+          return;
+        }
+      }
       const res = await saveEntry({
         slug: o.slug, input, replace,
         ...(editing ? { memberId: editing.id }
@@ -105,6 +132,32 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
       setPending(false);
     }
   }
+
+  // The person's own details: typed for someone new, prefilled (and editable) when changing an entry.
+  const details = (
+    <div className="grid gap-4 medium:grid-cols-2">
+      <div className={r.usesTitle ? 'grid grid-cols-[7rem_1fr] gap-3 medium:col-span-2' : 'medium:col-span-2'}>
+        {r.usesTitle && (
+          <Labelled label="Title" hint="(optional)">
+            <input value={person.title ?? ''} onChange={setP('title')} maxLength={40} placeholder="Prof." autoComplete="off" className={field} />
+          </Labelled>
+        )}
+        <Labelled label="Full name" error={errors.full_name}>
+          <input value={person.full_name ?? ''} onChange={setP('full_name')} required maxLength={LIMITS.name} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
+        </Labelled>
+      </div>
+      <Labelled label="Email" hint="(optional)" error={errors.email}>
+        <input type="email" value={person.email ?? ''} onChange={setP('email')} maxLength={LIMITS.email} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />
+      </Labelled>
+      <Labelled label="Phone" hint="(optional)">
+        <input type="tel" value={person.phone ?? ''} onChange={setP('phone')} maxLength={LIMITS.phone} autoComplete="off" className={field} />
+      </Labelled>
+      <BirthdayFields day={birthday.day} month={birthday.month} error={errors.birthday} onChange={(day, month) => setBirthday({ day, month })} />
+      <Labelled label={o.slug === 'fathers-of-the-land' ? 'Note' : 'Notes'} hint="(optional, only executives see it)">
+        <textarea value={person.notes ?? ''} onChange={setP('notes')} rows={2} maxLength={LIMITS.notes} className={field} />
+      </Labelled>
+    </div>
+  );
 
   const fellowshipOptions = [...o.fellowships, ...(r.seatBy === 'fellowship' ? [{ id: HOUSEHOLD.id, short: 'JCCF', name: `${HOUSEHOLD.name} (not a fellowship seat)` }] : [])];
   const verb = editing ? 'Save' : `Add to ${o.listName}`;
@@ -124,30 +177,7 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
               </label>
             </fieldset>
 
-            {who === 'new' ? (
-              <div className="grid gap-4 medium:grid-cols-2">
-                <div className={r.usesTitle ? 'grid grid-cols-[7rem_1fr] gap-3 medium:col-span-2' : 'medium:col-span-2'}>
-                  {r.usesTitle && (
-                    <Labelled label="Title" hint="(optional)">
-                      <input value={person.title ?? ''} onChange={setP('title')} maxLength={40} placeholder="Prof." autoComplete="off" className={field} />
-                    </Labelled>
-                  )}
-                  <Labelled label="Full name" error={errors.full_name}>
-                    <input value={person.full_name ?? ''} onChange={setP('full_name')} required maxLength={LIMITS.name} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
-                  </Labelled>
-                </div>
-                <Labelled label="Email" hint="(optional)" error={errors.email}>
-                  <input type="email" value={person.email ?? ''} onChange={setP('email')} maxLength={LIMITS.email} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />
-                </Labelled>
-                <Labelled label="Phone" hint="(optional)">
-                  <input type="tel" value={person.phone ?? ''} onChange={setP('phone')} maxLength={LIMITS.phone} autoComplete="off" className={field} />
-                </Labelled>
-                <BirthdayFields day={birthday.day} month={birthday.month} error={errors.birthday} onChange={(day, month) => setBirthday({ day, month })} />
-                <Labelled label={o.slug === 'fathers-of-the-land' ? 'Note' : 'Notes'} hint="(optional, only executives see it)">
-                  <textarea value={person.notes ?? ''} onChange={setP('notes')} rows={2} maxLength={LIMITS.notes} className={field} />
-                </Labelled>
-              </div>
-            ) : (
+            {who === 'new' ? details : (
               <div className="flex flex-col gap-2">
                 <Labelled label="Find them" error={errors.contact_id}>
                   <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or fellowship" autoComplete="off" className={field} />
@@ -167,6 +197,17 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
               </div>
             )}
           </>
+        )}
+
+        {editing && (
+          <section className="flex flex-col gap-3" aria-labelledby="entry-details">
+            <h3 id="entry-details" className="text-title-sm font-semibold">Details</h3>
+            {details}
+            {editing.listCount > 1 && (
+              <p className="text-body-sm text-on-surface-variant">These details are the same on all {editing.listCount} lists {first(editing.name)} is on.</p>
+            )}
+            <h3 className="mt-2 text-title-sm font-semibold">On {o.listName}</h3>
+          </section>
         )}
 
         <div className="grid gap-4 medium:grid-cols-2">
