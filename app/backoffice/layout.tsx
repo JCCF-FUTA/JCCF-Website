@@ -61,6 +61,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       label: 'Audience',
       items: [
         { href: '/backoffice/newsletters', label: 'Newsletters', icon: 'campaign' },
+        { href: '/backoffice/announcements', label: 'Announcements', icon: 'event' },
         { href: '/backoffice/subscribers', label: 'Subscribers', icon: 'groups' },
         { href: '/backoffice/lists', label: 'Email lists', icon: 'list_alt' },
         { href: '/backoffice/contacts', label: 'Contact lists', icon: 'contacts' },
