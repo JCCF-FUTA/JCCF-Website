@@ -29,7 +29,7 @@ export type SendResult =
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function brevoSend({ subject, html, text, versions, tags, scheduledAt, batchId }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string; batchId?: string }): Promise<SendResult> {
+export async function brevoSend({ subject, html, text, versions, tags, scheduledAt, batchId, replyTo }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string; batchId?: string; replyTo?: string }): Promise<SendResult> {
   const key = process.env.BREVO_API_KEY;
   if (!key) return { ok: false, error: 'Brevo isn’t connected (BREVO_API_KEY is missing).', retryable: false };
   if (!versions.length) return { ok: true, messageIds: [] };
@@ -48,7 +48,7 @@ export async function brevoSend({ subject, html, text, versions, tags, scheduled
   }
   const body = JSON.stringify({
     sender: { name: cfg.fromName, email: cfg.fromEmail },
-    replyTo: { email: cfg.replyTo },
+    replyTo: { email: replyTo || cfg.replyTo },
     ...shared,
     messageVersions: finished,
     ...(tags?.length ? { tags } : {}),

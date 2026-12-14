@@ -1,54 +1,23 @@
 import 'server-only';
-import { Resend } from 'resend';
 import { isEmail } from './api';
 import { addressesFor } from './contact/categories';
 import { senderConfirmation, staffAlert, type ContactMessage, type Email } from './contact/emails';
+import { sendNotification } from './notify';
 import { SITE } from './site';
 import { supabaseAdmin } from './supabase/admin';
 
 /**
- * Transactional email sent by the site through Resend: new-message alerts to the backoffice accounts
- * (public.executives) and the "you're subscribed" note.
- * Sending only. Newsletters go through Brevo, not here.
+ * Transactional email sent by the site: new-message alerts to the backoffice accounts
+ * (public.executives) and the "you're subscribed" note. All of it goes through sendNotification
+ * (lib/notify.ts): Resend first, Brevo as the backup.
  * Rule: an alert says only THAT something arrived. The text of a prayer request or message is never
  * put in an email; it is read signed in at /backoffice.
  */
-let client: Resend | null = null;
-function resend() {
-  const key = process.env.RESEND_API_KEY;
-  if (!key || !process.env.RESEND_FROM) return null;
-  return (client ??= new Resend(key));
-}
 
-/**
- * Send one email. `tag` names the kind of email for the log; nothing else is logged (no subject, address
- * or text: a subject can carry a sender's name).
- */
+/** Send one email. `tag` names the kind of email for the log; nothing else is logged. */
 async function send(to: string[], email: Email, tag: string) {
-  const r = resend();
-  if (!r) {
-    // Not an error while developing; on the live site it means no email goes out at all.
-    if (process.env.NODE_ENV === 'production') console.error(`[resend] ${tag} not sent: RESEND_API_KEY or RESEND_FROM is not set in Vercel`);
-    return;
-  }
-  if (!to.length) {
-    console.error(`[resend] ${tag} not sent: no address to send it to`);
-    return;
-  }
-  try {
-    const { error } = await r.emails.send({
-      from: process.env.RESEND_FROM!,
-      to,
-      subject: email.subject,
-      text: email.text,
-      ...(email.html && { html: email.html }),
-      ...(email.replyTo && { replyTo: email.replyTo }),
-    });
-    if (error) console.error(`[resend] ${tag} not sent (${error.name ?? 'error'})`);
-  } catch (e) {
-    // Network or SDK failure: logged here so the next email (e.g. the sender's thank-you) still goes.
-    console.error(`[resend] ${tag} not sent (${e instanceof Error ? e.name : 'error'})`);
-  }
+  if (!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY && process.env.NODE_ENV !== 'production') return; // developing without keys
+  await sendNotification({ kind: tag, to, subject: email.subject, text: email.text, html: email.html, replyTo: email.replyTo });
 }
 
 /**

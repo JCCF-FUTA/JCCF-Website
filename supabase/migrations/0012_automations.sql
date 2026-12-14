@@ -46,3 +46,64 @@ returns void language sql security invoker set search_path = public as $$
 $$;
 revoke all on function public.newsletter_set_first_name(text, text) from public, anon, authenticated;
 grant execute on function public.newsletter_set_first_name(text, text) to service_role;
+
+-- ═════════════ 2. Alerts: Resend first, Brevo as backup ═════════════
+-- lib/notify.ts sends every alert and thank-you note. It counts what Resend sent per UTC day (Resend's free
+-- plan: 100 a day, 3,000 a month) and stops using Resend once a limit is reached, or when Resend says so
+-- (day_full / month_full), switching to Brevo.
+create table if not exists public.resend_usage (
+  day        date primary key,
+  sent       int not null default 0 check (sent >= 0),
+  day_full   boolean not null default false,
+  month_full boolean not null default false
+);
+
+-- One row per alert or automatic email sent: what kind, which service, whether it went. Never the
+-- address, subject or text.
+create table if not exists public.notification_log (
+  id         bigint generated always as identity primary key,
+  kind       text not null check (char_length(kind) between 1 and 60),
+  provider   text check (provider in ('resend', 'brevo')),
+  status     text not null check (status in ('sent', 'failed')),
+  created_at timestamptz not null default now()
+);
+create index if not exists notification_log_created_idx on public.notification_log (created_at desc);
+
+-- Count n emails sent through Resend today (UTC), or mark today's/this month's limit as reached.
+create or replace function public.resend_usage_add(p_n int, p_day_full boolean default false, p_month_full boolean default false)
+returns void language sql security invoker set search_path = public as $$
+  insert into public.resend_usage as u (day, sent, day_full, month_full)
+  values ((now() at time zone 'UTC')::date, greatest(p_n, 0), p_day_full, p_month_full)
+  on conflict (day) do update set
+    sent = u.sent + greatest(p_n, 0),
+    day_full = u.day_full or p_day_full,
+    month_full = u.month_full or p_month_full;
+$$;
+revoke all on function public.resend_usage_add(int, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.resend_usage_add(int, boolean, boolean) to service_role;
+
+-- Give back n from today's newsletter allowance (a Brevo backup alert that Brevo then refused).
+create or replace function public.newsletter_release_budget(p_n int)
+returns void language sql security invoker set search_path = public as $$
+  update public.send_budget set sent = greatest(0, sent - greatest(p_n, 0))
+  where day = (now() at time zone 'Africa/Lagos')::date;
+$$;
+revoke all on function public.newsletter_release_budget(int) from public, anon, authenticated;
+grant execute on function public.newsletter_release_budget(int) to service_role;
+
+-- ═════════════ RLS and grants: executives only, anon nothing ═════════════
+-- The daily job and the alerts use the server's secret key (service_role). Signed-in executives read and
+-- change settings through RLS (public.is_executive()). anon gets no grants at all.
+do $$
+declare t text;
+begin
+  foreach t in array array['resend_usage', 'notification_log'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on table public.%I from anon, public', t);
+    execute format('drop policy if exists "executives only" on public.%I', t);
+    execute format('create policy "executives only" on public.%I for all to authenticated using (public.is_executive()) with check (public.is_executive())', t);
+    execute format('grant select, insert, update, delete on table public.%I to authenticated', t);
+    execute format('grant all on table public.%I to service_role', t);
+  end loop;
+end $$;
+grant usage on all sequences in schema public to authenticated, service_role;
