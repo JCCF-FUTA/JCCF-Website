@@ -115,6 +115,29 @@ do $$ begin
   alter table public.contacts add constraint contacts_reminder_pref_check check (reminder_pref in ('all', 'fewer', 'none'));
 exception when duplicate_object then null; end $$;
 
+-- The "Manage your emails" page (/unsubscribe?t=…): the contact with this address, and saving their
+-- choices on it. By rpc, so the address travels in the request body. Server only.
+create or replace function public.contact_prefs_by_email(p_email text)
+returns table (id uuid, greeting_name text, reminder_pref text, greetings_opt_in boolean, birthday_email boolean, has_birthday boolean)
+language sql stable security invoker set search_path = public as $$
+  select c.id, c.greeting_name, c.reminder_pref, c.greetings_opt_in, c.birthday_email, c.birthday_day is not null
+  from public.contacts c where c.email = p_email::citext and c.deleted_at is null limit 1;
+$$;
+create or replace function public.contact_set_prefs(p_email text, p_reminder_pref text, p_greetings boolean, p_birthday boolean, p_first_name text)
+returns void language sql security invoker set search_path = public as $$
+  update public.contacts set
+    reminder_pref = p_reminder_pref,
+    greetings_opt_in = p_greetings,
+    birthday_email = coalesce(p_birthday, birthday_email),
+    -- Their own first name wins over one an executive typed; a blank one is left as it was.
+    greeting_name = case when greeting_name is not null and p_first_name is not null then p_first_name else greeting_name end
+  where email = p_email::citext and deleted_at is null;
+$$;
+revoke all on function public.contact_prefs_by_email(text) from public, anon, authenticated;
+revoke all on function public.contact_set_prefs(text, text, boolean, boolean, text) from public, anon, authenticated;
+grant execute on function public.contact_prefs_by_email(text) to service_role;
+grant execute on function public.contact_set_prefs(text, text, boolean, boolean, text) to service_role;
+
 -- ═════════════ 4. Settings (one row) ═════════════
 -- test_mode starts ON: until an executive turns it off, every automatic email goes only to the
 -- executives, marked [TEST], saying how many people would have got it.
