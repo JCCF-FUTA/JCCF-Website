@@ -38,4 +38,58 @@ Secretaries, and "Send later" newsletters all go through **one daily job**. Sett
   Resend's daily or monthly limit is reached, or after two failed retries. Which service sent each one is
   shown under Automations → History.
 
-<!-- Sections 3–6 are filled in by later steps. -->
+## 3. What goes out
+
+| Email | When (Lagos) | To | Notes |
+|---|---|---|---|
+| Programme reminders | 50, 40, 30, 21, 14, 7, 3, 2 days before and on the day, 7 AM | Newsletter subscribers + current members of the programme's chosen lists (default: COP, COGS, Household Executives, JCCF Unit Assistants), once each | Switch off per programme ("Reminder emails" in the programme form). A programme added late only gets the reminders still ahead. The day-of email has the time, venue and meeting points with Google Maps directions, and the livestream if set. Every reminder has an "Add to Google Calendar" button. |
+| Recap | The first morning after the programme ends that has a recording or a sermon | Same people | Checked daily for 14 days; then given up and the executives told. |
+| Birthday | 7 AM | The person (contacts with an email) | 29 February is kept on 28 February in other years. 10 messages with scripture; nobody gets the same one two years running. |
+| Birthday list | 7 AM, only when there are birthdays today or tomorrow | The executives (Resend) | Name, list and position, fellowship, phone, including people with no email. |
+| New month | 1st of the month, 7 AM | Subscribers (unless they turned greetings off) + list members who turned greetings on | Your message (Automations → Your words) and the month's programmes. The executives are reminded 3 days before. On 1 January the new-year email goes instead. |
+| Holidays | 7 AM on Good Friday, Easter, Ascension (Easter + 39), Pentecost (Easter + 49), 1 October, Christmas | As new month | Easter by the Gregorian (Meeus/Jones/Butcher) algorithm. |
+| Saturday GS email | Saturdays, 3 PM | Current members of the Committee of General Secretaries | "JCCF programmes for the next 3 weeks: please announce in [Fellowship]". Opening (worded differently each week, always "JCCF is all of us" and the fellowship), the next 21 days, announcements (Announcements page), your note, the thank-you. Goes even when nothing is coming up. |
+| "Send later" | The time chosen | The message's audience | Newsletters scheduled in Newsletters; they go with the same daily job, after the automatic emails. |
+
+Everyone can choose in **Manage your emails** (the link at the bottom of every email, `/unsubscribe?t=…`):
+first name, reminders (all / fewer: a week before, on the day and the recap / none), greetings, birthday
+email, newsletters, or unsubscribe from everything. Unsubscribed, bounced and spam-marked addresses get
+nothing.
+
+**Test mode is on until you turn it off** (Automations → Switches). In test mode every automatic email
+goes only to the executives, marked [TEST], with a line saying how many people would have got it and from
+which lists. A banner shows across the backoffice while it's on.
+
+## 4. Setting it up
+
+1. **Run the migration** before deploying this code (the site reads the new `first_name` and
+   `greeting_name` columns): Supabase dashboard → SQL Editor → New query → paste
+   `supabase/migrations/0012_automations.sql` → Run. It only adds columns, tables and functions, and it is
+   safe to run twice.
+2. **Environment variables** (Vercel → Settings → Environment Variables). Nothing new is required.
+   Already used: `CRON_SECRET`, `BREVO_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `SUPABASE_SECRET_KEY`,
+   `NEXT_PUBLIC_SANITY_PROJECT_ID`, `SANITY_API_READ_TOKEN`. Optional: `NEWSLETTER_DAILY_CAP` (default 300),
+   `RESEND_DAILY_LIMIT` (default 100), `RESEND_MONTHLY_LIMIT` (default 3000).
+3. Deploy. The first morning run plans the next 30 days; check them on **/backoffice/automations**, press
+   **Send me a test now**, and turn test mode off when you're happy.
+
+## 5. Seeing a day before it happens
+
+```
+npm run dispatch -- --date=2027-04-01 --dry
+```
+
+Uses the real database and Sanity, read-only: it prints what would be planned and sent that day (counts,
+subjects, programme titles, what would be dropped) and writes and sends nothing. It refuses to run on
+Vercel or with `NODE_ENV=production`. It needs migration 0012 to have been run.
+
+## 6. Limits of this design
+
+- **One-click unsubscribe headers (RFC 8058).** Brevo's transactional API doesn't accept `List-Unsubscribe`
+  headers, and can't set any header per person, so the emails carry the unsubscribe and "Manage your
+  emails" links in the footer instead. `/api/unsubscribe` already answers RFC 8058 one-click POSTs, ready
+  for a provider that can set the header.
+- **Exact times.** Brevo may send a scheduled email up to about 5 minutes late. A programme starting
+  before 7 AM still gets its day-of email at 7 AM (or straight away when the job runs, if that's later).
+- **Combining.** Someone who gets a day-of email, a reminder and a greeting on the same day gets one email
+  with three sections. Its place in the queue is that of its most urgent section.
