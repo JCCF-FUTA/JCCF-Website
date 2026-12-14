@@ -20,9 +20,9 @@ export const UNSUBSCRIBE_PARAM = '{{params.unsubscribe_url}}';
 export const REASON_PARAM = '{{params.reason}}';
 
 // Exactly the template's values.
-const DISPLAY = "Anton,Impact,'Arial Narrow Bold',sans-serif";
-const TEXT = "'Plus Jakarta Sans',Arial,sans-serif";
-const C = {
+export const DISPLAY = "Anton,Impact,'Arial Narrow Bold',sans-serif";
+export const TEXT = "'Plus Jakarta Sans',Arial,sans-serif";
+export const C = {
   page: '#f3eeed', ink: '#1f1a1a', muted: '#504443', red: '#c8102e', redOnDark: '#e32b3e', dark: '#0a0a0a',
   white: '#ffffff', grey: '#b8b8b8', lightGrey: '#d9d9d9', footGrey: '#8f8f8f', pale: '#fff4f3', line: '#e3d6d5',
   rule: '#eeeeee', letterMuted: '#6b5f5e', unsubOnDark: '#ff535b', darkRule: '#262626',
@@ -33,7 +33,7 @@ export type Socials = { youtube?: string; instagram?: string; whatsapp?: string 
 type Tone = 'light' | 'dark';
 
 /** Brevo reads {{ }} and {% %} as template code: break them up in anything a person typed. */
-const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
+export const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
 /** Typed text that may greet the reader: escaped, then [First name] / [Full name] become Brevo params. */
 const say = (s: string) => nameTokensToParams(clean(s));
 
@@ -85,7 +85,7 @@ const row = (pad: string, children: React.ReactNode, extra: React.CSSProperties 
   <tr><td style={{ padding: pad, ...extra }}>{children}</td></tr>
 );
 
-function PillButton({ label, href, tone }: { label: string; href: string; tone: Tone }) {
+export function PillButton({ label, href, tone }: { label: string; href: string; tone: Tone }) {
   const bg = tone === 'dark' ? C.white : C.red;
   const fg = tone === 'dark' ? C.dark : C.white;
   return (
@@ -264,7 +264,7 @@ function Files({ files, tone, x = 28 }: { files?: Attachment[]; tone: Tone; x?: 
 
 // ───────────── Shell ─────────────
 
-function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; lang?: string; bg: string; children: React.ReactNode }) {
+export function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; lang?: string; bg: string; children: React.ReactNode }) {
   return (
     <Html lang={lang}>
       <Head>
@@ -288,7 +288,7 @@ function Shell({ preheader, lang = 'en', bg, children }: { preheader: string; la
 
 /** The round JCCF badge, then "JCCF FUTA". A PNG from the website (Outlook can't show WebP), 160px for sharp phones. */
 const LOGO = `${SITE.url}/brand/jccf-logo-160.png`;
-const Wordmark = ({ size, color }: { size: number; color: string }) => {
+export const Wordmark = ({ size, color }: { size: number; color: string }) => {
   const logo = Math.round(size * 1.7);
   return (
     <table role="presentation" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
@@ -418,7 +418,7 @@ function AnnouncementEmail({ d }: { d: Draft }) {
 // ───────────── Public API ─────────────
 
 /** Plain-text version: every table cell is its own block, links shown after their text. */
-const TEXT_OPTIONS = {
+export const TEXT_OPTIONS = {
   wordwrap: false as const,
   selectors: [
     { selector: 'table', format: 'block' },
@@ -441,6 +441,13 @@ export async function renderCampaign(d: Draft, { date = new Date(), socials = {}
     : <Newsletter d={d} date={date} socials={socials} />;
   const [raw, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
   // React adds <link rel="preload"> for every image: meaningless in an email, so it's dropped.
+  const html = raw.replace(/<link rel="preload" as="image"[^>]*>/g, '');
+  return { html, text: text.replace(/^[\s\u00a0]+$/gm, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n' };
+}
+
+/** Any email element as HTML and plain text, the way renderCampaign does it (for lib/automations/templates). */
+export async function renderElement(el: React.ReactElement): Promise<Rendered> {
+  const [raw, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
   const html = raw.replace(/<link rel="preload" as="image"[^>]*>/g, '');
   return { html, text: text.replace(/^[\s\u00a0]+$/gm, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n' };
 }
