@@ -7,6 +7,7 @@
  *     phone number, and no Reply-To, so nobody replies before reading the message signed in.
  *  To the sender (`senderConfirmation`): a short thank-you. Never repeats their message.
  */
+import { getGreeting } from '@/lib/newsletter/greeting';
 import { categoryOf, REACH_BY, type CategoryId, type ReachBy } from './categories';
 
 export type ContactMessage = {
@@ -26,7 +27,6 @@ export type Email = { subject: string; text: string; html?: string; replyTo?: st
 /** No line breaks in a subject line (header injection), and a sane length. */
 const oneLine = (s: string, max = 120) => s.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-export const firstName = (name: string) => oneLine(name).split(' ')[0] || 'friend';
 
 export function inboxLink(siteUrl: string, id: number | null) {
   return id ? `${siteUrl}/backoffice/messages/${id}` : `${siteUrl}/backoffice/messages`;
@@ -59,7 +59,7 @@ export function staffAlert(m: ContactMessage, siteUrl: string): Email {
     '',
     m.message,
     '',
-    `Reply to this email to answer ${firstName(m.name)} directly. Mark it read or archive it at ${link}`,
+    `Reply to this email to answer ${oneLine(m.name, 80)} directly. Mark it read or archive it at ${link}`,
   ].filter((l) => l !== null);
   return { subject: `${label}: ${oneLine(m.subject, 90)}`, text: `${lines.join('\n')}\n`, replyTo: m.email };
 }
@@ -74,7 +74,8 @@ ${paragraphs.map((p) => `<p style="margin:0 0 16px">${esc(p)}</p>`).join('\n')}
 </td></tr></table></body></html>`;
 
 export function senderConfirmation(m: ContactMessage): Email {
-  const hi = `Hi ${firstName(m.name)},`;
+  // The form asks for a full name only, so the first name isn't guessed from it (greeting.ts).
+  const hi = `${getGreeting(null)},`;
   const signature = 'JCCF FUTA Household';
   if (m.category === 'counselling') {
     const how = REACH_BY.find((r) => r.id === m.reachBy)?.phrase ?? 'email';

@@ -2,6 +2,7 @@ import { fail, isEmail, readJson, storeSubmission, str } from '@/lib/api';
 import { syncSubscriber } from '@/lib/brevo';
 import { clearContactUnsubscribed } from '@/lib/contacts/unsubscribe';
 import { sendSubscribed } from '@/lib/email';
+import { tidyFirstName } from '@/lib/newsletter/greeting';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
@@ -14,8 +15,14 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body) return fail('Invalid request.');
   const email = str(body.email, 254).toLowerCase();
+  // Required, so every email can greet them by name. Capitalised only if typed all lower or all upper case.
+  const firstName = tidyFirstName(str(body.first_name, 80));
+  if (!firstName) return fail('Enter your first name.', 400, { first_name: 'Enter your first name.' });
   if (!isEmail(email)) return fail('Enter a valid email address.', 400, { email: 'Enter a valid email address.' });
-  return storeSubmission(req, body.token, 'newsletter_subscribers', { email, source: str(body.source, 40) || 'site' }, {
+  const source = str(body.source, 40) || 'site';
+  return storeSubmission(req, body.token, 'newsletter_subscribers', { email, source, first_name: firstName }, {
+    // Before migration 0012 there's no first_name column: save the address without it.
+    legacyRow: { email, source },
     saved: async () => {
       await rejoinContactLists(email);
       await syncSubscriber(email);
@@ -27,6 +34,7 @@ export async function POST(req: Request) {
     duplicate: async () => {
       const db = supabaseAdmin();
       const { data: joined } = (await db?.rpc('newsletter_rejoin', { p_email: email })) ?? {};
+      await db?.rpc('newsletter_set_first_name', { p_email: email, p_first_name: firstName });
       await rejoinContactLists(email);
       await syncSubscriber(email);
       if (joined === true) await sendSubscribed(email);

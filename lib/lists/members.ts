@@ -5,6 +5,7 @@ import { audit, describe } from './audit';
 import { HOUSEHOLD } from './catalog';
 import { fellowshipLabel, listBySlug, MEMBER_FIELDS, type ListContext, type RawMember } from './data';
 import { ruleFor, seatKey, type ListRule } from './rules';
+import { tidyFirstName } from '@/lib/newsletter/greeting';
 
 /**
  * Adding and changing list entries. Each seat rule is checked here before anything is saved, so an executive
@@ -100,7 +101,7 @@ export async function addEntry(sb: SupabaseClient, ctx: ListContext, actor: stri
   // Who: someone already in contacts, or a new person (checked, not saved until the seat is clear).
   let contactId = who.contactId ?? null;
   let name = '';
-  let newPerson: (ContactInput & { title: string | null }) | null = null;
+  let newPerson: (ContactInput & { title: string | null; greeting_name: string | null }) | null = null;
   if (contactId) {
     const { data } = await sb.from('contacts').select('id, full_name, deleted_at').eq('id', contactId).maybeSingle();
     if (!data || data.deleted_at) return fail('That person isn’t in contacts (they may be in Recently deleted).');
@@ -108,7 +109,7 @@ export async function addEntry(sb: SupabaseClient, ctx: ListContext, actor: stri
   } else {
     const checked = checkContact(who.person ?? {});
     if (!checked.ok) return fail('Please fill in the highlighted fields.', checked.fields);
-    newPerson = { ...checked.value, title: clean(who.person?.title, 40) };
+    newPerson = { ...checked.value, title: clean(who.person?.title, 40), greeting_name: tidyFirstName(who.person?.greeting_name) };
     name = newPerson.full_name;
   }
 

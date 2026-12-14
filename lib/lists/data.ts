@@ -67,6 +67,8 @@ export type Member = {
   contactId: string;
   name: string;
   title: string | null;
+  /** “Name to greet them by” (migration 0012). */
+  greetingName: string | null;
   email: string | null;
   phone: string | null;
   birthdayDay: number | null;
@@ -98,7 +100,7 @@ export type Member = {
 };
 
 export const MEMBER_FIELDS = 'id, contact_id, list_id, position, session, session_id, fellowship_id, fellowship_name, office_id, unit_id, is_current, photo_url, photo_public_id, created_at, deleted_at, deleted_by, seat';
-export const PERSON_FIELDS = 'id, full_name, title, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, deleted_at, deleted_by';
+export const PERSON_FIELDS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, deleted_at, deleted_by';
 
 export type RawMember = {
   id: string; contact_id: string; list_id: string; position: string | null; session: string | null; session_id: string | null;
@@ -107,7 +109,7 @@ export type RawMember = {
   deleted_at: string | null; deleted_by: string | null; seat: string | null;
 };
 export type RawPerson = {
-  id: string; full_name: string; title: string | null; email: string | null; phone: string | null; fellowship: string | null;
+  id: string; full_name: string; title: string | null; greeting_name?: string | null; email: string | null; phone: string | null; fellowship: string | null;
   birthday_day: number | null; birthday_month: number | null; notes: string | null; unsubscribed_at: string | null;
   deleted_at: string | null; deleted_by: string | null;
 };
@@ -138,7 +140,7 @@ export function toMember(ctx: ListContext, m: RawMember, p: RawPerson, counts?: 
   const o = m.office_id ? ctx.offices.find((x) => x.id === m.office_id) : null;
   const u = m.unit_id ? ctx.units.find((x) => x.id === m.unit_id) : null;
   return {
-    id: m.id, contactId: p.id, name: p.full_name, title: p.title, email: p.email, phone: p.phone,
+    id: m.id, contactId: p.id, name: p.full_name, title: p.title, greetingName: p.greeting_name ?? null, email: p.email, phone: p.phone,
     birthdayDay: p.birthday_day, birthdayMonth: p.birthday_month, birthday: formatBirthday(p.birthday_day, p.birthday_month),
     notes: p.notes, unsubscribed: !!p.unsubscribed_at,
     sessionId: m.session_id, session: s?.label ?? m.session, generation: s?.generation_number ?? null,

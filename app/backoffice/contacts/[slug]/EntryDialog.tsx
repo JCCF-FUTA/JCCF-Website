@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { LIMITS } from '@/lib/contacts/fields';
+import { GREETING_HINT, GREETING_LABEL, LIMITS } from '@/lib/contacts/fields';
 import { nameKey, nameWords } from '@/lib/contacts/import';
 import { HOUSEHOLD } from '@/lib/lists/catalog';
 import type { Member } from '@/lib/lists/data';
@@ -61,7 +61,7 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
   const [who, setWho] = useState<'new' | 'existing'>('new');
   const [find, setFind] = useState('');
   const [contactId, setContactId] = useState('');
-  const detailsOf = (m: Member) => ({ title: m.title ?? '', full_name: m.name, email: m.email ?? '', phone: m.phone ?? '', notes: m.notes ?? '' });
+  const detailsOf = (m: Member) => ({ title: m.title ?? '', greeting_name: m.greetingName ?? '', full_name: m.name, email: m.email ?? '', phone: m.phone ?? '', notes: m.notes ?? '' });
   const [person, setPerson] = useState<Record<string, string>>(editing ? detailsOf(editing) : {});
   const [birthday, setBirthday] = useState<{ day: number | null; month: number | null }>(
     editing ? { day: editing.birthdayDay, month: editing.birthdayMonth } : { day: null, month: null });
@@ -158,6 +158,12 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
         <Labelled label="Full name" error={errors.full_name}>
           <input value={person.full_name ?? ''} onChange={setP('full_name')} required maxLength={LIMITS.name} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
         </Labelled>
+      </div>
+      <div className="flex flex-col gap-1.5 medium:col-span-2">
+        <Labelled label={GREETING_LABEL} hint="(optional)">
+          <input value={person.greeting_name ?? ''} onChange={setP('greeting_name')} maxLength={40} placeholder="e.g. Tolu" autoComplete="off" aria-describedby="entry-greeting-hint" className={`${field} medium:max-w-80`} />
+        </Labelled>
+        <span id="entry-greeting-hint" className="text-body-sm text-on-surface-variant">{GREETING_HINT}</span>
       </div>
       <Labelled label="Email" hint="(optional)" error={errors.email}>
         <input type="email" value={person.email ?? ''} onChange={setP('email')} maxLength={LIMITS.email} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />

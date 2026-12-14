@@ -21,11 +21,15 @@ export type ContactList = { id: string; slug: string; name: string; description:
 export type Contact = {
   id: string; full_name: string; email: string | null; phone: string | null; fellowship: string | null;
   birthday_day: number | null; birthday_month: number | null; notes: string | null; unsubscribed_at: string | null;
-  title?: string | null; deleted_at?: string | null;
+  title?: string | null; greeting_name?: string | null; deleted_at?: string | null;
 };
 
+/** The backoffice label and hint for contacts.greeting_name (migration 0012, lib/newsletter/greeting.ts). */
+export const GREETING_LABEL = 'Name to greet them by';
+export const GREETING_HINT = 'First name for students, e.g. Tolu. For a father or official, leave blank to use their title and surname.';
+
 /** The person columns every contact read uses. */
-export const CONTACT_COLUMNS = 'id, full_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, title, deleted_at';
+export const CONTACT_COLUMNS = 'id, full_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, title, greeting_name, deleted_at';
 
 const INVISIBLE = /[​-‍⁠﻿]/g;
 /** Trim, fold runs of spaces and no-break spaces, drop invisible characters; null when empty. */

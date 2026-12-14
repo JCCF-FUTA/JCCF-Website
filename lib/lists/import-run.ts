@@ -48,7 +48,7 @@ export type ImportResult =
   | { ok: true; created: number; updated: number; added: number; replaced: number; same: number; sessions: string[]; skipped: Skipped[]; members: Record<number, string> }
   | { ok: false; error: string };
 
-const PERSON_KEYS = ['full_name', 'email', 'phone', 'title', 'notes', 'fellowship', 'birthday_day', 'birthday_month'] as const;
+const PERSON_KEYS = ['full_name', 'email', 'phone', 'title', 'greeting_name', 'notes', 'fellowship', 'birthday_day', 'birthday_month'] as const;
 const has = (v: unknown) => v != null && v !== '';
 
 /** Fill in only what's missing (the default), or replace with what the file says. Empty cells never erase. */

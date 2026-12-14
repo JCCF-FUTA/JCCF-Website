@@ -42,14 +42,18 @@ export function AddSubscriber({ disabled }: { disabled?: boolean }) {
         <Icon name="keyboard_arrow_down" size={20} className="ml-auto transition-transform group-open:rotate-180" />
       </summary>
       <form action={action} className="flex flex-col gap-4 px-5 pb-5">
-        <div className="grid gap-4 medium:grid-cols-2">
+        <div className="grid gap-4 medium:grid-cols-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-label-lg font-semibold">First name <span className="font-normal text-on-surface-variant">(optional)</span></span>
+            <input name="first_name" maxLength={40} placeholder="e.g. Tolu" autoComplete="off" className={field} disabled={disabled} />
+          </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-label-lg font-semibold">Email</span>
             <input name="email" type="email" required autoComplete="off" className={field} aria-invalid={!!f.email || undefined} aria-describedby={f.email ? 'add-email-err' : undefined} disabled={disabled} />
             <Err id="add-email-err" msg={f.email} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Name <span className="font-normal text-on-surface-variant">(optional)</span></span>
+            <span className="text-label-lg font-semibold">Full name <span className="font-normal text-on-surface-variant">(optional)</span></span>
             <input name="name" autoComplete="off" className={field} disabled={disabled} />
           </label>
         </div>
@@ -80,7 +84,7 @@ export function ImportContacts({ disabled }: { disabled?: boolean }) {
           <span className="text-label-lg font-semibold">CSV file</span>
           <input name="file" type="file" accept=".csv,text/csv" required disabled={disabled} aria-invalid={!!f.file || undefined} aria-describedby="file-hint"
             className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
-          <span id="file-hint" className="text-body-sm text-on-surface-variant">Columns <code>email,name</code>, one person per row. From Google Sheets or Excel: File → Download → CSV.</span>
+          <span id="file-hint" className="text-body-sm text-on-surface-variant">Columns <code>email,name</code>, one person per row, with a heading row. Add a <code>first_name</code> column to greet them by name (it’s never taken from the full name). From Google Sheets or Excel: File → Download → CSV.</span>
           <Err id="file-err" msg={f.file} />
         </label>
 

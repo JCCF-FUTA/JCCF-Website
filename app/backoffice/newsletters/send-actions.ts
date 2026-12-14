@@ -8,8 +8,9 @@ import { brevoSend } from '@/lib/newsletter/brevo-send';
 import { newsletterConfig } from '@/lib/newsletter/config';
 import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
-import { fillNames, firstName, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
-import { subscribersByEmail } from '@/lib/newsletter/by-email';
+import { greetablesByEmail } from '@/lib/newsletter/greetables';
+import { hasGreetingName } from '@/lib/newsletter/greeting';
+import { fillNames, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
 import { renderCampaign } from '@/lib/newsletter/render';
 import { lagosToUtc, lagosToday, scheduleProblem } from '@/lib/newsletter/schedule';
@@ -45,7 +46,8 @@ export async function audienceInfo(audience: Audience): Promise<AudienceInfo> {
     const people = await resolveAudience(admin.sb, a, { tally: removed });
     const { invalid, tooMany } = parseOneOffs(audience.emails);
     const { cap, left } = await budgetLeft(db);
-    const unnamed = people.filter((p) => !firstName(p.name)).length;
+    const greet = await greetablesByEmail(db, people.map((p) => p.email)).catch(() => new Map());
+    const unnamed = people.filter((p) => !hasGreetingName(greet.get(p.email.toLowerCase()) ?? { full_name: p.name })).length;
     return { ok: true, count: people.length, removed, unnamed, invalid, tooMany, cap, left, days: daysToSend(people.length, cap, left) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -78,16 +80,15 @@ export async function sendTest(id: string): Promise<TestResult> {
 
   const { socials } = await getSiteSettings();
   const { html, text } = await renderCampaign(d, { socials });
-  // Executives who are also contacts get their own name in the test; the rest see “friend”.
-  const named = await subscribersByEmail<{ email: string; name: string | null }>(db, to, 'email, name').catch(() => []);
-  const nameOf = new Map(named.map((r) => [String(r.email).toLowerCase(), r.name]));
+  // Executives who are also subscribers or contacts get their own greeting in the test; the rest see “friend”.
+  const greet = await greetablesByEmail(db, to).catch(() => new Map());
   const res = await brevoSend({
     subject: `[TEST] ${d.subject}`,
     html,
     text,
     tags: [`campaign:${id}`, 'test'],
     versions: to.map((email) => {
-      const name = nameOf.get(email.toLowerCase()) ?? null;
+      const name = greet.get(email.toLowerCase()) ?? null;
       return {
         email,
         params: { unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, reason: reasonFor(d.audience), ...nameParams(name) },
@@ -157,7 +158,7 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
 
   // Now, or a schedule for later today: hand the first batch over straight away (Brevo holds a scheduled one).
   if (!at || schedule!.date === lagosToday()) {
-    const run = await processNewsletterQueue({ maxBatches: 2 });
+    const run = await processNewsletterQueue({ maxBatches: 6 });
     refresh(id);
     return { ok: true, total: people.length, sent: run.sent, left: run.left, scheduled: at ?? undefined, error: run.error };
   }
@@ -169,7 +170,7 @@ export async function sendNow(id: string, typedCount: number, schedule?: { date:
 export async function sendNextBatch(id: string) {
   const admin = await getAdmin();
   if (!admin) return;
-  const run = await processNewsletterQueue({ maxBatches: 2 });
+  const run = await processNewsletterQueue({ maxBatches: 6 });
   if (run.error) console.error('[newsletter] manual batch:', run.error);
   refresh(id);
 }

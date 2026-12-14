@@ -8,15 +8,25 @@ import { Turnstile } from '@/components/forms/Turnstile';
 import { useSubmit } from '@/components/forms/useSubmit';
 
 /**
- * Email sign-up (PRD F7). `compact` keeps the field and button on one line at every width.
- * `deep` is the site-wide band: light text on the deep red card, with a pale button.
+ * Email sign-up (PRD F7): first name, email, Subscribe. The first name is required so every email can greet
+ * them by it ("Dear Tolu"); the server tidies it (lib/newsletter/greeting.ts tidyFirstName).
+ * `compact` keeps the fields and button on one line from medium widths. `stacked`: one above the other at
+ * every width (narrow side panels). `deep` is the site-wide band: light text on the deep red card.
  */
-/** `stacked`: field above the button at every width (for narrow side panels). */
 export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep' }) {
   const dark = tone !== 'light';
+  const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
   const [token, setToken] = useState<string | null>(null);
-  const { state, error, submit, resetKey } = useSubmit('/api/newsletter');
+  const { state, error, fieldErrors, submit, resetKey } = useSubmit('/api/newsletter');
+
+  const labelTone = tone === 'light' ? 'text-on-surface-variant' : tone === 'stage' ? 'text-on-stage-variant' : 'text-white/85';
+  const field = cn(
+    'h-14 min-w-0 rounded-full border px-5 text-body-lg outline-none transition-colors focus:border-2',
+    tone === 'stage' && 'border-stage-outline bg-white/5 text-on-stage placeholder:text-on-stage-variant focus:border-glow',
+    tone === 'deep' && 'border-white/15 bg-white/10 text-white placeholder:text-white/75 focus:border-white',
+    tone === 'light' && 'border-outline bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant focus:border-primary',
+  );
 
   if (state === 'success') {
     return (
@@ -31,33 +41,45 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        submit({ email, source, token });
+        submit({ first_name: firstName, email, source, token });
       }}
       className="w-full"
       noValidate
     >
-      <div className={cn('flex gap-2', stacked ? 'flex-col' : compact ? 'flex-row' : 'flex-col medium:flex-row')}>
-        <label className="sr-only" htmlFor={`nl-${source}`}>Email address</label>
-        <input
-          id={`nl-${source}`}
-          type="email"
-          required
-          autoComplete="email"
-          inputMode="email"
-          placeholder="Your email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-invalid={state === 'error' || undefined}
-          aria-describedby={error ? `nl-${source}-err` : undefined}
-          className={cn(
-            'h-14 min-w-0 rounded-full border px-5 text-body-lg outline-none transition-colors focus:border-2',
-            // stacked on phones: keep the field's height; side by side: share the row
-            stacked ? 'shrink-0' : compact ? 'flex-1' : 'shrink-0 medium:flex-1 medium:shrink',
-            tone === 'stage' && 'border-stage-outline bg-white/5 text-on-stage placeholder:text-on-stage-variant focus:border-glow',
-            tone === 'deep' && 'border-white/15 bg-white/10 text-white placeholder:text-white/75 focus:border-white',
-            tone === 'light' && 'border-outline bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant focus:border-primary',
-          )}
-        />
+      <div className={cn('flex gap-2', stacked ? 'flex-col' : 'flex-col medium:flex-row medium:items-end')}>
+        <div className={cn('flex flex-col gap-1', !stacked && 'medium:w-44 medium:shrink-0')}>
+          <label htmlFor={`nl-${source}-name`} className={cn('px-5 text-label-md font-semibold', labelTone)}>First name</label>
+          <input
+            id={`nl-${source}-name`}
+            type="text"
+            required
+            maxLength={40}
+            autoComplete="given-name"
+            autoCapitalize="words"
+            placeholder="e.g. Tolu"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            aria-invalid={!!fieldErrors.first_name || undefined}
+            aria-describedby={error ? `nl-${source}-err` : undefined}
+            className={cn(field, 'w-full')}
+          />
+        </div>
+        <div className={cn('flex min-w-0 flex-col gap-1', !stacked && 'medium:flex-1')}>
+          <label htmlFor={`nl-${source}`} className={cn('px-5 text-label-md font-semibold', labelTone)}>Email address</label>
+          <input
+            id={`nl-${source}`}
+            type="email"
+            required
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!fieldErrors.email || (state === 'error' && !fieldErrors.first_name) || undefined}
+            aria-describedby={error ? `nl-${source}-err` : undefined}
+            className={cn(field, 'w-full')}
+          />
+        </div>
         {tone === 'deep' ? (
           <button
             type="submit"

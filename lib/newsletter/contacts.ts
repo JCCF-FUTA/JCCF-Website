@@ -3,15 +3,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseCsv } from '@/lib/content/fellowship-sheet';
 import { isEmail } from '@/lib/api';
 import { subscribersByEmail } from './by-email';
+import { tidyFirstName } from './greeting';
 
-export type Contact = { email: string; name: string | null };
+export type Contact = { email: string; name: string | null; first_name?: string | null };
 export type Rejected = { row: number; value: string; reason: string };
 
 export const MAX_IMPORT_ROWS = 5000;
 
 /**
  * Read an uploaded CSV of `email,name`. A header row is optional: if one names an "email" column, that
- * column is used (and "name" if present); otherwise column 1 is the email and column 2 the name.
+ * column is used (and "name" and "first name" if present); otherwise column 1 is the email and column 2
+ * the name. A first name is only taken from a first-name column, never split off the full name.
  * Returns the valid, de-duplicated contacts and every rejected row with the reason.
  */
 export function readContactsCsv(text: string): { contacts: Contact[]; rejected: Rejected[]; tooMany: boolean } {
@@ -19,7 +21,8 @@ export function readContactsCsv(text: string): { contacts: Contact[]; rejected: 
   const head = (table[0] ?? []).map((h) => h.trim().toLowerCase());
   const emailCol = head.findIndex((h) => h === 'email' || h === 'email address' || h === 'e-mail');
   const hasHeader = emailCol >= 0;
-  const nameCol = hasHeader ? head.findIndex((h) => h === 'name' || h === 'full name') : 1;
+  const nameCol = hasHeader ? head.findIndex((h) => h === 'name' || h === 'full name' || h === 'full_name') : 1;
+  const firstCol = hasHeader ? head.findIndex((h) => ['first name', 'first_name', 'firstname', 'greeting name', 'greeting_name'].includes(h)) : -1;
   const body = hasHeader ? table.slice(1) : table;
   const first = hasHeader ? 2 : 1; // spreadsheet row number of body[0]
 
@@ -36,7 +39,7 @@ export function readContactsCsv(text: string): { contacts: Contact[]; rejected: 
     if (!isEmail(email) || email.length > 254) return rejected.push({ row, value: raw.slice(0, 80), reason: 'Not a valid email address' });
     if (seen.has(email)) return rejected.push({ row, value: email, reason: 'Already earlier in the file' });
     seen.add(email);
-    contacts.push({ email, name });
+    contacts.push({ email, name, ...(firstCol >= 0 ? { first_name: tidyFirstName(cells[firstCol]) } : {}) });
   });
   return { contacts, rejected, tooMany: body.length > MAX_IMPORT_ROWS };
 }
@@ -70,9 +73,13 @@ export async function addToNewsletter(sb: SupabaseClient, contacts: Contact[], s
   }
   for (let i = 0; i < fresh.length; i += 500) {
     const { error } = await sb.from('newsletter_subscribers').insert(
-      fresh.slice(i, i + 500).map((c) => ({ email: c.email, name: c.name, source, consent_at: now, consent_note: consentNote })),
+      fresh.slice(i, i + 500).map((c) => ({ email: c.email, name: c.name, ...(c.first_name ? { first_name: c.first_name } : {}), source, consent_at: now, consent_note: consentNote })),
     );
     if (error) throw new Error(error.message);
+  }
+  // People already subscribed get the first name from the file only if they have none yet.
+  for (const c of contacts) {
+    if (c.first_name && known.has(c.email)) await sb.rpc('newsletter_set_first_name', { p_email: c.email, p_first_name: c.first_name });
   }
   for (let i = 0; i < rejoin.length; i += 300) {
     const { error } = await sb.from('newsletter_subscribers')

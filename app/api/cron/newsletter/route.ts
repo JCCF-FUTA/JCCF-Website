@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
   // Keep-alive: one tiny query a day keeps the free project awake.
   const { error: pingError } = await db.from('newsletter_subscribers').select('id', { count: 'exact', head: true });
-  const run = process.env.BREVO_API_KEY ? await processNewsletterQueue({ maxBatches: 3 }) : { sent: 0, batches: 0, left: 0, error: 'BREVO_API_KEY not set' };
+  const run = process.env.BREVO_API_KEY ? await processNewsletterQueue({ maxBatches: 8 }) : { sent: 0, batches: 0, left: 0, error: 'BREVO_API_KEY not set' };
   if (run.error) console.error('[cron/newsletter]', run.error);
   // Counts only: never names or contact details in the logs.
   const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));

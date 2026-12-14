@@ -6,6 +6,7 @@ import { isEmail } from '@/lib/api';
 import { brevoSend, MAX_VERSIONS_PER_CALL, type Version } from './brevo-send';
 import { lagosDay, newsletterConfig } from './config';
 import { REASON_TEXT, type Reason } from './content';
+import { greetablesByEmail } from './greetables';
 import { fillNames, hasNameToken, nameParams } from './personalise';
 
 export const unsubscribeUrl = (token: string) => `${SITE.url}/unsubscribe?t=${token}`;
@@ -66,6 +67,9 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     await failRows(db, invalid.map((r) => r.id), 'Not a valid email address');
     if (!ok.length) { await finishIfDone(db, campaignId); continue; }
 
+    // What to greet each person by: their first name, or title + surname, never a guess (greeting.ts).
+    const greet = await greetablesByEmail(db, ok.map((r) => r.email)).catch(() => new Map());
+    const who = (r: Claimed) => greet.get(r.email.toLowerCase()) ?? { full_name: r.name };
     const later = c.scheduled_at && Date.parse(c.scheduled_at) > Date.now() + 120_000 ? (c.scheduled_at as string) : undefined;
     const res = await sendSplitting({
       scheduledAt: later,
@@ -76,8 +80,8 @@ export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: 
     }, ok, (r) => ({
       email: r.email,
       name: r.name,
-      params: { unsubscribe_url: unsubscribeUrl(r.unsubscribe_token!), reason: REASON_TEXT[r.reason] ?? REASON_TEXT.subscribed, ...nameParams(r.name) },
-      ...(hasNameToken(c.subject) ? { subject: fillNames(c.subject, r.name) } : {}),
+      params: { unsubscribe_url: unsubscribeUrl(r.unsubscribe_token!), reason: REASON_TEXT[r.reason] ?? REASON_TEXT.subscribed, ...nameParams(who(r)) },
+      ...(hasNameToken(c.subject) ? { subject: fillNames(c.subject, who(r)) } : {}),
     }));
 
     if (res.sent.length) {

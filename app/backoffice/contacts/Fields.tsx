@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/Icon';
 import { maxDay, MONTHS } from '@/lib/contacts/birthday';
-import { LIMITS, type Contact } from '@/lib/contacts/fields';
+import { GREETING_HINT, GREETING_LABEL, LIMITS, type Contact } from '@/lib/contacts/fields';
 
 /** Form pieces shared by the contact list pages (add, edit, import). */
 
@@ -79,6 +79,10 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
           <input name="full_name" required maxLength={LIMITS.name} defaultValue={value?.full_name ?? ''} autoComplete="off" aria-invalid={!!errors.full_name || undefined} className={field} />
         </Labelled>
       </div>
+      <Labelled label={GREETING_LABEL} hint="(optional)" className="medium:col-span-2">
+        <input name="greeting_name" maxLength={40} placeholder="e.g. Tolu" defaultValue={value?.greeting_name ?? ''} autoComplete="off" aria-describedby="greeting-hint" className={cn(field, 'medium:max-w-80')} />
+        <span id="greeting-hint" className="text-body-sm text-on-surface-variant">{GREETING_HINT}</span>
+      </Labelled>
       <Labelled label="Email" hint="(optional)" error={errors.email}>
         <input name="email" type="email" maxLength={LIMITS.email} defaultValue={value?.email ?? ''} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />
       </Labelled>
@@ -100,5 +104,5 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
 export function contactFromValues(v?: Record<string, string>): Partial<Contact> | undefined {
   if (!v) return undefined;
   const n = (s?: string) => (s ? Number(s) : null);
-  return { title: v.title, full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month) };
+  return { title: v.title, greeting_name: v.greeting_name, full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month) };
 }

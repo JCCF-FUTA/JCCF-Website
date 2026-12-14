@@ -2,38 +2,60 @@ import 'server-only';
 import { newsletterConfig } from './config';
 
 /**
- * Brevo transactional API: one call per batch, one recipient per message version, so everyone gets
- * their own {{params.unsubscribe_url}} and {{params.reason}}.
- * Limits (Brevo docs, checked Dec 2026): at most 2,000 recipients per call and 99 per version (we use 1);
- * headers can't be set per version and standard headers such as List-Unsubscribe aren't accepted, so
- * the unsubscribe link lives in the email footer.
+ * Brevo transactional API: one call per batch, one recipient per message version.
+ *
+ * Every person's email is finished HERE, before it leaves: the {{params.…}} placeholders the renderer
+ * writes (unsubscribe link, reason, names) are filled with that person's values and sent as the version's
+ * own htmlContent/textContent/subject. Brevo never fills anything, so no placeholder can reach an inbox;
+ * a send that would still contain "{{" is refused.
+ * Limits (Brevo docs, checked Dec 2026): at most 2,000 recipients per call, 99 per version (we use 1);
+ * per-version htmlContent is allowed when a global htmlContent is sent; headers can't be set per version,
+ * and standard headers such as List-Unsubscribe aren't accepted, so the unsubscribe and "Manage your
+ * emails" links live in the email footer. scheduledAt: up to 72 hours ahead, may run up to 5 minutes late.
  */
-export const MAX_VERSIONS_PER_CALL = 1000;
+export const MAX_VERSIONS_PER_CALL = 50;
 
-/** One person. subject: their own subject line (when it has their name in it), else the shared one. */
+/** One person. params: their values for the placeholders. subject: their own subject line, else the shared one. */
 export type Version = { email: string; name?: string | null; params: Record<string, string>; subject?: string };
+
+const PLACEHOLDER = /\{\{\s*params\.([a-z_]+)\s*\}\}/g;
+/** Fill {{params.x}} with this person's values (unknown ones become empty). */
+export const fillPlaceholders = (s: string, params: Record<string, string>) => s.replace(PLACEHOLDER, (_, k: string) => params[k] ?? '');
+/** Does anything that looks like a template placeholder remain? */
+export const hasPlaceholder = (s: string) => s.includes('{{');
 export type SendResult =
   | { ok: true; messageIds: string[] }
   | { ok: false; error: string; retryable: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function brevoSend({ subject, html, text, versions, tags, scheduledAt }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string }): Promise<SendResult> {
+export async function brevoSend({ subject, html, text, versions, tags, scheduledAt, batchId }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string; batchId?: string }): Promise<SendResult> {
   const key = process.env.BREVO_API_KEY;
   if (!key) return { ok: false, error: 'Brevo isn’t connected (BREVO_API_KEY is missing).', retryable: false };
   if (!versions.length) return { ok: true, messageIds: [] };
   if (versions.length > MAX_VERSIONS_PER_CALL) return { ok: false, error: `Too many recipients in one call (${versions.length}).`, retryable: false };
   const cfg = newsletterConfig();
+  const finished = versions.map((v) => ({
+    to: [{ email: v.email, ...(v.name ? { name: v.name } : {}) }],
+    subject: fillPlaceholders(v.subject ?? subject, v.params),
+    htmlContent: fillPlaceholders(html, v.params),
+    textContent: fillPlaceholders(text, v.params),
+  }));
+  // The shared copy Brevo requires alongside per-person content; nobody receives it as it is.
+  const shared = { subject: fillPlaceholders(subject, {}), htmlContent: fillPlaceholders(html, {}), textContent: fillPlaceholders(text, {}) };
+  if ([shared, ...finished].some((m) => hasPlaceholder(m.subject) || hasPlaceholder(m.htmlContent) || hasPlaceholder(m.textContent))) {
+    return { ok: false, error: 'The email still contains a {{…}} placeholder, so it wasn’t sent.', retryable: false };
+  }
   const body = JSON.stringify({
     sender: { name: cfg.fromName, email: cfg.fromEmail },
     replyTo: { email: cfg.replyTo },
-    subject,
-    htmlContent: html,
-    textContent: text,
-    messageVersions: versions.map((v) => ({ to: [{ email: v.email, ...(v.name ? { name: v.name } : {}) }], params: v.params, ...(v.subject && v.subject !== subject ? { subject: v.subject } : {}) })),
+    ...shared,
+    messageVersions: finished,
     ...(tags?.length ? { tags } : {}),
-    // Brevo holds the emails and sends them at this UTC time (a schedule later the same day).
+    // Brevo holds the emails and sends them at this UTC time (up to 72 hours ahead).
     ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
+    // Lets a scheduled send be cancelled (DELETE /v3/smtp/email/{batchId}).
+    ...(batchId ? { batchId } : {}),
   });
 
   // Retry rate limits and server errors with backoff; anything else is our mistake or a setup problem.

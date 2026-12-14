@@ -8,6 +8,7 @@ import { markSubscriberContactUnsubscribed } from '@/lib/contacts/unsubscribe';
 import { addToNewsletter, readContactsCsv, saveList, type Rejected } from '@/lib/newsletter/contacts';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdmin } from '../guard';
+import { tidyFirstName } from '@/lib/newsletter/greeting';
 
 const NO_DB = 'Connect Supabase and run migration 0003 first.';
 const today = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium' }).format(new Date());
@@ -27,12 +28,13 @@ export async function addSubscriber(_: AddState, form: FormData): Promise<AddSta
   if (!admin.sb) return { error: NO_DB };
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const name = String(form.get('name') ?? '').trim().slice(0, 120) || null;
+  const first_name = tidyFirstName(form.get('first_name'));
   const fields: Record<string, string> = {};
   if (!isEmail(email)) fields.email = 'Enter a valid email address.';
   if (form.get('consent') !== 'on') fields.consent = 'Tick this to confirm they agreed.';
   if (Object.keys(fields).length) return { fields };
   try {
-    const res = await addToNewsletter(admin.sb, [{ email, name }], 'manual', `Agreed to receive emails from JCCF. Added by ${admin.email} on ${today()}.`);
+    const res = await addToNewsletter(admin.sb, [{ email, name, first_name }], 'manual', `Agreed to receive emails from JCCF. Added by ${admin.email} on ${today()}.`);
     refresh();
     if (res.blocked.length) return { error: `${email}: ${res.blocked[0].reason.toLowerCase()}.` };
     if (res.already) return { ok: `${email} is already subscribed.` };

@@ -29,7 +29,7 @@ const base = (name: string) => name.split(/[\\/]/).pop()!.trim().toLowerCase();
 
 const LABELS: Record<Field, string> = {
   full_name: 'Full name', email: 'Email', phone: 'Phone', fellowship: 'Fellowship', session: 'Session', generation: 'Generation',
-  office: 'Office', unit: 'Unit', position: 'Position', position_held: 'Position held', title: 'Title', note: 'Note',
+  office: 'Office', unit: 'Unit', position: 'Position', position_held: 'Position held', title: 'Title', greeting_name: 'Name to greet them by', note: 'Note',
   birthday_day: 'Birthday day', birthday_month: 'Birthday month', birthday: 'Birthday (one column)', photo_file: 'Photo file name',
 };
 /** Columns a list's file must have (an inner list: any one of them). */

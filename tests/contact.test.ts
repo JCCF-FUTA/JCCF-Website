@@ -149,8 +149,8 @@ test('confirmations never repeat the message; counselling names the chosen way t
     for (const leak of ['The full message text', 'About the retreat']) assert.ok(!`${e.text}${e.html}`.includes(leak), `${category}: ${leak}`);
   }
   const c = senderConfirmation(msg({ category: 'counselling', reachBy: 'whatsapp' }));
-  assert.equal(c.text, 'Hi Ada, thank you for reaching out. Your message has reached the JCCF FUTA executives, and one of us will contact you by WhatsApp soon. You’re not alone.\n\nJCCF FUTA Household\n');
-  assert.match(senderConfirmation(msg({ category: 'general' })).text, /^Hi Ada, thanks for writing to JCCF FUTA\. We’ve received your message and will get back to you soon\./);
+  assert.equal(c.text, 'Dear friend, thank you for reaching out. Your message has reached the JCCF FUTA executives, and one of us will contact you by WhatsApp soon. You’re not alone.\n\nJCCF FUTA Household\n');
+  assert.match(senderConfirmation(msg({ category: 'general' })).text, /^Dear friend, thanks for writing to JCCF FUTA\. We’ve received your message and will get back to you soon\./);
   assert.ok(!senderConfirmation(msg({ name: '<script>x</script>' })).html!.includes('<script>'));
 });
 

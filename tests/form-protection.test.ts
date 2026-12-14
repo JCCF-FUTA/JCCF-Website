@@ -49,7 +49,7 @@ afterEach(() => {
 const FORMS = {
   contact: { post: contact, table: 'contact_messages', action: 'contact', body: { name: 'Ada', email: 'ada@example.com', message: 'Hello there' } },
   prayer: { post: prayer, table: 'prayer_requests', action: 'prayer', body: { request: 'Please pray for my exams' } },
-  newsletter: { post: newsletter, table: 'newsletter_subscribers', action: 'newsletter', body: { email: 'sub@example.com' } },
+  newsletter: { post: newsletter, table: 'newsletter_subscribers', action: 'newsletter', body: { first_name: 'Sub', email: 'sub@example.com' } },
 } as const;
 
 async function send(form: keyof typeof FORMS, extra: Record<string, unknown> = {}, ip = freshIp()) {
@@ -148,11 +148,11 @@ test('at most 5 per connection in 10 minutes, per form; other connections are no
     const r = await send('newsletter', { token: 'good', email: `n${i}@example.com` }, ip);
     assert.equal(r.status, 200, `submission ${i + 1}`);
   }
-  const sixth = await send('newsletter', { token: 'good', email: 'n6@example.com' }, ip);
+  const sixth = await send('newsletter', { token: 'good', first_name: 'Ngozi', email: 'n6@example.com' }, ip);
   assert.equal(sixth.status, 429);
   assert.equal(sixth.body.error, 'You’ve sent a few already. Please wait 10 minutes and try again.');
   assert.equal((await db.query(`select 1 from newsletter_subscribers where email = 'n6@example.com'`)).rows.length, 0);
-  assert.equal((await send('newsletter', { token: 'good', email: 'other@example.com' })).status, 200, 'another connection');
+  assert.equal((await send('newsletter', { token: 'good', first_name: 'Ola', email: 'other@example.com' })).status, 200, 'another connection');
   assert.equal((await send('prayer', { token: 'good' }, ip)).status, 200, 'another form');
   // Only a hash of the connection is kept.
   assert.equal((await db.query(`select 1 from form_rate_hits where key_hash like '%203.0.113%'`)).rows.length, 0);

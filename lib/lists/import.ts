@@ -12,6 +12,7 @@
 import { isBirthday, parseBirthdayCell, parseDay, parseMonth } from '@/lib/contacts/birthday';
 import { clean, cleanEmail, LIMITS } from '@/lib/contacts/fields';
 import { matchKey, nameKey, similarKeys } from '@/lib/contacts/import';
+import { tidyFirstName } from '@/lib/newsletter/greeting';
 import { isEmail } from '@/lib/validate';
 import { HOUSEHOLD, matchFellowship, matchNamed, type Alias, type FellowshipRef, type Named } from './catalog';
 import { ruleFor, seatKey } from './rules';
@@ -21,7 +22,7 @@ import { TEMPLATES, type Column } from './templates';
 export const MAX_ROWS = 2000;
 /** Look-up keys a file can ask about: email, name + phone, name, and one per name word with a birthday. */
 export const MAX_KEYS = MAX_ROWS * 8;
-export type Field = Column | 'birthday';
+export type Field = Column | 'birthday' | 'greeting_name';
 export type Values = Partial<Record<Field, string>>;
 export type InRow = { row: number; values: Values };
 
@@ -40,6 +41,7 @@ const HEADINGS: Record<Field, string[]> = {
   position: ['position', 'post', 'office', 'role'],
   position_held: ['position_held', 'position', 'office_held', 'role', 'post_held', 'post'],
   title: ['title', 'honorific'],
+  greeting_name: ['greeting_name', 'first_name', 'firstname', 'name_to_greet_them_by', 'greet_as', 'greeting', 'preferred_name'],
   note: ['note', 'notes', 'remark', 'remarks', 'comment'],
   birthday_day: ['birthday_day', 'day', 'birth_day', 'day_of_birth'],
   birthday_month: ['birthday_month', 'month', 'birth_month', 'month_of_birth'],
@@ -47,8 +49,11 @@ const HEADINGS: Record<Field, string[]> = {
   photo_file: ['photo_file', 'photo', 'picture', 'image', 'photo_filename', 'file'],
 };
 
-/** The columns this list's file may have: its template, plus a single “birthday” column. */
-export const fieldsFor = (slug: string): Field[] => [...(TEMPLATES[slug as keyof typeof TEMPLATES] ?? []), 'birthday'];
+/**
+ * The columns this list's file may have: its template, plus a single “birthday” column and an optional
+ * first-name column (“name to greet them by”). A first name is never guessed from the full name.
+ */
+export const fieldsFor = (slug: string): Field[] => [...(TEMPLATES[slug as keyof typeof TEMPLATES] ?? []), 'birthday', 'greeting_name'];
 
 const norm = (h: string) => h.trim().toLowerCase().replace(/[\s\-./]+/g, '_').replace(/^_|_$/g, '');
 
@@ -171,7 +176,7 @@ export type Status = 'new' | 'update' | 'same' | 'clash' | 'twice' | 'unmatched'
 export type Unmatched = { field: 'session' | 'fellowship' | 'office' | 'unit'; raw: string; required: boolean; newSession?: NewSession };
 export type NewSession = { label: string; start: number; end: number; generation: number };
 export type Person = {
-  full_name: string; email: string | null; phone: string | null; title: string | null; notes: string | null;
+  full_name: string; email: string | null; phone: string | null; title: string | null; greeting_name: string | null; notes: string | null;
   fellowship: string | null; birthday_day: number | null; birthday_month: number | null;
 };
 export type Entry = {
@@ -232,7 +237,7 @@ function personFrom(v: Values, problems: string[]): Person | undefined {
   }
   if (!full_name) return undefined;
   return {
-    full_name, email: email && isEmail(email) ? email : null, phone: clean(v.phone, LIMITS.phone), title: clean(v.title, 40),
+    full_name, email: email && isEmail(email) ? email : null, phone: clean(v.phone, LIMITS.phone), title: clean(v.title, 40), greeting_name: tidyFirstName(v.greeting_name),
     notes: clean(v.note, LIMITS.notes), fellowship: null, birthday_day: day, birthday_month: month,
   };
 }
