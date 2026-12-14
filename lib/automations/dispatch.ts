@@ -43,7 +43,7 @@ export type DispatchReport = {
   newsletter?: QueueRun;
 };
 
-type Row = DueMessage & { status: string };
+export type Row = DueMessage & { status: string };
 type Tally = { audience: number; sent: number; dropped: number; failed: number; carried: number; error?: string };
 type Envelope = {
   label: string;
@@ -69,7 +69,9 @@ const TEST_COPIES_MAX = 12;
  * `date`: run as if it were that Lagos day (with `dry`, for the simulation). `programmes`: use these
  * instead of reading Sanity (tests).
  */
-export async function runDaily({ now = new Date(), date, dry = false, db: given, programmes }: { now?: Date; date?: Day; dry?: boolean; db?: SupabaseClient; programmes?: AutoProgramme[] } = {}): Promise<DispatchReport> {
+export async function runDaily({ now = new Date(), date, dry: dryRun = false, db: given, programmes, previewTo }: { now?: Date; date?: Day; dry?: boolean; db?: SupabaseClient; programmes?: AutoProgramme[]; previewTo?: string[] } = {}): Promise<DispatchReport> {
+  // "Send me a test now": a dry run that does send, a [TEST] copy of each email, to these addresses only.
+  const dry = dryRun || !!previewTo;
   const db = given ?? supabaseAdmin();
   const today = date ?? lagosDayOf(now);
   const clock = date ? new Date(atLagos(today, '06:00')) : now;
@@ -90,7 +92,7 @@ export async function runDaily({ now = new Date(), date, dry = false, db: given,
     if (!lock?.length) { report.errors.push('Another run is still going; this one did nothing.'); return report; }
   }
   try {
-    await dispatchDay(db, settings, today, clock, dry, report, programmes);
+    await dispatchDay(db, settings, today, clock, dry, report, programmes, previewTo);
   } catch (e) {
     report.errors.push(e instanceof Error ? e.message : String(e));
   } finally {
@@ -99,7 +101,7 @@ export async function runDaily({ now = new Date(), date, dry = false, db: given,
   return report;
 }
 
-async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[]) {
+async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
   // ───── What exists ─────
   let programmes: AutoProgramme[] = [];
   let programmesOk = true;
@@ -240,16 +242,18 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
   const execs = (await executiveAccounts()).valid;
   const allowance = await sendingAllowance(db);
   report.allowance = allowance;
-  const counts = envelopes.map((e) => ({ priority: e.priority, count: settings.test_mode ? (e.people.length ? execs.length : 0) : e.people.length }));
+  const copiesTo = previewTo ?? execs;
+  const testing = settings.test_mode || !!previewTo;
+  const counts = envelopes.map((e) => ({ priority: e.priority, count: testing ? (e.people.length ? copiesTo.length : 0) : e.people.length }));
   // A dry run of another day assumes nothing has been sent that day yet.
   const left = dry && today !== lagosDayOf() ? allowance.cap : allowance.left;
-  if (settings.test_mode) counts.forEach((c, i) => { if (i >= TEST_COPIES_MAX) c.count = 0; });
+  if (testing) counts.forEach((c, i) => { if (i >= TEST_COPIES_MAX) c.count = 0; });
   const granted = allocate(counts, left, BACKUP_RESERVE);
   const order = envelopes.map((_, i) => i).sort((a, b) => envelopes[a].priority - envelopes[b].priority || a - b);
 
   for (const i of order) {
     const env = envelopes[i];
-    const take = settings.test_mode ? (counts[i].count && granted[i] >= counts[i].count ? env.people.length : 0) : granted[i];
+    const take = testing ? (counts[i].count && granted[i] >= counts[i].count ? env.people.length : 0) : granted[i];
     report.envelopes.push({ label: env.label, subject: env.subject, people: env.people.length, granted: take, priority: env.priority, sendAt: env.sendAt });
     if (!env.people.length) continue;
     const going = env.people.slice(0, take);
@@ -266,6 +270,9 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
         sentPeople = res.sent;
         error = res.error;
       }
+    } else if (previewTo && going.length) {
+      const res = await sendTestCopy(db, env, previewTo, allowance);
+      if (!res.ok) report.errors.push(`The test copy of “${env.subject}” didn’t go: ${res.error}`);
     } else if (dry) sentPeople = going;
     if (settings.test_mode) {
       if (error) for (const m of env.messages) { tally(m.id).failed += 1; tally(m.id).error = error; }
@@ -398,7 +405,7 @@ async function sentSoFar(db: SupabaseClient, id: number) {
   return count ?? 0;
 }
 
-function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes: AutoProgramme[], settings: Settings, today: Day): Section | null {
+export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes: AutoProgramme[], settings: Settings, today: Day): Section | null {
   const p = byId.get(m.ref);
   switch (m.kind) {
     case 'reminder': {
@@ -423,7 +430,7 @@ function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes: AutoPr
   }
 }
 
-function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day): string {
+export function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day): string {
   if (m.subject_override) return m.subject_override;
   const p = byId.get(m.ref);
   switch (m.kind) {
@@ -442,13 +449,13 @@ function monthProgrammes(programmes: AutoProgramme[], from: Day, today: Day) {
   return programmes.filter((p) => startDay(p) >= (from > today ? from : today) && startDay(p).slice(0, 7) === month);
 }
 
-async function gsAnnouncements(db: SupabaseClient, today: Day): Promise<GsAnnouncement[]> {
+export async function gsAnnouncements(db: SupabaseClient, today: Day): Promise<GsAnnouncement[]> {
   const { data } = await db.from('announcements').select('title, body, starts_on').eq('include_in_gs_email', true).gte('ends_on', today).lte('starts_on', addDays(today, 7)).order('starts_on');
   return ((data ?? []) as GsAnnouncement[]).map((a) => ({ title: a.title, body: a.body ?? '' }));
 }
 
 /** Today's (or tomorrow's) birthdays for the executives: everyone, with or without an email. */
-function digestPeople(contacts: ContactRow[], members: Membership[], day: Day): DigestPerson[] {
+export function digestPeople(contacts: ContactRow[], members: Membership[], day: Day): DigestPerson[] {
   const [year, month, d] = day.split('-').map(Number);
   return contacts.filter((c) => isBirthdayOn(c.birthday_day, c.birthday_month, { year, month, day: d })).map((c) => ({
     name: c.full_name,

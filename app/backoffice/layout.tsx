@@ -13,12 +13,13 @@ export const dynamic = 'force-dynamic';
 
 /** Head counts for the nav badges. Errors (e.g. a table not created yet) just hide the badge. */
 async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin>>>) {
-  if (!admin.sb) return { messages: 0, prayer: 0 };
-  const [m, p] = await Promise.all([
+  if (!admin.sb) return { messages: 0, prayer: 0, testMode: false };
+  const [m, p, a] = await Promise.all([
     unreadCount(admin.sb),
     admin.sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false),
+    admin.sb.from('automation_settings').select('test_mode').eq('id', true).maybeSingle(),
   ]);
-  return { messages: m ?? 0, prayer: p.count ?? 0 };
+  return { messages: m ?? 0, prayer: p.count ?? 0, testMode: (a.data as { test_mode?: boolean } | null)?.test_mode === true };
 }
 
 /** Admin dashboard shell (DESIGN §12 Owner pages): plain and functional, no marketing motion. */
@@ -61,6 +62,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       label: 'Audience',
       items: [
         { href: '/backoffice/newsletters', label: 'Newsletters', icon: 'campaign' },
+        { href: '/backoffice/automations', label: 'Automatic emails', icon: 'schedule_send' },
         { href: '/backoffice/announcements', label: 'Announcements', icon: 'event' },
         { href: '/backoffice/subscribers', label: 'Subscribers', icon: 'groups' },
         { href: '/backoffice/lists', label: 'Email lists', icon: 'list_alt' },
@@ -108,6 +110,12 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
             <Icon name="info" size={20} className="mt-px shrink-0" />
             <span><strong>Preview.</strong> Supabase isn’t connected, so this opens without a login and the inbox and subscriber lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.</span>
           </p>
+        )}
+        {badges.testMode && (
+          <Link href="/backoffice/automations" className="mb-6 flex items-start gap-2 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
+            <Icon name="info" size={20} className="mt-px shrink-0" />
+            <span><strong>Automatic emails are in test mode.</strong> Only the executives get them, marked [TEST]. Turn it off in Automatic emails.</span>
+          </Link>
         )}
         <div className="mx-auto max-w-6xl">
           <BackButton className="mb-4" />

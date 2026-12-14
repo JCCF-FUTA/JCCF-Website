@@ -8,7 +8,7 @@ import { RowActions } from './RowActions';
 import { SyncButton } from './SyncButton';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
 
-type Row = { id: number; email: string; name: string | null; source: string | null; status: string; on_newsletter: boolean; created_at: string; unsubscribed_at: string | null };
+type Row = { id: number; email: string; name: string | null; first_name: string | null; source: string | null; status: string; on_newsletter: boolean; created_at: string; unsubscribed_at: string | null };
 type Search = { q?: string; status?: string; list?: string; source?: string; page?: string };
 
 const PAGE = 100;
@@ -30,10 +30,11 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
   let active: number | null = null;
   let unsynced = 0;
   let listCount = 0;
+  let noFirstName: number | null = null;
   let dbError = '';
   if (sb) {
     // A search goes by rpc (migration 0007): what's typed may be an address, so it isn't put in a request URL.
-    const columns = 'id, email, name, source, status, on_newsletter, created_at, unsubscribed_at';
+    const columns = 'id, email, name, first_name, source, status, on_newsletter, created_at, unsubscribed_at';
     let query = q
       ? sb.rpc('newsletter_subscribers_search', { p_q: q }, { count: 'exact' }).select(columns)
       : sb.from('newsletter_subscribers').select(columns, { count: 'exact' });
@@ -42,12 +43,14 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
     if (status) query = query.eq('status', status);
     if (source === 'website') query = query.not('source', 'in', '(manual,import,letter)');
     else if (source) query = query.eq('source', source);
-    const [res, act, sync, aud] = await Promise.all([
+    const [res, act, sync, aud, unnamed] = await Promise.all([
       query.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
       sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true),
       integrations.brevoList ? sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).is('brevo_synced_at', null).eq('status', 'active').eq('on_newsletter', true) : null,
       sb.from('audiences').select('id', { count: 'exact', head: true }).in('kind', [...LIST_KINDS]),
+      sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true).is('first_name', null),
     ]);
+    noFirstName = unnamed.error ? null : unnamed.count ?? 0;
     if (res.error) dbError = res.error.message;
     rows = (res.data ?? []) as Row[];
     total = res.count ?? 0;
@@ -68,7 +71,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
     <div className="flex flex-col gap-6">
       <PageTitle
         title="Subscribers"
-        intro={active == null ? 'Everyone the newsletter goes to.' : `${active} active subscriber${active === 1 ? '' : 's'} receive the newsletter. People join from the sign-up band on every page of the website, or you add them here.`}
+        intro={active == null ? 'Everyone the newsletter goes to.' : <>{`${active} active subscriber${active === 1 ? '' : 's'} receive the newsletter. People join from the sign-up band on every page of the website, or you add them here.`}{noFirstName ? ` ${noFirstName} ${noFirstName === 1 ? 'has' : 'have'} no first name yet, so emails greet them as “Dear friend” until they add one from “Manage your emails”.` : ''}</>}
         actions={<AdminButton href="/backoffice/subscribers/export" icon="download" variant="outlined" external>Export CSV</AdminButton>}
       />
 
@@ -140,7 +143,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
                   <tr key={s.id} className="border-b border-outline-variant last:border-0">
                     <td className="p-3">
                       <Link href={`/backoffice/subscribers/${s.id}`} className="break-all font-semibold text-primary">{s.email}</Link>
-                      {s.name && <span className="block text-body-sm text-on-surface-variant">{s.name}</span>}
+                      {(s.first_name || s.name) && <span className="block text-body-sm text-on-surface-variant">{s.first_name ? <>Greeted as <span className="font-semibold text-on-surface">{s.first_name}</span>{s.name ? ` · ${s.name}` : ''}</> : s.name}</span>}
                     </td>
                     <td className="p-3">
                       <StatusPill tone={tone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusPill>
