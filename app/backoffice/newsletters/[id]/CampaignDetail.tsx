@@ -127,7 +127,7 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
           <p className="text-body-lg">Goes out <strong>{when(c.scheduled_at)}</strong> to {total} {total === 1 ? 'person' : 'people'}.</p>
           <p className="mt-1 text-body-md text-on-surface-variant">
             {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.scheduled_at)) < '09:00'
-              ? 'Before 9 AM, so it goes with the morning run between 8 and 9 AM that day.'
+              ? 'Before 7 AM, so it goes with the morning run between 6 and 7 AM that day.'
               : 'The morning run that day hands it to Brevo, which sends it at exactly this time.'}
             {total > cap ? ` Up to ${cap} go that day; the rest follow on the next mornings.` : ''}
           </p>
@@ -153,7 +153,7 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
         <Panel title="Progress">
           <p className="text-body-lg">
             <strong className="tabular-nums">{n.sent}</strong> of <span className="tabular-nums">{total}</span> sent
-            {n.waiting > 0 && (left > 0 ? ` · ${left} more can go today` : ' · next batch tomorrow around 8 AM')}
+            {n.waiting > 0 && (left > 0 ? ` · ${left} more can go today` : ' · next batch tomorrow around 7 AM')}
             {daysLeft > 0 && ` · finishes around ${finishDay(daysLeft)}`}
           </p>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface-container-high" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label="Sent">

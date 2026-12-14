@@ -61,7 +61,7 @@ See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“
 
 ```
 app/(site)/            public pages (Home, About, Leadership, Fellowships, Programmes, Media + sermon pages, Give, Prayer, Contact, News, Gallery)
-app/api/               newsletter, prayer, contact, revalidate, calendar/[slug] (.ics), unsubscribe, cron/newsletter (daily: newsletter batches + Supabase keep-alive)
+app/api/               newsletter, prayer, contact, revalidate, calendar/[slug] (.ics), unsubscribe, cron/daily (the one daily job: automatic emails, newsletter batches, Supabase keep-alive; AUTOMATIONS.md)
 app/backoffice/        backoffice (Google sign-in; only accounts in public.executives): overview, fellowships, content, newsletters (write, test, send), subscribers, email lists, contact lists (+ spreadsheet import), birthdays, inbox
 app/studio/            Sanity Studio
 components/            UI primitives (ui/), site chrome (site/), and feature components

@@ -1,7 +1,7 @@
 /**
- * Scheduling in Lagos time (UTC+1 all year). The daily job runs between 8 and 9 AM (Vercel Hobby cron:
+ * Scheduling in Lagos time (UTC+1 all year). The daily job runs between 6 and 7 AM (Vercel Hobby cron:
  * once a day, at an imprecise minute in the hour). On the scheduled day it hands the emails to Brevo
- * with the exact time, so any time after 9 AM is precise. Earlier times go out with the morning run.
+ * with the exact time, so any time from 7 AM is precise. Earlier times go out with the morning run.
  * A schedule for later today is handed over straight away, when you confirm.
  */
 export const MIN_LEAD_MINUTES = 10;
@@ -29,6 +29,6 @@ export function scheduleProblem(date: string, time: string, now = Date.now()) {
 export function scheduleNote(date: string, time: string, now = new Date()) {
   if (!lagosToUtc(date, time)) return '';
   if (date === lagosToday(now)) return 'Brevo sends it at exactly this time.';
-  if (time < '09:00') return 'Times before 9 AM go out with the morning run, between 8 and 9 AM that day.';
+  if (time < '07:00') return 'Times before 7 AM go out with the morning run, between 6 and 7 AM that day.';
   return 'The morning run that day hands it to Brevo, which sends it at exactly this time.';
 }
