@@ -2,6 +2,7 @@ import { defineArrayMember, defineField, defineType, type Rule } from 'sanity';
 import { SERIES_OPTIONS } from '../../lib/programmes/series';
 import { DEFAULT_OFFICE_ORDER } from '../../lib/leadership/offices';
 import { ILLUSTRATIONS, ILLUSTRATION_LABELS } from '../../lib/join/guide';
+import { DEFAULT_REMINDER_LISTS, REMINDER_LIST_OPTIONS } from '../../lib/programmes/reminders';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -74,6 +75,8 @@ const programme = defineType({
     defineField({ name: 'allDay', title: 'Time not announced yet', type: 'boolean', initialValue: false, description: 'Tick when only the date is known. The site then shows dates without a time.' }),
     defineField({ name: 'venue', type: 'string' }),
     defineField({ name: 'mapUrl', title: 'Map link', type: 'url' }),
+    defineField({ name: 'meetingPoints', title: 'Meeting points', type: 'array', of: [{ type: 'string' }], description: 'For programmes in several places, like the prayer walk: one place per line. Each gets its own “Get directions” button in the reminder on the day.' }),
+    defineField({ name: 'livestreamUrl', title: 'Livestream link', type: 'url', description: 'Optional. Shown in the reminder on the day only when set.' }),
     defineField({ name: 'summary', type: 'text', rows: 3, description: 'One or two sentences for cards and link previews.', validation: (r) => r.max(240) }),
     imageWithAlt('flyer', 'Flyer (4:5)'),
     blockContent,
@@ -96,8 +99,18 @@ const programme = defineType({
       of: [defineArrayMember({ type: 'reference', to: [{ type: 'sermon' }] })],
       description: 'Sermons uploaded with this programme picked appear by themselves. Add others here.',
     }),
+    defineField({ name: 'remindersEnabled', title: 'Send reminders for this programme', type: 'boolean', initialValue: true, fieldset: 'reminders' }),
+    defineField({
+      name: 'reminderLists', title: 'Also send reminders to these lists', type: 'array', of: [{ type: 'string' }], fieldset: 'reminders',
+      options: { list: REMINDER_LIST_OPTIONS, layout: 'grid' }, initialValue: DEFAULT_REMINDER_LISTS,
+      description: 'Newsletter subscribers always get them. Only people currently on these lists are included.',
+    }),
+    defineField({ name: 'reminderNote', title: 'Extra line for the reminders', type: 'text', rows: 2, fieldset: 'reminders', validation: (r) => r.max(280), description: 'Optional, e.g. “Come with your Bible and a friend.”' }),
   ],
-  fieldsets: [{ name: 'after', title: 'After the programme', description: 'Recap, recording, photos and sermons, for Past Programmes.', options: { collapsible: true, collapsed: true } }],
+  fieldsets: [
+    { name: 'after', title: 'After the programme', description: 'Recap, recording, photos and sermons, for Past Programmes.', options: { collapsible: true, collapsed: true } },
+    { name: 'reminders', title: 'Reminder emails', description: 'Automatic reminders before the programme (see /backoffice/automations).', options: { collapsible: true, collapsed: true } },
+  ],
   orderings: [{ title: 'Date, newest', name: 'startDesc', by: [{ field: 'start', direction: 'desc' }] }],
   preview: { select: { title: 'title', subtitle: 'start', media: 'flyer' }, prepare: ({ title, subtitle, media }) => ({ title, subtitle: subtitle ? new Date(subtitle).toDateString() : 'No date', media }) },
 });

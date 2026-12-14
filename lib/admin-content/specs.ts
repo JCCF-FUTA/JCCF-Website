@@ -4,6 +4,7 @@
  * document from these. Pure data: safe in the browser and on the server.
  */
 import { CATEGORIES } from '../blog';
+import { DEFAULT_REMINDER_LISTS, REMINDER_LIST_OPTIONS } from '../programmes/reminders';
 import { SERIES_OPTIONS } from '../programmes/series';
 
 export type FieldKind =
@@ -14,7 +15,8 @@ export type FieldKind =
   | 'people'    // "Name | Role" lines → [{ name, role }] (photos kept by name)
   | 'body'      // plain-text body → Portable Text (lib/admin-content/body-text.ts)
   | 'image'     // one picture with a description (uploaded in the browser, one at a time)
-  | 'images';   // a photo gallery (same, many)
+  | 'images'    // a photo gallery (same, many)
+  | 'checks';   // tick boxes from `options` → array of their values (sheet: values separated by |)
 
 export type FieldSpec = {
   name: string;
@@ -95,6 +97,8 @@ export const SPECS: Record<string, ContentSpec> = {
       { name: 'allDay', label: 'Time not announced yet (show dates only)', kind: 'boolean' },
       { name: 'venue', label: 'Venue', kind: 'text', half: true },
       { name: 'mapUrl', label: 'Map link', kind: 'url', half: true },
+      { name: 'meetingPoints', label: 'Meeting points', kind: 'list', hint: 'Only for programmes in several places, like the prayer walk: one place per line. Each gets its own “Get directions” button in the reminder on the day.' },
+      { name: 'livestreamUrl', label: 'Livestream link', kind: 'url', hint: 'Optional. Shown in the reminder on the day only when set.' },
       { name: 'summary', label: 'Summary', kind: 'textarea', max: 240, hint: 'One or two sentences for cards and link previews.' },
       { name: 'slug', label: 'Web address', kind: 'slug', from: 'title', hint: 'Leave empty to make it from the title.' },
       { name: 'featured', label: 'Show the countdown to this programme on the Home page', kind: 'boolean' },
@@ -106,6 +110,9 @@ export const SPECS: Record<string, ContentSpec> = {
       { name: 'photos', label: 'Photos', kind: 'images', noSheet: true, hint: 'Shown in a gallery with a full-screen viewer. Each needs a short description.' },
       { name: 'telegramAlbumLinks', label: 'Telegram photo albums', kind: 'list', urls: true, hint: 'One link per line, e.g. https://t.me/jccffuta/123' },
       { name: 'relatedVideoIds', label: 'Other YouTube videos', kind: 'list', youtubeIds: true, hint: 'One link or video ID per line. Sermons uploaded with this programme picked show by themselves.' },
+      { name: 'remindersEnabled', label: 'Send reminders for this programme', kind: 'boolean', initial: true, section: 'Reminder emails' },
+      { name: 'reminderLists', label: 'Also send reminders to these lists', kind: 'checks', options: REMINDER_LIST_OPTIONS, initial: DEFAULT_REMINDER_LISTS.join(','), hint: 'Newsletter subscribers always get them. Only people currently on these lists are included.' },
+      { name: 'reminderNote', label: 'Extra line for the reminders', kind: 'textarea', max: 280, hint: 'Optional. Shown in every reminder for this programme, e.g. “Come with your Bible and a friend.”' },
     ],
   },
   blog: {

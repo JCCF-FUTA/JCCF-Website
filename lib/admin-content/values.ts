@@ -194,6 +194,15 @@ export function convert(spec: ContentSpec, raw: Raw, opts: Opts): Converted {
         } else set[f.name] = list;
         break;
       }
+      case 'checks': {
+        // Form: the ticked values, comma-separated. Sheet: values or titles separated by | or commas.
+        const picked = v.split(/[|,]/).map((x) => x.trim()).filter(Boolean);
+        const values = picked.map((x) => f.options?.find((o) => o.value.toLowerCase() === x.toLowerCase() || o.title.toLowerCase() === x.toLowerCase())?.value);
+        const bad = picked.filter((_, i) => !values[i]);
+        if (bad.length) errors.push(`${f.label}: “${bad.join('”, “')}” isn’t one of ${f.options?.map((x) => x.title).join(', ')}.`);
+        else set[f.name] = [...new Set(values as string[])];
+        break;
+      }
       case 'people': {
         const lines = v.split(/\r?\n|;/).map((s) => s.trim()).filter(Boolean);
         if (!lines.length) { empty(); break; }
@@ -252,7 +261,13 @@ export function toRaw(spec: ContentSpec, doc: Record<string, unknown>, mode: 'fo
   for (const f of spec.fields) {
     if (mode === 'sheet' && f.noSheet) continue;
     const v = doc[f.name];
-    if (v === undefined || v === null || v === '') { raw[f.name] = ''; continue; }
+    if (v === undefined || v === null || v === '') {
+      // Never set: show the default (e.g. "Send reminders" ticked), so saving the form keeps it.
+      raw[f.name] = v === undefined && f.initial !== undefined && (f.kind === 'boolean' || f.kind === 'checks')
+        ? (f.kind === 'boolean' ? (f.initial ? (mode === 'form' ? 'on' : 'yes') : '') : String(f.initial).split(',').join(mode === 'form' ? ',' : ' | '))
+        : '';
+      continue;
+    }
     switch (f.kind) {
       case 'slug': raw[f.name] = (v as { current?: string }).current ?? ''; break;
       case 'datetime': {
@@ -264,6 +279,7 @@ export function toRaw(spec: ContentSpec, doc: Record<string, unknown>, mode: 'fo
       case 'youtube': raw[f.name] = `https://youtu.be/${String(v)}`; break;
       case 'duration': raw[f.name] = typeof v === 'number' ? formatDuration(v) : ''; break;
       case 'list': raw[f.name] = (v as string[]).map((x) => (f.youtubeIds ? `https://youtu.be/${x}` : x)).join(mode === 'form' ? '\n' : ' | '); break;
+      case 'checks': raw[f.name] = (v as string[]).join(mode === 'form' ? ',' : ' | '); break;
       case 'people': raw[f.name] = (v as { name?: string; role?: string }[]).map((p) => [p.name, p.role].filter(Boolean).join(' | ')).join(mode === 'form' ? '\n' : '; '); break;
       case 'body': {
         const { text, unsupported } = bodyToText(v as BodyBlock[]);

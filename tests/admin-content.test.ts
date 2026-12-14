@@ -103,6 +103,25 @@ test('a programme from the form: checks, address from the title, people, lists; 
   assert.deepEqual([allDay.set.start, allDay.set.end, allDay.errors], ['2027-02-01T00:00:00+01:00', '2027-02-07T23:59:00+01:00', []]);
 });
 
+test('reminder settings: on and the four committees by default, even for programmes made before them', () => {
+  const spec = SPECS.programmes;
+  // A programme saved before the reminder fields existed shows them at their defaults, so saving keeps them.
+  const { raw } = toRaw(spec, { title: 'PPW', kind: 'PPW', start: '2027-01-25T00:00:00+01:00' }, 'form');
+  assert.equal(raw.remindersEnabled, 'on');
+  assert.equal(raw.reminderLists, 'committee-of-presidents,committee-of-general-secretaries,household-executives,jccf-unit-assistants');
+  const base = { title: 'PPW', kind: 'PPW', start: '2027-01-25T18:00', slug: 'ppw' };
+  const saved = convert(spec, { ...base, remindersEnabled: 'on', reminderLists: 'alumni,committee-of-presidents', reminderNote: 'Come with a friend.', meetingPoints: 'South Gate\nNorth Gate', livestreamUrl: 'https://youtube.com/live/x' }, { mode: 'form', isNew: true });
+  assert.deepEqual(saved.errors, []);
+  assert.deepEqual([saved.set.remindersEnabled, saved.set.reminderLists, saved.set.reminderNote, saved.set.meetingPoints], [true, ['alumni', 'committee-of-presidents'], 'Come with a friend.', ['South Gate', 'North Gate']]);
+  // Nothing ticked: no lists (subscribers only). Unticked: no reminders.
+  const none = convert(spec, { ...base, remindersEnabled: '', reminderLists: '' }, { mode: 'form', isNew: true });
+  assert.deepEqual([none.set.remindersEnabled, none.set.reminderLists], [false, []]);
+  // A spreadsheet can name lists by title.
+  const sheet = convert(spec, { ...base, start: '2027-01-25 18:00', reminderLists: 'Alumni | School Officials' }, { mode: 'sheet', isNew: true });
+  assert.deepEqual(sheet.set.reminderLists, ['alumni', 'school-officials']);
+  assert.match(convert(spec, { ...base, reminderLists: 'Choir' }, { mode: 'form', isNew: true }).errors.join(), /isn’t one of/);
+});
+
 test('editing ministers keeps the photos of people still listed', () => {
   const existing = { ministers: [{ _type: 'minister', _key: 'm1', name: 'Pastor A', role: 'Host', photo: { asset: { _ref: 'image-x-1x1-jpg' } } }] };
   const c = convert(SPECS.programmes, { title: 'X', kind: 'X', start: '2027-01-01 10:00', ministers: 'pastor a | Guest\nNew Person' }, { mode: 'form', isNew: false, existing, key });

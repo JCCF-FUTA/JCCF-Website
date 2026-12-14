@@ -33,7 +33,7 @@ function refresh() {
 /** The typed values of a form: every field of the spec, by name. */
 function formRaw(spec: ContentSpec, form: FormData): Raw {
   const raw: Raw = {};
-  for (const f of spec.fields) raw[f.name] = String(form.get(f.name) ?? '');
+  for (const f of spec.fields) raw[f.name] = f.kind === 'checks' ? form.getAll(f.name).map(String).join(',') : String(form.get(f.name) ?? '');
   return raw;
 }
 

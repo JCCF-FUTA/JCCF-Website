@@ -90,6 +90,14 @@ export type Programme = {
   recordingUrl?: string;
   /** Sermons preached at it (their own pages, with audio) */
   relatedSermons?: Sermon[];
+  /** Several places (e.g. the prayer walk): one "Get directions" button each in the reminder on the day */
+  meetingPoints?: string[];
+  /** Shown in the reminder on the day, only when set */
+  livestreamUrl?: string;
+  /** Reminder emails (lib/programmes/reminders.ts): on unless switched off; lists default to the four committees */
+  remindersEnabled?: boolean;
+  reminderLists?: string[];
+  reminderNote?: string;
 };
 
 export type ProgrammeSeries = 'teaching-week' | 'ppw' | 'workers-retreat' | 'freshers-summit' | 'handover-service' | 'other';

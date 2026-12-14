@@ -39,6 +39,23 @@ export function DocForm({ specKey, id, raw, studioOnly, canSave }: { specKey: st
             {f.label}
           </label>
         );
+      case 'checks': {
+        const on = new Set(v.split(',').filter(Boolean));
+        return (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-label-lg font-semibold">{f.label}</legend>
+            {f.hint && <p className="mb-1 text-body-sm text-on-surface-variant">{f.hint}</p>}
+            <div className="grid gap-x-6 medium:grid-cols-2">
+              {f.options?.map((o) => (
+                <label key={o.value} className="flex min-h-12 items-center gap-3 text-body-lg">
+                  <input type="checkbox" name={f.name} value={o.value} defaultChecked={on.has(o.value)} disabled={off} className="size-5 accent-[var(--color-primary)]" />
+                  {o.title}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      }
     }
     let control: React.ReactNode;
     const common = { name: f.name, disabled: off, required: f.required && f.kind !== 'slug', className: fieldClass };
