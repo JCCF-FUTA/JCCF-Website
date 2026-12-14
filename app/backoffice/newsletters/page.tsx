@@ -17,7 +17,8 @@ export default async function NewslettersPage({ searchParams }: { searchParams: 
   const { sb, preview } = await requireExecutive();
   const { error: createError, status: rawStatus } = await searchParams;
   const status = rawStatus && rawStatus in STATUS ? rawStatus : '';
-  let cq = sb?.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients');
+  // Automatic emails are campaigns too (for Brevo's stats) but live under Automations, not here.
+  let cq = sb?.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients').neq('template', 'automatic');
   if (cq && status) cq = cq.eq('status', status);
   const [{ total }, res] = await Promise.all([
     subscriberCounts(sb),

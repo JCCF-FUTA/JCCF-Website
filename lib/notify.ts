@@ -2,7 +2,7 @@ import 'server-only';
 import { Resend } from 'resend';
 import { isEmail } from './api';
 import { brevoSend } from './newsletter/brevo-send';
-import { newsletterConfig } from './newsletter/config';
+import { sendingAllowance } from './newsletter/allowance';
 import { supabaseAdmin } from './supabase/admin';
 
 /**
@@ -115,7 +115,7 @@ export async function sendNotification(n: Notification, { retryDelayMs = 800 }: 
 
   // Brevo backup: one copy per person, from today's allowance.
   if (process.env.BREVO_API_KEY && db) {
-    const { cap } = newsletterConfig();
+    const { limit: cap } = await sendingAllowance(db);
     const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: to.length });
     if (room === true) {
       const res = await brevoSend({

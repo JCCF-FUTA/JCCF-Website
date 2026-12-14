@@ -5,7 +5,6 @@ import { getSiteSettings } from '@/lib/data';
 import { executiveAccounts } from '@/lib/email';
 import { daysToSend, parseOneOffs, resolveAudience, type Tally } from '@/lib/newsletter/audience';
 import { brevoSend } from '@/lib/newsletter/brevo-send';
-import { newsletterConfig } from '@/lib/newsletter/config';
 import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { greetablesByEmail } from '@/lib/newsletter/greetables';
@@ -74,7 +73,7 @@ export async function sendTest(id: string): Promise<TestResult> {
 
   const { valid: to, invalid: skipped } = await executiveAccounts();
   if (!to.length) return { ok: false, error: skipped.length ? `No valid addresses in public.executives (found: ${skipped.join(', ')}).` : 'No backoffice accounts found in public.executives to send the test to.' };
-  const { cap } = newsletterConfig();
+  const { cap } = await budgetLeft(db);
   const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: to.length });
   if (room !== true) return { ok: false, error: `Today’s allowance of ${cap} emails is used up. Try again tomorrow.` };
 

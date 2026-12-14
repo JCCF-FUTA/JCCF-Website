@@ -20,6 +20,8 @@ before(async () => {
   Object.assign(process.env, { RESEND_API_KEY: 're_test', RESEND_FROM: 'JCCF <alerts@example.com>', BREVO_API_KEY: 'brevo-test' });
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
+    // The daily limit check (Brevo's "left today"): not a send.
+    if (u.endsWith('/v3/account')) return new Response(JSON.stringify({ plan: [{ creditsType: 'sendLimit', credits: 300 }] }), { status: 200 });
     const service = u.includes('resend.com') ? 'resend' : u.includes('brevo.com') ? 'brevo' : null;
     if (!service) throw new Error(`unexpected fetch ${u}`);
     calls.push({ service, body: JSON.parse(String(init?.body ?? '{}')) });

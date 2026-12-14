@@ -119,7 +119,7 @@ async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: 
   }
 }
 
-export type PeopleData = { people: Map<string, Person>; contacts: ContactRow[]; members: Membership[] };
+export type PeopleData = { people: Map<string, Person>; contacts: ContactRow[]; members: Membership[]; listNames: Map<string, string> };
 
 /** Everyone, with the server's key. */
 export async function loadPeople(db: SupabaseClient): Promise<PeopleData> {
@@ -131,5 +131,5 @@ export async function loadPeople(db: SupabaseClient): Promise<PeopleData> {
   ]);
   const byId = new Map(lists.map((l) => [l.id, l]));
   const members = rawMembers.filter((m) => byId.has(m.list_id)).map((m) => ({ contact_id: m.contact_id, slug: byId.get(m.list_id)!.slug, listName: byId.get(m.list_id)!.name, position: m.position, is_current: m.is_current }));
-  return { people: mergePeople(subs, contacts, members), contacts, members };
+  return { people: mergePeople(subs, contacts, members), contacts, members, listNames: new Map(lists.map((l) => [l.slug, l.name])) };
 }

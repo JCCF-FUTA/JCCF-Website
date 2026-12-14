@@ -80,6 +80,8 @@ class Query {
   neq(c: string, v: unknown) { this.where.push(`${ident(c)} <> ${this.p(v)}`); return this.url(`${c}=neq.${v}`); }
   lte(c: string, v: unknown) { this.where.push(`${ident(c)} <= ${this.p(v)}`); return this.url(`${c}=lte.${v}`); }
   gte(c: string, v: unknown) { this.where.push(`${ident(c)} >= ${this.p(v)}`); return this.url(`${c}=gte.${v}`); }
+  lt(c: string, v: unknown) { this.where.push(`${ident(c)} < ${this.p(v)}`); return this.url(`${c}=lt.${v}`); }
+  gt(c: string, v: unknown) { this.where.push(`${ident(c)} > ${this.p(v)}`); return this.url(`${c}=gt.${v}`); }
   in(c: string, arr: unknown[]) {
     this.where.push(`${ident(c)}::text = any(${this.p(arr.map(String))}::text[])`);
     return this.url(`${c}=in.(${arr.join(',')})`);
@@ -90,7 +92,7 @@ class Query {
     this.where.push(`${ident(c)} is not null`);
     return this.url(`${c}=not.is.null`);
   }
-  /** PostgREST's or=(…) syntax: a.eq.x,and(b.eq.y,c.is.null), with eq/neq/is/ilike. */
+  /** PostgREST's or=(…) syntax: a.eq.x,and(b.eq.y,c.is.null), with eq/neq/lt/gt/is/ilike. */
   or(expr: string) {
     this.where.push(`(${this.logic(expr, 'or')})`);
     return this.url(`or=(${expr})`);
@@ -107,10 +109,10 @@ class Query {
     return parts.map((part) => {
       const nested = /^(and|or)\((.*)\)$/.exec(part);
       if (nested) return `(${this.logic(nested[2], nested[1] as 'and' | 'or')})`;
-      const [, col, op, val] = /^([^.]+)\.(eq|neq|is|ilike)\.(.*)$/.exec(part) ?? [];
+      const [, col, op, val] = /^([^.]+)\.(eq|neq|lt|gt|is|ilike)\.(.*)$/.exec(part) ?? [];
       if (!col) throw new Error(`fake supabase: can't read or() part ${part}`);
       if (op === 'is') return `${ident(col)} is ${val}`;
-      const sqlOp = { eq: '=', neq: '<>', ilike: 'ilike' }[op]!;
+      const sqlOp = { eq: '=', neq: '<>', lt: '<', gt: '>', ilike: 'ilike' }[op]!;
       return `${ident(col)}${op === 'ilike' ? '::text' : ''} ${sqlOp} ${this.p(op === 'ilike' ? val.replace(/\*/g, '%') : val === 'true' ? true : val === 'false' ? false : val)}`;
     }).join(` ${joiner} `);
   }

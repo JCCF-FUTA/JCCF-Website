@@ -1,8 +1,8 @@
 import 'server-only';
 
-/** Newsletter sending settings (NEWSLETTER-TOOL.md §0, §9). Defaults leave margin under Brevo's free 300/day. */
+/** Newsletter sending settings. The daily cap defaults to Brevo's free 300 a day; see allowance.ts for the real limit. */
 export function newsletterConfig() {
-  const cap = Math.max(1, Math.floor(Number(process.env.NEWSLETTER_DAILY_CAP) || 280));
+  const cap = Math.max(1, Math.floor(Number(process.env.NEWSLETTER_DAILY_CAP) || 300));
   const fromEmail = process.env.NEWSLETTER_FROM_EMAIL || 'info@jccffuta.org';
   return {
     cap,

@@ -133,7 +133,7 @@ Set `CONTACT_INFO_EMAIL` (e.g. info@jccffuta.org) and `CONTACT_PRO_EMAIL` (e.g. 
 
 Newsletters, letters and announcements are written, tested and sent in **`/backoffice/newsletters`**. Brevo only delivers them in the background through its transactional API; nobody needs to open Brevo day to day. Subscribers live in Supabase (`/backoffice/subscribers`).
 
-Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (default 280) a day, tests included. A bigger send goes out in daily batches: the first straight away, the rest each morning with the daily job. The campaign page shows progress.
+Free plan: **300 emails a day**. The site sends at most `NEWSLETTER_DAILY_CAP` (default 300) a day, or Brevo's own "left today" if that is lower, counting tests, automatic emails and backup alerts. A bigger send goes out in daily batches: the first straight away, the rest each morning with the daily job. The campaign page shows progress.
 
 1. Sign up at brevo.com with the shared Household account. No card.
 2. Senders, domains → *Domains* → add jccffuta.org → add the records Brevo shows in Cloudflare (DNS only) until it shows **Authenticated** (DKIM and DMARC). If it asks for SPF on the root, **merge** it into the existing SPF record (see the DNS rules above).

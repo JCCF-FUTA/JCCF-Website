@@ -4,7 +4,8 @@ import { SITE } from '@/lib/site';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { isEmail } from '@/lib/api';
 import { brevoSend, MAX_VERSIONS_PER_CALL, type Version } from './brevo-send';
-import { lagosDay, newsletterConfig } from './config';
+import { sendingAllowance } from './allowance';
+import { lagosDay } from './config';
 import { REASON_TEXT, type Reason } from './content';
 import { greetablesByEmail } from './greetables';
 import { fillNames, hasNameToken, nameParams } from './personalise';
@@ -14,12 +15,10 @@ export const unsubscribeUrl = (token: string) => `${SITE.url}/unsubscribe?t=${to
 type Claimed = { id: number; campaign_id: string; email: string; name: string | null; reason: Reason; unsubscribe_token: string | null };
 export type QueueRun = { sent: number; batches: number; error?: string; left: number };
 
-/** Emails left in today's allowance (Lagos date). */
+/** Emails left in today's allowance (Lagos date). `cap` is the day's real limit (allowance.ts). */
 export async function budgetLeft(db: SupabaseClient) {
-  const { cap } = newsletterConfig();
-  const { data } = await db.from('send_budget').select('sent').eq('day', lagosDay()).maybeSingle();
-  const used = data?.sent ?? 0;
-  return { cap, used, left: Math.max(0, cap - used) };
+  const a = await sendingAllowance(db);
+  return { cap: a.limit, used: a.used, left: a.left };
 }
 
 /**
@@ -27,10 +26,11 @@ export async function budgetLeft(db: SupabaseClient) {
  * Called by "Send now" (first batch straight away), "Send next batch now", and the daily cron.
  * Each batch is claimed in the database first, so two runs at once never send the same email twice.
  */
-export async function processNewsletterQueue({ maxBatches = 5 }: { maxBatches?: number } = {}): Promise<QueueRun> {
+export async function processNewsletterQueue({ maxBatches = 5, reserve = 0 }: { maxBatches?: number; reserve?: number } = {}): Promise<QueueRun> {
   const db = supabaseAdmin();
   if (!db) return { sent: 0, batches: 0, left: 0, error: 'Supabase isn’t connected.' };
-  const { cap } = newsletterConfig();
+  // The daily job keeps `reserve` free for alerts that fall back to Brevo (newsletters come last).
+  const cap = Math.max(0, (await sendingAllowance(db)).limit - reserve);
   let sent = 0;
   let batches = 0;
   let error: string | undefined;
