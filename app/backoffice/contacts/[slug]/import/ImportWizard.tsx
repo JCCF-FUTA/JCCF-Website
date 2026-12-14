@@ -411,13 +411,13 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           </Section>
 
           <Section title="Possible duplicates" count={p.rows.filter((r) => r.dupe).length} tone="warn">
-            <p className="text-body-md">These rows have no email or phone, and someone in contacts has the same name. They are skipped unless you say otherwise.</p>
+            <p className="text-body-md">Someone in contacts has the same name, or the same birthday and most of the name. They are skipped unless you say otherwise. Choose “It’s the same person” to update them from the file instead of adding a copy.</p>
             <ul className="flex flex-col gap-3">
               {p.rows.filter((r) => r.dupe).map((r) => {
                 const said = d.dupes[r.row] ?? 'skip';
                 return (
                   <li key={r.row} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-3">
-                    <p className="text-body-lg"><strong>{r.name}</strong> <span className="text-on-surface-variant">(row {r.row})</span>: {r.dupe!.name} is already in contacts.</p>
+                    <p className="text-body-lg"><strong>{r.name}</strong> <span className="text-on-surface-variant">(row {r.row})</span>: {r.dupe!.name} is already in contacts{r.dupeBy === 'birthday' ? ', with the same birthday' : ''}.</p>
                     <div className="flex flex-wrap gap-2">
                       {([['skip', 'Skip this row'], ['same', `It’s the same person`], ['new', 'Add as a new person']] as const).map(([k, t]) => (
                         <button key={k} type="button" aria-pressed={said === k} onClick={() => set({ dupes: { ...d.dupes, [r.row]: k } })} className={chip(said === k)}>{t}</button>

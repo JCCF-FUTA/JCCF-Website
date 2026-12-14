@@ -1,5 +1,6 @@
 /**
- * Matching a spreadsheet row to someone already in contacts: by email, else by name and phone. Pure. The
+ * Matching a spreadsheet row to someone already in contacts: by email, else by name and phone. A name alone,
+ * or a birthday and part of a name, is only ever a possible duplicate for the executive to decide. Pure. The
  * per-list import (lib/lists/import.ts) uses these.
  */
 
@@ -18,11 +19,30 @@ export function matchKey(c: { email?: string | null; full_name?: string | null; 
 }
 
 /**
- * A row with no email and no phone can't be matched for sure. If someone in contacts has the same full
- * name (any case, extra spaces ignored) it may be them: the preview marks it a possible duplicate.
+ * The words of a name that say who someone is: 3+ letters, accents and case ignored. Initials ("E.", "J.")
+ * and short words are left out, so "Orijagbemila E. Oluwatukesi" gives orijagbemila and oluwatukesi.
  */
-export function possibleDuplicateKey(v: { email?: string | null; phone?: string | null; full_name?: string | null }) {
-  if ((v.email ?? '').trim() || phoneKey(v.phone)) return null;
-  const n = nameKey(v.full_name);
-  return n ? `p:${n}` : null;
+export function nameWords(n: string | null | undefined): string[] {
+  const plain = nameKey(n).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ');
+  return [...new Set(plain.split(/\s+/).filter((w) => w.length >= 3))];
+}
+
+type Birthdayed = { full_name?: string | null; birthday_day?: number | null; birthday_month?: number | null };
+
+/**
+ * Look-up keys for someone with a birthday: one per name word. A person found by two of a row's keys has
+ * the same birthday and two name words in common (in any order): possibly the same person, written another
+ * way ("Oyedeji Oluwaseun J." and "Oyedeji John Oluwaseun").
+ */
+export function similarKeys(v: Birthdayed): string[] {
+  if (!v.birthday_day || !v.birthday_month) return [];
+  return nameWords(v.full_name).map((w) => `b:${v.birthday_day}/${v.birthday_month}|${w}`);
+}
+
+/** Same birthday and at least two name words in common. Never a sure match: only ever a question. */
+export function looksAlike(a: Birthdayed, b: Birthdayed): boolean {
+  if (!a.birthday_day || a.birthday_day !== b.birthday_day || a.birthday_month !== b.birthday_month) return false;
+  if (nameKey(a.full_name) === nameKey(b.full_name)) return true;
+  const theirs = new Set(nameWords(b.full_name));
+  return nameWords(a.full_name).filter((w) => theirs.has(w)).length >= 2;
 }

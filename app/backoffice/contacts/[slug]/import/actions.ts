@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { loadContext } from '@/lib/lists/data';
 import { fellowshipRefs } from '@/lib/lists/fellowships';
-import { MAX_ROWS, type Facts } from '@/lib/lists/import';
+import { MAX_KEYS, type Facts } from '@/lib/lists/import';
 import { importFacts, runListImport, type ImportInput, type ImportResult } from '@/lib/lists/import-run';
 import { ruleFor } from '@/lib/lists/rules';
 import { getAdmin } from '../../../guard';
@@ -29,7 +29,7 @@ export async function importLookups(slug: string, keys: string[]): Promise<{ ok:
   try {
     const s = await session();
     if ('error' in s) return { ok: false, error: s.error! };
-    return { ok: true, facts: await importFacts(s.sb, s.ctx, slug, (Array.isArray(keys) ? keys : []).slice(0, MAX_ROWS * 2)) };
+    return { ok: true, facts: await importFacts(s.sb, s.ctx, slug, (Array.isArray(keys) ? keys : []).slice(0, MAX_KEYS)) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

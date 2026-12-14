@@ -1,9 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { matchKey, nameKey } from '@/lib/contacts/import';
+import { matchKey, nameKey, similarKeys } from '@/lib/contacts/import';
 import { audit } from './audit';
 import { listBySlug, pages, peopleById, type ListContext } from './data';
-import { isNewSession, lookupKeys, MAX_ROWS, plan, type Decisions, type Facts, type InRow, type Person, type PlanRow } from './import';
+import { isNewSession, lookupKeys, MAX_KEYS, MAX_ROWS, plan, type Decisions, type Facts, type InRow, type Person, type PlanRow } from './import';
 import { vacate } from './members';
 
 /**
@@ -12,21 +12,21 @@ import { vacate } from './members';
  * People are matched in memory (no look-ups by email in request URLs). Nothing about a row is logged.
  */
 
-type Known = { id: string; full_name: string; email: string | null; phone: string | null; deleted_at: string | null };
+type Known = { id: string; full_name: string; email: string | null; phone: string | null; birthday_day: number | null; birthday_month: number | null; deleted_at: string | null };
 
 async function everyone(sb: SupabaseClient): Promise<Known[]> {
-  return pages<Known>((f, t) => sb.from('contacts').select('id, full_name, email, phone, deleted_at').order('id').range(f, t));
+  return pages<Known>((f, t) => sb.from('contacts').select('id, full_name, email, phone, birthday_day, birthday_month, deleted_at').order('id').range(f, t));
 }
 
 /** Who each look-up key finds (names only go back to the browser), and who holds each seat on the list. */
 export async function importFacts(sb: SupabaseClient, ctx: ListContext, slug: string, keys: string[]): Promise<Facts> {
   const list = listBySlug(ctx, slug);
   if (!list) throw new Error('That list doesn’t exist.');
-  const want = new Set(keys.filter((k) => typeof k === 'string').slice(0, MAX_ROWS * 2));
+  const want = new Set(keys.filter((k) => typeof k === 'string').slice(0, MAX_KEYS));
   const people: Facts['people'] = {};
   for (const p of await everyone(sb)) {
     const found = { id: p.id, name: p.full_name, ...(p.deleted_at ? { deleted: true } : {}) };
-    for (const k of [matchKey({ email: p.email }), matchKey({ full_name: p.full_name, phone: p.phone }), `p:${nameKey(p.full_name)}`]) {
+    for (const k of [matchKey({ email: p.email }), matchKey({ full_name: p.full_name, phone: p.phone }), `p:${nameKey(p.full_name)}`, ...similarKeys(p)]) {
       // A live person wins over someone in Recently deleted with the same name.
       if (k && want.has(k) && (!people[k] || (people[k].deleted && !p.deleted_at))) people[k] = found;
     }

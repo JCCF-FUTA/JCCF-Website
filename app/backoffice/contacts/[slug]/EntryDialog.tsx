@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { LIMITS } from '@/lib/contacts/fields';
+import { nameKey, nameWords } from '@/lib/contacts/import';
 import { HOUSEHOLD } from '@/lib/lists/catalog';
 import type { Member } from '@/lib/lists/data';
 import type { EntryInput, Holder } from '@/lib/lists/members';
@@ -84,6 +85,18 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
     if (!needle) return [];
     return o.contacts.filter((c) => c.full_name.toLowerCase().includes(needle) || c.fellowship?.toLowerCase().includes(needle)).slice(0, 8);
   }, [find, o.contacts]);
+
+  // Someone new whose name is already in contacts (the same name, or two name words in common): ask first.
+  const typed = who === 'new' && !editing && !fixed ? person.full_name ?? '' : '';
+  const alike = useMemo(() => {
+    const words = nameWords(typed);
+    if (!nameKey(typed)) return [];
+    return o.contacts.filter((c) => {
+      if (nameKey(c.full_name) === nameKey(typed)) return true;
+      const theirs = new Set(nameWords(c.full_name));
+      return words.filter((w) => theirs.has(w)).length >= 2;
+    }).slice(0, 3);
+  }, [typed, o.contacts]);
 
   const name = editing ? (person.full_name?.trim() ? `${person.title?.trim() ? `${person.title.trim()} ` : ''}${person.full_name.trim()}` : displayName(editing))
     : fixed ? fixed.name
@@ -177,7 +190,24 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
               </label>
             </fieldset>
 
-            {who === 'new' ? details : (
+            {who === 'new' ? (
+              <>
+                {details}
+                {alike.length > 0 && (
+                  <div role="status" className="flex flex-col gap-2 rounded-xl border border-outline-variant bg-surface-container-low p-3 text-body-md">
+                    <p>Already in contacts. If it’s one of them, add them instead of making a copy:</p>
+                    <ul className="flex flex-col gap-1">
+                      {alike.map((c) => (
+                        <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span><strong>{c.full_name}</strong>{c.fellowship && <span className="text-on-surface-variant"> · {c.fellowship}</span>}</span>
+                          <button type="button" onClick={() => { setWho('existing'); setContactId(c.id); setFind(c.full_name); setClash(null); }} className="min-h-12 font-semibold text-primary underline">It’s them</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
               <div className="flex flex-col gap-2">
                 <Labelled label="Find them" error={errors.contact_id}>
                   <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or fellowship" autoComplete="off" className={field} />

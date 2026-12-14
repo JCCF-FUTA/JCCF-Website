@@ -6,11 +6,12 @@
  * seats taken by someone else (keep / replace: nothing is chosen for the executive, and nothing can be
  * imported until each is decided); two rows for one seat (pick one); things that couldn't be matched
  * (choose, create a session when ticked, or skip); problems to fix or skip; and possible duplicates
- * (no email or phone, but the name is in contacts), skipped unless the executive says otherwise.
+ * (someone in contacts has the same name, or the same birthday and two name words in common), skipped
+ * unless the executive says otherwise.
  */
 import { isBirthday, parseBirthdayCell, parseDay, parseMonth } from '@/lib/contacts/birthday';
 import { clean, cleanEmail, LIMITS } from '@/lib/contacts/fields';
-import { matchKey, possibleDuplicateKey } from '@/lib/contacts/import';
+import { matchKey, nameKey, similarKeys } from '@/lib/contacts/import';
 import { isEmail } from '@/lib/validate';
 import { HOUSEHOLD, matchFellowship, matchNamed, type Alias, type FellowshipRef, type Named } from './catalog';
 import { ruleFor, seatKey } from './rules';
@@ -18,6 +19,8 @@ import { findSession, normaliseSession, type SessionRow } from './sessions';
 import { TEMPLATES, type Column } from './templates';
 
 export const MAX_ROWS = 2000;
+/** Look-up keys a file can ask about: email, name + phone, name, and one per name word with a birthday. */
+export const MAX_KEYS = MAX_ROWS * 8;
 export type Field = Column | 'birthday';
 export type Values = Partial<Record<Field, string>>;
 export type InRow = { row: number; values: Values };
@@ -88,7 +91,7 @@ export function template(slug: string): string[][] {
 /** Someone in contacts a row points at. `deleted`: they are in Recently deleted. */
 export type Found = { id: string; name: string; deleted?: boolean };
 export type Facts = {
-  /** Match keys (lib/contacts/import matchKey / possibleDuplicateKey) → who they find. */
+  /** Look-up keys (lookupKeys below) → who they find. */
   people: Record<string, Found>;
   /** Seats on this list → who holds each now. */
   holders: Record<string, { contactId: string; memberId: string; name: string }>;
@@ -103,16 +106,41 @@ export type Context = {
   units: Named[];
 };
 
-/** What the browser asks the server to look up, for every row (by email, then name + phone, then name). */
+/**
+ * What the browser asks the server to look up, for every row: by email, then name + phone; and, for possible
+ * duplicates, the name alone and the birthday with each name word.
+ */
 export function lookupKeys(rows: InRow[]): string[] {
   const out = new Set<string>();
   for (const r of rows) {
-    const c = { email: cleanEmail(r.values.email), full_name: clean(r.values.full_name, LIMITS.name), phone: clean(r.values.phone, LIMITS.phone) };
-    const k = matchKey(c) ?? possibleDuplicateKey(c);
+    const p = personFrom(r.values, []);
+    if (!p) continue;
+    const k = matchKey(p);
     if (k) out.add(k);
-    if (c.email) { const np = matchKey({ full_name: c.full_name, phone: c.phone }); if (np) out.add(np); }
+    if (p.email) { const np = matchKey({ full_name: p.full_name, phone: p.phone }); if (np) out.add(np); }
+    out.add(`p:${nameKey(p.full_name)}`);
+    for (const s of similarKeys(p)) out.add(s);
   }
   return [...out];
+}
+
+/**
+ * Someone in contacts this row may be, when nothing matched it for sure: the same name (any case), else the
+ * same birthday and two name words in common. People in Recently deleted aren't suggested.
+ */
+function possibleDuplicate(p: Person, facts: Facts): { found: Found; by: 'name' | 'birthday' } | undefined {
+  const byName = facts.people[`p:${nameKey(p.full_name)}`];
+  if (byName && !byName.deleted) return { found: byName, by: 'name' };
+  const hits = new Map<string, { found: Found; n: number }>();
+  for (const k of similarKeys(p)) {
+    const f = facts.people[k];
+    if (!f || f.deleted) continue;
+    const h = hits.get(f.id) ?? { found: f, n: 0 };
+    h.n += 1;
+    hits.set(f.id, h);
+  }
+  const best = [...hits.values()].find((h) => h.n >= 2);
+  return best && { found: best.found, by: 'birthday' };
 }
 
 /* ───────────── The executive's answers ───────────── */
@@ -159,6 +187,8 @@ export type PlanRow = {
   unmatched: Unmatched[];
   who: { kind: 'new'; key: string } | { kind: 'existing'; id: string; name: string };
   dupe?: Found;
+  /** Why it may be them: the same name, or the same birthday and two name words. */
+  dupeBy?: 'name' | 'birthday';
   person?: Person;
   entry?: Entry;
   seat: string | null;
@@ -295,20 +325,20 @@ export function plan(ctx: Context, slug: string, rows: InRow[], facts: Facts, d:
     if (problems.length) return { ...base, status: 'problem' };
     if (unmatched.some((u) => u.required || u.raw)) return { ...base, status: 'unmatched' };
 
-    // Who: by email, then name + phone; a name alone is only a possible duplicate.
+    // Who: by email, then name + phone; a name (or a birthday and part of the name) is only a possible duplicate.
     const c = { email: person!.email, full_name: person!.full_name, phone: person!.phone };
     const k = matchKey(c);
     let found = k ? facts.people[k] : undefined;
     if (!found && c.email) { const np = matchKey({ full_name: c.full_name, phone: c.phone }); if (np) found = facts.people[np]; }
     if (found?.deleted) return { ...base, status: 'problem', problems: [`${found.name} is in Recently deleted. Restore them first, or change the email.`] };
     if (found) return { ...base, status: 'update', who: { kind: 'existing', id: found.id, name: found.name } };
-    const dk = possibleDuplicateKey(c);
-    const dupe = dk ? facts.people[dk] : undefined;
-    if (dupe && !dupe.deleted) {
+    const maybe = possibleDuplicate(person!, facts);
+    if (maybe) {
+      const { found: dupe, by: dupeBy } = maybe;
       const said = d.dupes[row] ?? 'skip';
-      if (said === 'skip') return { ...base, status: 'dupe', dupe, reason: `Possibly ${dupe.name}, already in contacts` };
-      if (said === 'same') return { ...base, status: 'update', dupe, who: { kind: 'existing', id: dupe.id, name: dupe.name } };
-      return { ...base, dupe, who: { kind: 'new', key: k ?? `row:${row}` } };
+      if (said === 'skip') return { ...base, status: 'dupe', dupe, dupeBy, reason: `Possibly ${dupe.name}, already in contacts` };
+      if (said === 'same') return { ...base, status: 'update', dupe, dupeBy, who: { kind: 'existing', id: dupe.id, name: dupe.name } };
+      return { ...base, dupe, dupeBy, who: { kind: 'new', key: k ?? `row:${row}` } };
     }
     return { ...base, who: { kind: 'new', key: k ?? `row:${row}` } };
   });

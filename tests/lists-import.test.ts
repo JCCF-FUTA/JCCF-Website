@@ -3,6 +3,7 @@ import { before, test } from 'node:test';
 import { listBySlug, loadContext, loadMembers, type ListContext } from '@/lib/lists/data';
 import { lookupKeys, matchHeadings, NO_DECISIONS, plan, readRows, template, type Decisions, type InRow } from '@/lib/lists/import';
 import { importFacts, runListImport } from '@/lib/lists/import-run';
+import { looksAlike, nameWords } from '@/lib/contacts/import';
 import { addEntry } from '@/lib/lists/members';
 import { freshDb } from './helpers/db';
 import { fakeSupabase } from './helpers/fake-supabase';
@@ -138,6 +139,40 @@ test('people: matched by email, then name + phone; a name alone is a possible du
   assert.equal(r.ok && r.created, 0);
   assert.deepEqual(r.ok && r.skipped.map((s) => s.row), [4]);
   assert.equal((await review('alumni', rows, { dupes: { 4: 'new' } })).rows[2].status, 'new');
+});
+
+test('name words and look-alikes: initials ignored, any order, same birthday needed', () => {
+  assert.deepEqual(nameWords('Orijagbemila E. Oluwatukesi'), ['orijagbemila', 'oluwatukesi']);
+  assert.deepEqual(nameWords('  Adéọlá  J. Ade '), ['adeola', 'ade']);
+  const b = (full_name: string, birthday_day: number | null = 31, birthday_month: number | null = 12) => ({ full_name, birthday_day, birthday_month });
+  assert.equal(looksAlike(b('Orijagbemila E. Oluwatukesi'), b('Orijagbemila Oluwatukesi Eliezer')), true);
+  assert.equal(looksAlike(b('Oyedeji Oluwaseun J.'), b('Oyedeji John Oluwaseun')), true);
+  assert.equal(looksAlike(b('Christos Oluyemi'), b('Oluyemi Christos Iniade')), true);
+  assert.equal(looksAlike(b('Orijagbemila E. Oluwatukesi'), b('Orijagbemila Oluwatukesi Eliezer', 30)), false, 'another birthday');
+  assert.equal(looksAlike(b('Michael Ade'), b('Michael Oke')), false, 'one word in common');
+  assert.equal(looksAlike(b('Same Person', null, null), b('Same Person', null, null)), false, 'no birthday');
+});
+
+test('a file with emails still finds people already in contacts without one (same name, or birthday + name)', async () => {
+  await db.exec(`insert into contacts (full_name, birthday_day, birthday_month) values ('Orijagbemila E. Oluwatukesi', 31, 12), ('Odeh Marvellous Heritage', 5, 12)`);
+  const rows = [
+    row(2, { full_name: 'Orijagbemila Oluwatukesi Eliezer', email: 'oriji@example.com', birthday: '31 December', position_held: 'Secretary' }),
+    row(3, { full_name: 'Odeh Marvellous Heritage', email: 'odeh@example.com', position_held: 'PRO' }),
+    row(4, { full_name: 'Orijagbemila Somebody Else', email: 'else@example.com', birthday: '31 December', position_held: 'Treasurer' }),
+  ];
+  const p = await review('alumni', rows);
+  assert.deepEqual(p.rows.map((r) => [r.status, r.dupe?.name ?? null, r.dupeBy ?? null]), [
+    ['dupe', 'Orijagbemila E. Oluwatukesi', 'birthday'],
+    ['dupe', 'Odeh Marvellous Heritage', 'name'],
+    ['new', null, null],
+  ]);
+  // “It’s the same person”: their email is filled in, and nobody is added twice.
+  const before = await one<{ n: number }>(`select count(*)::int as n from contacts`);
+  const r = await go('alumni', rows, { dupes: { 2: 'same', 3: 'same' } });
+  assert.equal(r.ok && r.created, 1);
+  assert.equal((await one<{ n: number }>(`select count(*)::int as n from contacts`))!.n, before!.n + 1);
+  const oriji = await one<{ email: string; full_name: string }>(`select email, full_name from contacts where full_name like 'Orijagbemila E.%'`);
+  assert.equal(oriji!.email, 'oriji@example.com');
 });
 
 test('consent is required, and the import is in the change history', async () => {
