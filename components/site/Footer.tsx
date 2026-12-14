@@ -98,9 +98,15 @@ export function Footer({ settings, programmeLinks }: { settings: SiteSettings; p
           </div>
         </div>
 
-        <p className="border-t border-stage-outline pt-6 text-body-md text-on-stage-variant">
-          © {new Date().getFullYear()} {SITE.fullName}, Federal University of Technology, Akure
-        </p>
+        <div className="flex flex-col gap-2 border-t border-stage-outline pt-4 text-body-md text-on-stage-variant expanded:flex-row expanded:items-center expanded:justify-between">
+          <p className="py-2">© {new Date().getFullYear()} {SITE.fullName}, Federal University of Technology, Akure</p>
+          <nav aria-label="Legal">
+            <ul className="flex flex-wrap gap-x-6">
+              <li><Link href="/privacy" className="inline-flex min-h-12 items-center underline-offset-4 transition-colors hover:text-stage-accent-text hover:underline">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="inline-flex min-h-12 items-center underline-offset-4 transition-colors hover:text-stage-accent-text hover:underline">Terms of Use</Link></li>
+            </ul>
+          </nav>
+        </div>
       </div>
     </footer>
   );

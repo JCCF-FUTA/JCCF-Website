@@ -9,6 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = ['', '/about', '/leadership', '/fellowships', '/join-jccf', '/programmes', '/media', '/give', '/prayer', '/contact', '/blog', '/programmes/past'];
   return [
     ...pages.map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 })),
+    ...['/privacy', '/terms'].map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: 'yearly' as const, priority: 0.3 })),
     ...fellowships.map((f) => ({ url: `${SITE.url}/fellowships/${f.slug}`, changeFrequency: 'monthly' as const, priority: 0.6 })),
     ...programmes.map((p) => ({ url: `${SITE.url}/programmes/${p.slug}`, lastModified: p.start, priority: 0.6 })),
     ...sermons.map((s) => ({ url: `${SITE.url}/media/${s.slug}`, lastModified: s.date, priority: 0.5 })),
