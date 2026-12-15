@@ -150,7 +150,12 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
   for (const m of due) {
     if (m.kind === 'custom') continue; // "Send later" messages go with the newsletter queue below.
     const late = daysBetween(m.due_date, today);
-    if (!stillSendable(m.kind, late)) { await finish(m, 'dropped', `The daily job didn’t run on ${longDay(m.due_date)}, and this was tied to that day.`); report.alerts.push(`Dropped: ${KIND_LABEL[m.kind]} “${m.title}” for ${longDay(m.due_date)} (the daily job didn’t run that day).`); continue; }
+    if (!stillSendable(m.kind, late)) {
+      const why = CARRIES_OVER(m.kind) ? 'it couldn’t go out within 3 days of' : 'the daily job didn’t run on';
+      await finish(m, 'dropped', `Not sent: ${why} ${longDay(m.due_date)}, and this was tied to that day.`);
+      report.alerts.push(`Dropped: ${KIND_LABEL[m.kind]} “${m.title}” for ${longDay(m.due_date)} (${why} that day).`);
+      continue;
+    }
     if (settings.paused_all) { await finish(m, 'skipped', 'All automatic emails were paused.'); continue; }
     const sw = KIND_SWITCH[m.kind];
     if (sw && !settings[sw]) { await finish(m, 'skipped', 'This kind of email is switched off in Automations.'); continue; }
@@ -309,7 +314,13 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
       await finish(m, 'dropped', `Not sent: today’s limit of emails was reached before it.`);
       report.alerts.push(`Dropped: ${KIND_LABEL[m.kind]} “${m.title}” (daily limit reached; ${plural(t.dropped, 'person', 'people')}).`);
     } else {
-      await finish(m, 'sent', t.dropped ? `${plural(t.dropped, 'person', 'people')} didn’t get it: today’s limit was reached.` : undefined);
+      const refused = Math.min(t.failed, t.dropped);
+      const limited = t.dropped - refused;
+      const notes = [
+        refused ? `${plural(refused, 'person', 'people')} didn’t get it: Brevo refused part of the send (${t.error}).` : '',
+        limited ? `${plural(limited, 'person', 'people')} didn’t get it: today’s limit was reached.` : '',
+      ].filter(Boolean);
+      await finish(m, 'sent', notes.length ? notes.join(' ') : undefined);
     }
   }
 
