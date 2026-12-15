@@ -23,7 +23,7 @@ export default defineConfig({
   schema: {
     types: schemaTypes,
     // Singletons can't be created from "New document"; nor can gallery albums (replaced by programme photos).
-    templates: (templates) => templates.filter(({ schemaType }) => !SINGLETONS.includes(schemaType) && !['galleryAlbum', 'executiveGeneration'].includes(schemaType)),
+    templates: (templates) => templates.filter(({ schemaType }) => !SINGLETONS.includes(schemaType) && !['galleryAlbum'].includes(schemaType)),
   },
   document: {
     actions: (prev, ctx) => {

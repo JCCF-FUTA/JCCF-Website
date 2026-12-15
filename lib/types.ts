@@ -126,18 +126,6 @@ export type ExecutiveMember = {
   placeholder?: boolean;
 };
 
-/** A Household Executive (JCCF calls each one a generation: the 29th is 2026/2027). */
-export type ExecutiveGeneration = {
-  number: number;
-  name?: string;
-  session?: string;
-  theme?: string;
-  isCurrent: boolean;
-  /** Already in office order */
-  members: ExecutiveMember[];
-  placeholder?: boolean;
-};
-
 export type PostCategory ='news' | 'devotional' | 'article' | 'testimony';
 
 export type Post = {

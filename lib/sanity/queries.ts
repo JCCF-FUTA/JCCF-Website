@@ -27,19 +27,12 @@ export const PROGRAMMES_QUERY = `*[_type == "programme"] | order(start asc){ ${p
 export const LEADERS_QUERY = `*[_type == "leader"] | order(coalesce(order, 99) asc){
   name, office, "group": coalesce(group, "executive"), department, level, ${img('photo')}, quote, "order": coalesce(order, 99) }`;
 
-/** Every Household Executive generation, newest first. Public fields only (no contact details exist on them). */
-export const GENERATIONS_QUERY = `*[_type == "executiveGeneration" && defined(number) && !(_id in path("drafts.**"))] | order(number desc){
-  number, name, session, theme, "isCurrent": coalesce(isCurrent, false),
-  "members": coalesce(members[defined(office) && defined(fullName)]{ office, fullName, fellowship, shortBio, ${img('photo')} }, []) }`;
-
 /** The fellowship registration guide (/join-jccf), a singleton. */
 export const JOIN_GUIDE_QUERY = `*[_id == "joinGuide"][0]{
   intro, timing, "requirements": requirements[]{ _key, title, "items": coalesce(items, []) },
   "steps": steps[]{ _key, title, "body": coalesce(body, []), illustration, "documents": coalesce(documents, []) },
   "faq": faq[defined(question) && defined(answer)]{ _key, question, answer },
   applicationWindow, whereToApply, universityRegistration, renewal }`;
-
-export const OFFICE_ORDER_QUERY = `*[_id == "officeOrder"][0].offices[defined(office)]{ office, alsoCalled }`;
 
 /** Category, or (before the blog migration has run) the old type mapped to one. */
 const postCategory = `coalesce(category, select(type == "devotional" => "devotional", type == "blog" => "article", "news"))`;

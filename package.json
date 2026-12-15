@@ -20,11 +20,11 @@
     "check:seats": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/check-seat-rules.mjs",
     "copy:presidents": "node --env-file-if-exists=.env.local scripts/copy-presidents-to-contacts.mjs",
     "migrate:blog": "node --env-file-if-exists=.env.local scripts/migrate-posts-to-blog.mjs",
-    "migrate:leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-leadership.mjs",
     "merge:duplicates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/merge-duplicate-contacts.mjs",
     "migrate:lists": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate-lists.mjs",
     "seed:join": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed-join-guide.mjs",
     "backfill:reminders": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/backfill-reminders.mjs",
+    "delete:old-leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/delete-old-leadership.mjs",
     "dispatch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/dispatch.mjs",
     "test": "node tests/run.mjs"
   },

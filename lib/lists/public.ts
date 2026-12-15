@@ -1,17 +1,14 @@
 import 'server-only';
 import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { getGenerations } from '@/lib/data';
 import type { ExecutiveMember } from '@/lib/types';
 
 /**
  * The Leadership page's data: the CURRENT generation only, from public.public_leadership() (migration 0009),
  * read with the website's public key. That function returns names, offices or units, fellowship names and
  * photos of the current session, and nothing else.
- *
- * Until the contact lists have a current session (migration 0009 not run, or `npm run migrate:lists` not
- * applied yet), the current generation from Sanity is shown instead, so the page never goes blank during the
- * move. Past generations are never shown publicly.
+ * Past generations are never shown publicly. The old Sanity "executive generation" documents were deleted
+ * in Dec 2026 (the dataset is public), so there is no fallback: without a current session the page says so.
  */
 
 export type PublicSession = { generation_number: number; generation_name: string | null; label: string; theme: string | null };
@@ -20,7 +17,7 @@ export type CurrentLeadership = {
   session: PublicSession | null;
   executives: ExecutiveMember[];
   assistants: PublicAssistant[];
-  source: 'lists' | 'sanity' | 'none';
+  source: 'lists' | 'none';
 };
 
 type Raw = {
@@ -62,12 +59,5 @@ export const getCurrentLeadership = cache(async (): Promise<CurrentLeadership> =
       assistants: raw.assistants,
     };
   }
-  const { current } = await getGenerations();
-  if (!current) return { source: 'none', session: null, executives: [], assistants: [] };
-  return {
-    source: 'sanity',
-    session: { generation_number: current.number, generation_name: current.name ?? null, label: current.session ?? '', theme: current.theme ?? null },
-    executives: current.members,
-    assistants: [],
-  };
+  return { source: 'none', session: null, executives: [], assistants: [] };
 });

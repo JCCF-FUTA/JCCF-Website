@@ -19,7 +19,7 @@ export const structure: StructureResolver = (S) =>
         .child(S.document().schemaType('joinGuide').documentId('joinGuide')),
       S.divider(),
       // Executive generations and Office order moved to the admin's contact lists (Dec 2026). Their documents
-      // are kept, not deleted; only this note is listed.
+      // were deleted from the dataset (scripts/delete-old-leadership.mjs); only this note is listed.
       S.listItem().title('Leadership: now managed in Admin → Contact lists').id('leadershipMoved')
         .child(S.component(MovedNote).title('Leadership moved')),
       S.documentTypeListItem('leader').title('Staff advisers and patrons (and older leader entries)'),
