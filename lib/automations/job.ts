@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { purgeExpired } from '@/lib/lists/delete';
 import { processNewsletterQueue } from '@/lib/newsletter/queue';
+import { scholarshipsStep } from '@/lib/scholarships/run';
 import { BACKUP_RESERVE } from './config';
 import { runDaily } from './dispatch';
 import { finishRun, startRun } from './runs';
@@ -13,12 +14,14 @@ import type { AutoProgramme } from './types';
  * 1. the automatic emails (lib/automations/dispatch.ts), which also runs the newsletter queue and starts
  *    "Send later" messages within the day's limit;
  * 2. keeps the free Supabase project from pausing;
- * 3. empties Recently deleted of contacts deleted more than 30 days ago.
+ * 3. empties Recently deleted of contacts deleted more than 30 days ago;
+ * 4. scholarships: expires closed opportunities, checks up to 5 sources for new ones, and on the 1st and
+ *    15th reminds the executives which watchlist scholarships usually open this month (lib/scholarships/run.ts).
  * Every run is logged in dispatcher_runs (migration 0013) with its counts or its error in plain words, so
  * the backoffice can show when it last ran. Errors are caught, logged and returned: never swallowed.
  * The result has counts only: never names, addresses or subjects.
  */
-export async function dailyJob({ db, now = new Date(), programmes }: { db: SupabaseClient; now?: Date; programmes?: AutoProgramme[] }) {
+export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: { db: SupabaseClient; now?: Date; programmes?: AutoProgramme[]; fetchImpl?: typeof fetch }) {
   const runId = await startRun(db, 'daily');
   const errors: string[] = [];
   try {
@@ -35,6 +38,9 @@ export async function dailyJob({ db, now = new Date(), programmes }: { db: Supab
     const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));
     if ('error' in purge) errors.push(`Clean-up of deleted contacts: ${purge.error}`);
 
+    const scholarships = await scholarshipsStep(db, now, fetchImpl);
+    errors.push(...scholarships.errors);
+
     const count = (s: string) => auto.outcomes.filter((o) => o.status === s).length;
     const sent = auto.outcomes.reduce((n, o) => n + o.sent, 0);
     const dropped = auto.outcomes.reduce((n, o) => n + o.dropped, 0);
@@ -44,12 +50,16 @@ export async function dailyJob({ db, now = new Date(), programmes }: { db: Supab
       automatic: { day: auto.day, testMode: auto.test, paused: auto.paused, planned: auto.planned, sent: count('sent'), dropped: count('dropped'), skipped: count('skipped'), failed: count('failed'), emails: sent, testCopies },
       newsletters: { sent: run.sent, batches: run.batches, leftToday: run.left },
       purged: 'error' in purge ? null : purge,
+      scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged },
       errors,
       at: new Date().toISOString(),
     };
     await finishRun(db, runId, {
       planned: auto.planned, sent, dropped, error: errors.join(' · ') || null,
-      details: { testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed') },
+      details: {
+        testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'),
+        scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged, results: scholarships.results },
+      },
     });
     for (const e of errors) console.error('[cron/daily]', e);
     return result;
