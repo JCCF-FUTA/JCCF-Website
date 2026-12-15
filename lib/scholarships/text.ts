@@ -18,12 +18,12 @@ export function decodeEntities(s: string): string {
 /** HTML or feed text → one line of plain text: no tags, scripts, styles, comments or control characters. */
 export function plainText(html: string): string {
   const noCdata = html.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-  const stripped = noCdata
+  const strip = (h: string) => h
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|template|svg|iframe)\b[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(/<[^>]*>/g, ' ');
-  // Decoding can produce "<" again (&lt;script&gt;): strip once more after decoding.
-  return decodeEntities(stripped).replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Decoding can produce markup again (&lt;script&gt;…): strip once more after decoding.
+  return strip(decodeEntities(strip(noCdata))).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** At most `max` characters, cut at a word, with "…" when shortened. For the executives' eyes only. */

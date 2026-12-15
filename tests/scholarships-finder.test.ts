@@ -91,7 +91,7 @@ test('robots.txt: our own group wins over *, longest rule wins, Allow on a tie, 
 });
 
 test('fetched text is made plain: no tags, scripts or entities survive; excerpts stay under 200 characters', () => {
-  assert.equal(plainText('<p>Apply <b>now</b><script>alert(1)</script> &amp; win &lt;script&gt;x&lt;/script&gt;</p>'), 'Apply now & win x');
+  assert.equal(plainText('<p>Apply <b>now</b><script>alert(1)</script> &amp; win &lt;script&gt;x&lt;/script&gt;</p>'), 'Apply now & win');
   assert.ok(excerpt('word '.repeat(100)).length <= 200);
   const items = parseFeed(`<rss><channel><item><title><![CDATA[NLNG Scholarship <i>2026</i>]]></title><link>https://example.org/nlng</link><description>&lt;p&gt;Deadline: 31 December 2026&lt;/p&gt;</description></item></channel></rss>`, 'https://example.org/feed');
   assert.deepEqual(items, [{ title: 'NLNG Scholarship 2026', link: 'https://example.org/nlng', text: 'Deadline: 31 December 2026' }]);
