@@ -36,6 +36,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: '/fellowships', label: 'Fellowships' },
   { href: '/programmes', label: 'Programmes' },
   { href: '/media', label: 'Media' },
+  { href: '/scholarships', label: 'Scholarships' },
 ];
 
 export const MENU_NAV: NavItem[] = [
@@ -48,6 +49,7 @@ export const MENU_NAV: NavItem[] = [
   { href: '/media', label: 'Media' },
   { href: '/blog', label: 'Blog' },
   { href: '/programmes/past', label: 'Past Programmes' },
+  { href: '/scholarships', label: 'Scholarships' },
   { href: '/prayer', label: 'Prayer request' },
   { href: '/give', label: 'Give' },
   { href: '/contact', label: 'Contact' },
@@ -62,6 +64,7 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
       { href: '/fellowships', label: 'Fellowships' },
       { href: '/join-jccf', label: 'Join JCCF' },
       { href: '/programmes', label: 'Programmes' },
+      { href: '/scholarships', label: 'Scholarships' },
     ],
   },
   {

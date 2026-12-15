@@ -96,6 +96,25 @@ create or replace function public.contact_scholarships_by_email(p_email text)
 returns boolean language sql stable security invoker set search_path = public as $$
   select coalesce(bool_or(c.scholarships_opt_in), false) from public.contacts c where c.email = p_email::citext and c.deleted_at is null;
 $$;
+-- The /scholarships sign-up, for an address already known: turns the Monday email on. Someone who had
+-- unsubscribed is active again for the scholarships email only (not the newsletter). Bounced or spam-marked
+-- addresses stay as they are. Returns true when it was newly turned on.
+create or replace function public.newsletter_join_scholarships(p_email text)
+returns boolean language sql volatile security invoker set search_path = public as $$
+  with joined as (
+    update public.newsletter_subscribers set
+      scholarships_opt_in = true,
+      on_newsletter = case when status = 'unsubscribed' then false else on_newsletter end,
+      unsubscribed_at = case when status = 'unsubscribed' then null else unsubscribed_at end,
+      consent_at = case when status = 'unsubscribed' then now() else consent_at end,
+      status = case when status = 'unsubscribed' then 'active' else status end
+    where email = p_email::citext and (status = 'unsubscribed' or (status = 'active' and not scholarships_opt_in))
+    returning 1
+  )
+  select exists (select 1 from joined);
+$$;
+revoke all on function public.newsletter_join_scholarships(text) from public, anon, authenticated;
+grant execute on function public.newsletter_join_scholarships(text) to service_role;
 revoke all on function public.newsletter_set_scholarships(text, boolean) from public, anon, authenticated;
 revoke all on function public.contact_set_scholarships(text, boolean) from public, anon, authenticated;
 revoke all on function public.contact_scholarships_by_email(text) from public, anon, authenticated;

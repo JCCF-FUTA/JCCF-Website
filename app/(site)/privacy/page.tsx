@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date whenever the policy changes. */
-const UPDATED = '14 December 2026';
+const UPDATED = '15 December 2026';
 const EMAIL = 'info@jccffuta.org';
 
 const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>;
@@ -84,6 +84,13 @@ const sections: LegalSection[] = [
         <h3>Newsletter</h3>
         <p>
           When you sign up, we keep your email address, where on the site you signed up, and when. We send one email confirming you’re subscribed, then programme reminders, JCCF news and the occasional devotional. Every email has an unsubscribe link. Our emails record whether they were delivered and opened and which links were clicked, so we can see what reaches people.
+        </p>
+        <h3>Scholarships email</h3>
+        <p>
+          If you ask for new scholarships every Monday on the <Link href="/scholarships">Scholarships</Link> page, we keep your email address and that you asked for them, and send one email confirming it. You get the Monday email only, not the newsletter, unless you sign up for that too. Turn it off with the link in any email.
+        </p>
+        <p>
+          To find opportunities, our server reads public scholarship pages and feeds the executives have chosen, once a day, as “JCCF-FUTA-ScholarshipBot”, and follows each site’s robots.txt. It keeps only a title, a link and a short note for the executives. Nothing is published until an executive checks it and writes a summary in our own words.
         </p>
         <h3>Contact form</h3>
         <p>

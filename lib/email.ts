@@ -65,6 +65,25 @@ export async function notifyContact(m: ContactMessage) {
 }
 
 /** "Thanks, you're subscribed" to a new newsletter subscriber. */
+/** After "Get new scholarships every Monday" on /scholarships. */
+export async function sendScholarshipsSubscribed(email: string) {
+  const subject = 'You’ll get new scholarships every Monday';
+  const safety = 'Genuine scholarships never ask you to pay to apply. Always apply on the sponsor’s own website. Never share your password.';
+  const text = `Thanks for signing up.\n\nEvery Monday morning we’ll email you new scholarships, internships, fellowships and grants for FUTA students, and the ones closing soon. If there’s nothing new, we won’t email. Every email has an unsubscribe link.\n\n${safety}\n\nOpen now: ${SITE.url}/scholarships\n\n${SITE.fullName}, FUTA\n`;
+  const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px 12px;background:#f6f1f0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f1a19">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#410000;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:800">JCCF FUTA</td></tr>
+<tr><td style="padding:28px;font-size:16px;line-height:1.6">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25">Thanks for signing up</h1>
+<p style="margin:0 0 16px">Every Monday morning we’ll email you new scholarships, internships, fellowships and grants for FUTA students, and the ones closing soon. If there’s nothing new, we won’t email.</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#fff4d6;border-radius:12px">${safety}</p>
+<p style="margin:0"><a href="${SITE.url}/scholarships" style="display:inline-block;background:#bc0001;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">See what’s open now</a></p>
+</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid #eadfdd;font-size:13px;color:#5c5150">${SITE.fullName}, FUTA</td></tr>
+</table></body></html>`;
+  await send([email], { subject, text, html }, 'subscribed:scholarships');
+}
+
 export async function sendSubscribed(email: string) {
   const subject = 'You’re subscribed to the JCCF FUTA newsletter';
   const text = `Thanks for subscribing.\n\nWe’ll email you about programmes and news from the JCCF FUTA Household. Every newsletter has an unsubscribe link.\n\nUpcoming programmes: ${SITE.url}/programmes\n\n${SITE.fullName}, FUTA\n`;

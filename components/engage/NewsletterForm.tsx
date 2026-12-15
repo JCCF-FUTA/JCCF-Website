@@ -13,11 +13,15 @@ import { useSubmit } from '@/components/forms/useSubmit';
  * backoffice are still used. `compact` keeps the field and button on one line from medium widths. `stacked`: one above the other at
  * every width (narrow side panels). `deep` is the site-wide band: light text on the deep red card.
  */
-export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep' }) {
+export function NewsletterForm({ source, compact, stacked, tone = 'light', endpoint = '/api/newsletter', submitLabel = 'Subscribe', success = 'You’re in. Watch your inbox for programme dates and devotionals.' }: {
+  source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep';
+  /** The scholarships sign-up posts to /api/scholarships/subscribe with the same form. */
+  endpoint?: string; submitLabel?: string; success?: string;
+}) {
   const dark = tone !== 'light';
   const [email, setEmail] = useState('');
   const [token, setToken] = useState<string | null>(null);
-  const { state, error, fieldErrors, submit, resetKey } = useSubmit('/api/newsletter');
+  const { state, error, fieldErrors, submit, resetKey } = useSubmit(endpoint);
 
   const labelTone = tone === 'light' ? 'text-on-surface-variant' : tone === 'stage' ? 'text-on-stage-variant' : 'text-white/85';
   const field = cn(
@@ -31,7 +35,7 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
     return (
       <p role="status" className="flex items-center gap-2 text-title-md font-semibold">
         <Icon name="check_circle" filled className={dark ? 'text-glow' : 'text-primary'} />
-        You’re in. Watch your inbox for programme dates and devotionals.
+        {success}
       </p>
     );
   }
@@ -70,11 +74,11 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
             className="state-layer inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full bg-primary-container px-7 text-label-lg font-semibold text-on-primary-container transition-transform active:scale-[0.98] disabled:opacity-70"
           >
             {state === 'submitting' && <Icon name="progress_activity" size={20} className="animate-spin" />}
-            Subscribe
+            {submitLabel}
           </button>
         ) : (
           <Button type="submit" size="lg" tone={tone} loading={state === 'submitting'} className={compact ? 'px-6' : ''} icon={compact ? undefined : 'mail'}>
-            Subscribe
+            {submitLabel}
           </Button>
         )}
       </div>
