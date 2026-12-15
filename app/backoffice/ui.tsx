@@ -16,10 +16,10 @@ export function PageTitle({ title, intro, actions }: { title: string; intro?: Re
   );
 }
 
-export function Notice({ tone = 'info', title, children, className }: { tone?: 'info' | 'warn'; title?: string; children: React.ReactNode; className?: string }) {
+export function Notice({ tone = 'info', title, children, className }: { tone?: 'info' | 'warn' | 'error'; title?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('flex gap-3 rounded-xl p-4 text-body-md', tone === 'warn' ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container text-on-surface', className)} role={tone === 'warn' ? 'note' : undefined}>
-      <Icon name="info" size={20} className="mt-px shrink-0" />
+    <div className={cn('flex gap-3 rounded-xl p-4 text-body-md', tone === 'error' ? 'border border-error bg-error-container text-on-error-container' : tone === 'warn' ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container text-on-surface', className)} role={tone === 'error' ? 'alert' : tone === 'warn' ? 'note' : undefined}>
+      <Icon name={tone === 'error' ? 'error' : 'info'} size={20} className="mt-px shrink-0" />
       <div className="flex flex-col gap-1">
         {title && <p className="font-semibold">{title}</p>}
         <div>{children}</div>

@@ -1,0 +1,63 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { purgeExpired } from '@/lib/lists/delete';
+import { processNewsletterQueue } from '@/lib/newsletter/queue';
+import { BACKUP_RESERVE } from './config';
+import { runDaily } from './dispatch';
+import { finishRun, startRun } from './runs';
+import type { AutoProgramme } from './types';
+
+/**
+ * THE daily job (vercel.json, `0 5 * * *`: between 6 and 7 AM Lagos; AUTOMATIONS.md), run by
+ * /api/cron/daily after it has checked CRON_SECRET:
+ * 1. the automatic emails (lib/automations/dispatch.ts), which also runs the newsletter queue and starts
+ *    "Send later" messages within the day's limit;
+ * 2. keeps the free Supabase project from pausing;
+ * 3. empties Recently deleted of contacts deleted more than 30 days ago.
+ * Every run is logged in dispatcher_runs (migration 0013) with its counts or its error in plain words, so
+ * the backoffice can show when it last ran. Errors are caught, logged and returned: never swallowed.
+ * The result has counts only: never names, addresses or subjects.
+ */
+export async function dailyJob({ db, now = new Date(), programmes }: { db: SupabaseClient; now?: Date; programmes?: AutoProgramme[] }) {
+  const runId = await startRun(db, 'daily');
+  const errors: string[] = [];
+  try {
+    // Keep-alive: one tiny query a day keeps the free project awake.
+    const { error: pingError } = await db.from('newsletter_subscribers').select('id', { count: 'exact', head: true });
+    if (pingError) errors.push(`The database didn’t answer: ${pingError.message}`);
+
+    const auto = await runDaily({ db, now, programmes });
+    errors.push(...auto.errors);
+    // If the automatic emails couldn't run (a migration not run yet, or an error), newsletters still go.
+    const run = auto.newsletter ?? (process.env.BREVO_API_KEY ? await processNewsletterQueue({ maxBatches: 8, reserve: BACKUP_RESERVE }) : { sent: 0, batches: 0, left: 0, error: undefined });
+    if (run.error) errors.push(`Newsletters: ${run.error}`);
+
+    const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));
+    if ('error' in purge) errors.push(`Clean-up of deleted contacts: ${purge.error}`);
+
+    const count = (s: string) => auto.outcomes.filter((o) => o.status === s).length;
+    const sent = auto.outcomes.reduce((n, o) => n + o.sent, 0);
+    const dropped = auto.outcomes.reduce((n, o) => n + o.dropped, 0);
+    const testCopies = auto.test ? auto.envelopes.filter((e) => e.granted > 0).length : 0;
+    const result = {
+      ok: !errors.length,
+      automatic: { day: auto.day, testMode: auto.test, paused: auto.paused, planned: auto.planned, sent: count('sent'), dropped: count('dropped'), skipped: count('skipped'), failed: count('failed'), emails: sent, testCopies },
+      newsletters: { sent: run.sent, batches: run.batches, leftToday: run.left },
+      purged: 'error' in purge ? null : purge,
+      errors,
+      at: new Date().toISOString(),
+    };
+    await finishRun(db, runId, {
+      planned: auto.planned, sent, dropped, error: errors.join(' · ') || null,
+      details: { testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed') },
+    });
+    for (const e of errors) console.error('[cron/daily]', e);
+    return result;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    errors.push(message);
+    console.error('[cron/daily]', message);
+    await finishRun(db, runId, { planned: 0, sent: 0, dropped: 0, error: errors.join(' · ') });
+    return { ok: false, errors, at: new Date().toISOString() };
+  }
+}

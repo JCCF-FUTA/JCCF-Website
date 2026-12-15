@@ -11,7 +11,7 @@ import { sendNotification } from '@/lib/notify';
 import { SITE } from '@/lib/site';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { allocate, combineDaily, groupCarriesOver, priorityOfGroup, type DueMessage } from './compose';
-import { BACKUP_RESERVE, CARRIES_OVER, COMBINED_KINDS, DRAFT_ALERT_DAYS, GS_WINDOW_DAYS, KIND_LABEL, KIND_SWITCH, type Kind, type Settings } from './config';
+import { BACKUP_RESERVE, CARRIES_OVER, COMBINED_KINDS, DRAFT_ALERT_DAYS, GS_WINDOW_DAYS, HORIZON_DAYS, KIND_LABEL, KIND_SWITCH, type Kind, type Settings } from './config';
 import { birthdayMessage, GS_CLOSING, gsOpening, gsSubject, HOLIDAY_COPY, NEW_MONTH_DEFAULT, NEW_YEAR_COPY, recapCopy, reminderCopy } from './copy';
 import { addDays, atLagos, daysBetween, lagosDayOf, longDay, monthName, type Day } from './dates';
 import { greetingAudience, gsAudience, loadPeople, programmeLists, reminderAudience, type ContactRow, type Membership, type Person } from './people';
@@ -19,7 +19,8 @@ import { hasRecapContent, planDays, reminderOffsetOn, startDay, stillSendable, t
 import { programmesFrom } from './programmes';
 import { loadSettings } from './settings';
 import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, type DigestPerson, type GsAnnouncement, type Section } from './templates';
-import type { AutoProgramme } from './types';
+import { finishRun, startRun } from './runs';
+import type { AutoProgramme, BirthdayPerson } from './types';
 
 /**
  * THE daily dispatcher (AUTOMATIONS.md), run by /api/cron/daily between 6 and 7 AM Lagos, and by
@@ -101,33 +102,86 @@ export async function runDaily({ now = new Date(), date, dry: dryRun = false, db
   return report;
 }
 
-async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
-  // ───── What exists ─────
+type PlanStep = { programmes: AutoProgramme[]; programmesOk: boolean; fresh: Planned[]; added: number };
+
+/**
+ * Step 1, planning: today … today + 30 into scheduled_messages (unique rows: planning twice adds nothing).
+ * Used by the daily job and by "Plan now" (planOnly). Reads Sanity and the database; never sends.
+ */
+async function planStep(db: SupabaseClient, today: Day, dry: boolean, report: Pick<DispatchReport, 'planned' | 'alerts' | 'errors'>, birthdays: BirthdayPerson[], given?: AutoProgramme[]): Promise<PlanStep> {
   let programmes: AutoProgramme[] = [];
   let programmesOk = true;
   try { programmes = given ?? await programmesFrom(today); } catch (e) {
     programmesOk = false;
-    report.errors.push(`Programmes couldn’t be read from Sanity, so no reminders or recaps went today: ${e instanceof Error ? e.message : e}`);
+    report.errors.push(`Programmes couldn’t be read from Sanity, so no reminders or recaps were planned or sent: ${e instanceof Error ? e.message : e}`);
   }
-  const byId = new Map(programmes.map((p) => [p.id, p]));
-  const { people, contacts, members, listNames } = await loadPeople(db);
-  const birthdays = contacts.filter((c) => c.birthday_day && c.birthday_month).map((c) => ({ id: c.id, day: c.birthday_day!, month: c.birthday_month! }));
-  const { data: sched } = await db.from('campaigns').select('id, subject, scheduled_at').eq('status', 'scheduled').not('scheduled_at', 'is', null);
-  const { data: recaps } = await db.from('scheduled_messages').select('ref').eq('kind', 'recap');
+  const { data: sched, error: schedError } = await db.from('campaigns').select('id, subject, scheduled_at').eq('status', 'scheduled').not('scheduled_at', 'is', null);
+  if (schedError) report.errors.push(`“Send later” messages couldn’t be read: ${schedError.message}`);
+  const { data: recaps, error: recapError } = await db.from('scheduled_messages').select('ref').eq('kind', 'recap');
+  if (recapError) throw new Error(`The plan couldn’t be read: ${recapError.message}`);
   const recapDone = new Set((recaps ?? []).map((r) => String(r.ref)));
 
-  // ───── 1. Plan ─────
   const fresh = planDays({ today, programmes: programmesOk ? programmes : [], birthdays, scheduledCampaigns: (sched ?? []) as { id: string; subject: string; scheduled_at: string }[], recapDone });
   report.planned = fresh.length;
-  const givenUp = fresh.filter((r) => r.status === 'dropped');
+  let added = 0;
   if (!dry) {
     for (let i = 0; i < fresh.length; i += 500) {
-      const { error } = await db.from('scheduled_messages').upsert(fresh.slice(i, i + 500).map(dbRow), { onConflict: 'kind,ref,offset_days,due_date', ignoreDuplicates: true });
+      const { data, error } = await db.from('scheduled_messages').upsert(fresh.slice(i, i + 500).map(dbRow), { onConflict: 'kind,ref,offset_days,due_date', ignoreDuplicates: true }).select('id');
       if (error) throw new Error(`Couldn’t save the plan: ${error.message}`);
+      added += (data ?? []).length;
     }
     if (programmesOk) await skipStale(db, today, fresh);
   }
-  for (const r of givenUp) report.alerts.push(`No recap for “${r.title}”: ${r.error}`);
+  for (const r of fresh.filter((x) => x.status === 'dropped')) report.alerts.push(`No recap for “${r.title}”: ${r.error}`);
+  return { programmes, programmesOk, fresh, added };
+}
+
+export type PlanReport = { day: Day; ready: boolean; planned: number; added: number; inPlan: number; alerts: string[]; errors: string[] };
+
+/**
+ * "Plan now": the planning step only. Never sends, never touches the day's allowance, and needs no lock
+ * (saving the plan twice changes nothing). Logged in dispatcher_runs as kind 'plan'.
+ */
+export async function planOnly({ db: given, now = new Date(), programmes, startedBy }: { db?: SupabaseClient; now?: Date; programmes?: AutoProgramme[]; startedBy?: string } = {}): Promise<PlanReport> {
+  const db = given ?? supabaseAdmin();
+  const today = lagosDayOf(now);
+  const report: PlanReport = { day: today, ready: false, planned: 0, added: 0, inPlan: 0, alerts: [], errors: [] };
+  if (!db) { report.errors.push('Supabase isn’t connected.'); return report; }
+  const settings = await loadSettings(db);
+  report.ready = settings.ready;
+  if (!settings.ready) { report.errors.push(`Automatic emails are off until migration 0012 is run (${settings.error}).`); return report; }
+  const run = await startRun(db, 'plan', startedBy);
+  try {
+    const birthdays = await birthdayPeople(db);
+    const step = await planStep(db, today, false, report, birthdays, programmes);
+    report.added = step.added;
+    const { count } = await db.from('scheduled_messages').select('id', { count: 'exact', head: true }).in('status', ['planned', 'ready']).gte('due_date', today).lte('due_date', addDays(today, HORIZON_DAYS));
+    report.inPlan = count ?? 0;
+  } catch (e) {
+    report.errors.push(e instanceof Error ? e.message : String(e));
+  }
+  await finishRun(db, run, { planned: report.inPlan, sent: 0, dropped: 0, error: report.errors.join(' ') || null, details: { added: report.added, notes: report.alerts.length } });
+  return report;
+}
+
+/** Contacts with a birthday (for planning only: no names or addresses). */
+async function birthdayPeople(db: SupabaseClient): Promise<BirthdayPerson[]> {
+  const out: BirthdayPerson[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('contacts').select('id, birthday_day, birthday_month').is('deleted_at', null).not('birthday_day', 'is', null).order('id').range(from, from + 999);
+    if (error) throw new Error(`Birthdays couldn’t be read: ${error.message}`);
+    const rows = (data ?? []) as { id: string; birthday_day: number | null; birthday_month: number | null }[];
+    for (const c of rows) if (c.birthday_day && c.birthday_month) out.push({ id: c.id, day: c.birthday_day, month: c.birthday_month });
+    if (rows.length < 1000) return out;
+  }
+}
+
+async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
+  // ───── What exists, and 1. Plan ─────
+  const { people, contacts, members, listNames } = await loadPeople(db);
+  const birthdays = contacts.filter((c) => c.birthday_day && c.birthday_month).map((c) => ({ id: c.id, day: c.birthday_day!, month: c.birthday_month! }));
+  const { programmes, programmesOk, fresh } = await planStep(db, today, dry, report, birthdays, given);
+  const byId = new Map(programmes.map((p) => [p.id, p]));
 
   // ───── 2. What's due ─────
   const due = await dueRows(db, today, dry ? fresh : null);
@@ -365,7 +419,8 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
 }
 
 /** The database row for a planned message. */
-const dbRow = (r: Planned) => ({ kind: r.kind, ref: r.ref, offset_days: r.offset_days, due_date: r.due_date, send_at: r.send_at, priority: r.priority, title: r.title.slice(0, 200), ...(r.status ? { status: r.status, error: r.error } : {}) });
+// Every row has every column: in a bulk insert PostgREST sets a column some rows lack to NULL (not its default).
+const dbRow = (r: Planned) => ({ kind: r.kind, ref: r.ref, offset_days: r.offset_days, due_date: r.due_date, send_at: r.send_at, priority: r.priority, title: r.title.slice(0, 200), status: r.status ?? 'planned', error: r.error ?? null });
 
 /** Future rows no longer in the plan (a programme moved, a birthday changed): skipped with the reason. */
 async function skipStale(db: SupabaseClient, today: Day, fresh: Planned[]) {

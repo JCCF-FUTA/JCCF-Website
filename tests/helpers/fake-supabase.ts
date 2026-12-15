@@ -162,7 +162,10 @@ class Query {
           : `select ${this.colsSql(this.cols)} from ${T}${W}${this.orders.length ? ` order by ${this.orders.join(', ')}` : ''}${this.lim != null ? ` limit ${this.lim}` : ''}${this.off ? ` offset ${this.off}` : ''}`;
       } else if (this.op === 'insert') {
         const keys = [...new Set(this.rows.flatMap((r) => Object.keys(r)))];
-        const vals = this.rows.map((r) => `(${keys.map((k) => (r[k] === undefined ? 'default' : this.p(r[k]))).join(', ')})`).join(', ');
+        // Like PostgREST: in a bulk insert the columns are every key of every row, and a row without one of
+        // them gets NULL there, not the column's default (supabase-js sends ?columns=…). One row: defaults.
+        const missing = this.rows.length > 1 ? 'null' : 'default';
+        const vals = this.rows.map((r) => `(${keys.map((k) => (r[k] === undefined ? missing : this.p(r[k]))).join(', ')})`).join(', ');
         const conflict = this.conflict ? ` on conflict (${this.conflict.onConflict}) do nothing` : '';
         sql = `insert into ${T} (${keys.map(ident).join(', ')}) values ${vals}${conflict} returning ${ret}`;
       } else if (this.op === 'update') {

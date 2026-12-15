@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { runDaily } from '@/lib/automations/dispatch';
+import { planOnly, runDaily } from '@/lib/automations/dispatch';
 import { addDays, lagosDayOf } from '@/lib/automations/dates';
 import { KIND_SWITCH, KINDS } from '@/lib/automations/config';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -88,4 +88,17 @@ export async function sendTestNow() {
   const sent = r.envelopes.filter((e) => e.granted > 0).length;
   if (r.errors.length) return back(`?error=${encodeURIComponent(r.errors[0])}`);
   done(sent ? `?tested=${sent}&day=${day}` : '?tested=0');
+}
+
+/**
+ * "Plan now": works out the next 30 days and saves the plan, as the daily job does first thing. Never sends
+ * anything and doesn't use the day's allowance. Uses the server key, like the daily job.
+ */
+export async function planNow() {
+  const admin = await getAdmin();
+  const db = supabaseAdmin();
+  if (!admin || admin.preview || !db) return back('?error=' + encodeURIComponent('Sign in first.'));
+  const r = await planOnly({ db, startedBy: admin.email });
+  if (r.errors.length) return back(`?error=${encodeURIComponent(r.errors.join(' '))}#upcoming`);
+  done(`?planned=${r.inPlan}&added=${r.added}#upcoming`);
 }

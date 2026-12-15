@@ -9,7 +9,8 @@ import { requireExecutive } from '../guard';
 import { Budget } from '../newsletters/Budget';
 import { EMPTY_STATS, pct, STATS_COLUMNS, type Stats } from '../newsletters/status';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { editMessage, saveSwitches, saveTexts, sendTestNow, skipMessage, unskipMessage } from './actions';
+import { isStale, STALE_HOURS, type RunRow } from '@/lib/automations/runs';
+import { editMessage, planNow, saveSwitches, saveTexts, sendTestNow, skipMessage, unskipMessage } from './actions';
 
 type Msg = { id: number; kind: Kind; ref: string; offset_days: number; due_date: string; send_at: string; status: string; title: string | null; subject_override: string | null; body_override: string | null; audience_size: number | null; sent_count: number; dropped_count: number; test: boolean; error: string | null };
 type SettingsRow = Record<string, boolean | string | null>;
@@ -35,7 +36,7 @@ const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Af
 const day10 = (v: string) => String(v).slice(0, 10);
 
 /** Automatic emails: switches, what's coming, what happened, and the day's sending room. */
-export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tested?: string; day?: string }> }) {
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tested?: string; day?: string; planned?: string; added?: string }> }) {
   const { sb, preview } = await requireExecutive();
   const sp = await searchParams;
   const today = lagosDayOf();
@@ -43,7 +44,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const from14 = addDays(today, -13);
   const from30 = addDays(today, -30);
 
-  const [settingsRes, upcomingRes, historyRes, budgetRes, resendRes, logRes, campRes] = sb ? await Promise.all([
+  const [settingsRes, upcomingRes, historyRes, budgetRes, resendRes, logRes, campRes, runsRes] = sb ? await Promise.all([
     sb.from('automation_settings').select('*').eq('id', true).maybeSingle(),
     sb.from('scheduled_messages').select('*').in('status', ['planned', 'ready', 'skipped']).gte('due_date', today).lte('due_date', in30).order('due_date').order('send_at').order('priority').limit(300),
     sb.from('scheduled_messages').select('*').gte('due_date', from30).lte('due_date', today).in('status', ['sent', 'dropped', 'failed', 'skipped', 'planned']).order('due_date', { ascending: false }).order('priority').limit(200),
@@ -51,7 +52,11 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     sb.from('resend_usage').select('day, sent, day_full, month_full').gte('day', `${new Date().toISOString().slice(0, 7)}-01`),
     sb.from('notification_log').select('kind, provider, status, created_at').gte('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString()).order('created_at', { ascending: false }).limit(1000),
     sb.from('campaigns').select('id, content').eq('template', 'automatic').gte('created_at', new Date(Date.now() - 31 * 86_400_000).toISOString()).limit(500),
-  ]) : [null, null, null, null, null, null, null];
+    sb.from('dispatcher_runs').select('id, kind, started_at, finished_at, planned_count, sent_count, dropped_count, error, details').order('started_at', { ascending: false }).limit(20),
+  ]) : [null, null, null, null, null, null, null, null];
+  const runs = (runsRes?.data ?? []) as RunRow[];
+  const lastDaily = runs.find((r) => r.kind === 'daily') ?? null;
+  const lastRun = runs[0] ?? null;
 
   const settings = (settingsRes?.data ?? null) as SettingsRow | null;
   const upcoming = ((upcomingRes?.data ?? []) as Msg[]).filter((m) => m.kind !== 'custom' || m.status !== 'skipped');
@@ -97,11 +102,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       <PageTitle
         title="Automatic emails"
         intro="Reminders, recaps, birthdays, greetings and the Saturday email to General Secretaries. One daily job plans them between 6 and 7 AM and sends each at its time."
-        actions={<><Budget sb={sb} /><form action={sendTestNow}><AdminButton icon="send" variant="outlined" disabled={!sb || preview}>Send me a test now</AdminButton></form></>}
+        actions={<><Budget sb={sb} /><form action={planNow}><AdminButton icon="refresh" variant="outlined" disabled={!sb || preview || !settings}>Plan now</AdminButton></form><form action={sendTestNow}><AdminButton icon="send" variant="outlined" disabled={!sb || preview}>Send me a test now</AdminButton></form></>}
       />
+      {sb && <LastRun runs={runs} lastDaily={lastDaily} lastRun={lastRun} missing={runsRes?.error?.message ?? null} />}
       {!settings && sb && <Notice tone="warn" title="Not set up yet">{settingsRes?.error?.message ?? 'The settings row is missing.'} Run <code>supabase/migrations/0012_automations.sql</code> in the Supabase SQL editor.</Notice>}
       {sp.error && <Notice tone="warn" title="That didn’t work">{sp.error}</Notice>}
       {sp.saved && SAVED[sp.saved] && <Notice>{SAVED[sp.saved]}</Notice>}
+      {sp.planned !== undefined && <Notice title="Planned">{sp.planned === '0' ? 'Nothing falls in the next 30 days.' : `${sp.planned} email${sp.planned === '1' ? '' : 's'} in the next 30 days${sp.added && sp.added !== '0' ? ` (${sp.added} new)` : ''}.`} Nothing was sent.</Notice>}
       {sp.tested !== undefined && <Notice title={sp.tested === '0' ? 'Nothing to test' : 'Test sent'}>{sp.tested === '0' ? 'Nothing is planned in the next 30 days.' : `${sp.tested} test email${sp.tested === '1' ? '' : 's'} sent to you, as they would go on ${longDay(sp.day ?? today)}. Nothing was recorded and nobody else got them.`}</Notice>}
       {on('test_mode') && <Notice tone="warn" title="Test mode is on">Every automatic email goes only to the executives, marked [TEST], with a line saying how many people would have got it. Turn it off below when you’re happy with them.</Notice>}
       {on('paused_all') && <Notice tone="warn" title="Paused">No automatic emails are going out. Newsletters and “Send later” messages still go.</Notice>}
@@ -145,7 +152,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
 
       <Panel title="Next 30 days" className="scroll-mt-8">
         <span id="upcoming" />
-        {!upcoming.length ? <Empty>Nothing planned yet. The daily job plans the next 30 days each morning.</Empty> : (
+        {!upcoming.length ? <Empty>Nothing planned yet. The daily job plans the next 30 days each morning; press Plan now to do it straight away.</Empty> : (
           <ul className="flex flex-col divide-y divide-outline-variant">
             {upcoming.map((m) => (
               <li key={m.id} className="flex flex-col gap-2 py-3">
@@ -240,6 +247,39 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           </ul>
         )}
       </Panel>
+    </div>
+  );
+}
+
+const runTime = (iso: string) => `${shortDay(lagosDayOf(iso))}, ${timeOf(iso)}`;
+const n = (v: number, one: string, many = `${one}s`) => `${v} ${v === 1 ? one : many}`;
+
+/** The daily job's last run, in plain words; red when it hasn't run for over STALE_HOURS. */
+function LastRun({ runs, lastDaily, lastRun, missing }: { runs: RunRow[]; lastDaily: RunRow | null; lastRun: RunRow | null; missing: string | null }) {
+  if (missing) return <Notice tone="warn" title="Runs aren’t being logged yet">Run <code>supabase/migrations/0013_dispatcher_runs.sql</code> in the Supabase SQL editor to see when the daily job last ran. ({missing})</Notice>;
+  const stale = isStale(lastDaily);
+  const testCopies = Number(lastDaily?.details?.testCopies ?? 0);
+  return (
+    <div className="flex flex-col gap-2">
+      {stale && (
+        <Notice tone="error" title={lastDaily ? `The daily job hasn’t run since ${runTime(lastDaily.started_at)}.` : 'No run of the daily job has been recorded yet.'}>
+          It should run every morning between 6 and 7 AM. {lastDaily ? `That’s over ${STALE_HOURS} hours ago. ` : ''}Check Vercel → your project → Settings → Cron Jobs: <code>/api/cron/daily</code> should be listed, enabled, at <code>0 5 * * *</code>. Press Run there to start it now.
+        </Notice>
+      )}
+      {lastDaily && (
+        lastDaily.error
+          ? <Notice tone="error" title={`Last run: ${runTime(lastDaily.started_at)}. It had a problem.`}>{lastDaily.error}</Notice>
+          : <p className="text-body-md text-on-surface-variant"><span className="font-semibold text-on-surface">Last run: {runTime(lastDaily.started_at)}</span> · planned {lastDaily.planned_count} · sent {lastDaily.sent_count}{lastDaily.dropped_count ? ` · ${n(lastDaily.dropped_count, 'person', 'people')} missed out (limit)` : ''}{testCopies ? ` · ${n(testCopies, 'test copy', 'test copies')} to the executives` : ''}{!lastDaily.finished_at ? ' · still running or stopped part-way' : ''}</p>
+      )}
+      {lastRun && lastRun.kind === 'plan' && lastRun !== lastDaily && <p className="text-body-sm text-on-surface-variant">Plan now pressed {runTime(lastRun.started_at)}: {lastRun.error ?? `${n(lastRun.planned_count, 'email')} in the plan.`}</p>}
+      {runs.length > 1 && (
+        <details className="text-body-sm text-on-surface-variant">
+          <summary className="cursor-pointer font-semibold text-primary">Earlier runs</summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {runs.slice(1).map((r) => <li key={r.id}>{runTime(r.started_at)} · {r.kind === 'plan' ? 'Plan now' : 'Daily job'} · {r.error ? r.error : `planned ${r.planned_count} · sent ${r.sent_count}`}</li>)}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

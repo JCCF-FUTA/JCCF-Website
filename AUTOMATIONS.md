@@ -70,8 +70,17 @@ which lists. A banner shows across the backoffice while it's on.
    Already used: `CRON_SECRET`, `BREVO_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `SUPABASE_SECRET_KEY`,
    `NEXT_PUBLIC_SANITY_PROJECT_ID`, `SANITY_API_READ_TOKEN`. Optional: `NEWSLETTER_DAILY_CAP` (default 300),
    `RESEND_DAILY_LIMIT` (default 100), `RESEND_MONTHLY_LIMIT` (default 3000).
-3. Deploy. The first morning run plans the next 30 days; check them on **/backoffice/automations**, press
-   **Send me a test now**, and turn test mode off when you're happy.
+3. **Run `supabase/migrations/0013_dispatcher_runs.sql`** the same way: every run of the daily job (and
+   every **Plan now**) is logged there, and the Automatic emails page shows the last one, or its error in
+   plain words, with a red warning if the job hasn't run for over 26 hours.
+4. Deploy. The morning run plans the next 30 days; **Plan now** on **/backoffice/automations** does it
+   straight away (it never sends). Press **Send me a test now**, and turn test mode off when you're happy.
+
+**What Vercel should show** (Project → Settings → Cron Jobs): one job, path `/api/cron/daily`, schedule
+`0 5 * * *` (05:00 UTC, 6 AM in Lagos), enabled. Its **View logs** lists each run; **Run** starts it now.
+Vercel sends `Authorization: Bearer <CRON_SECRET>` by itself when the `CRON_SECRET` environment variable is
+set for Production; without it the route answers 503 and does nothing. Cron jobs run on Production
+deployments only (not previews).
 
 ## 5. Seeing a day before it happens
 
@@ -82,6 +91,13 @@ npm run dispatch -- --date=2027-04-01 --dry
 Uses the real database and Sanity, read-only: it prints what would be planned and sent that day (counts,
 subjects, programme titles, what would be dropped) and writes and sends nothing. It refuses to run on
 Vercel or with `NODE_ENV=production`. It needs migration 0012 to have been run.
+
+```
+npm run dispatch -- --plan
+```
+
+**Plan now** from your computer: saves today's 30-day plan, exactly as the daily job's first step does.
+Writes only `scheduled_messages` (and the run log); never sends and never uses the day's allowance.
 
 ## 6. Limits of this design
 
