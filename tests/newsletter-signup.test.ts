@@ -24,8 +24,8 @@ before(async () => {
 
 // Each sign-up from its own connection, so the per-connection limit (5 in 10 minutes) doesn't apply.
 let n = 0;
-const signUp = async (email: string, first_name: string = 'Tolu') => {
-  const res = await POST(new Request('http://localhost/api/newsletter', { method: 'POST', headers: { 'x-forwarded-for': `10.0.0.${++n}` }, body: JSON.stringify({ email, first_name }) }));
+const signUp = async (email: string, extra: Record<string, string> = {}) => {
+  const res = await POST(new Request('http://localhost/api/newsletter', { method: 'POST', headers: { 'x-forwarded-for': `10.0.0.${++n}` }, body: JSON.stringify({ email, ...extra }) }));
   await afterTasks();
   return res.json();
 };
@@ -55,20 +55,20 @@ test('other contacts are left alone', async () => {
   assert.equal(await contactUnsubscribed('other@example.com'), true);
 });
 
-test('a first name is required, tidied, kept to 40 characters, and never overwritten by someone else', async () => {
-  const res = await POST(new Request('http://localhost/api/newsletter', { method: 'POST', body: JSON.stringify({ email: 'noname@example.com', first_name: '  ' }) }));
-  assert.equal(res.status, 400);
-  assert.deepEqual((await res.json()).fields, { first_name: 'Enter your first name.' });
-  await signUp('ada@example.com', '  ADAEZE ');
-  await signUp('bola@example.com', 'bola');
-  await signUp('dee@example.com', 'DeBorah');
-  await signUp('long@example.com', 'x'.repeat(60));
+test('signing up needs the email address only; no name is asked for or stored', async () => {
+  assert.deepEqual(await signUp('only@example.com'), { ok: true });
   const name = async (e: string) => (await db.query<{ first_name: string | null }>(`select first_name from newsletter_subscribers where email = $1`, [e])).rows[0].first_name;
-  assert.deepEqual([await name('ada@example.com'), await name('bola@example.com'), await name('dee@example.com'), (await name('long@example.com'))!.length], ['Adaeze', 'Bola', 'DeBorah', 40]);
-  // Signing up again keeps the name already there; a missing one is filled in.
-  await signUp('ada@example.com', 'Somebody');
-  assert.equal(await name('ada@example.com'), 'Adaeze');
-  assert.equal(await name('back@example.com'), 'Tolu');
+  assert.equal(await name('only@example.com'), null, 'greeted “Dear friend”');
+  // An old copy of the page that still sends a first name: ignored, never an error.
+  assert.deepEqual(await signUp('old-page@example.com', { first_name: 'Tolu' }), { ok: true });
+  assert.equal(await name('old-page@example.com'), null);
+  // A name an executive typed is kept when the person signs up again.
+  await db.exec(`update newsletter_subscribers set first_name = 'Adaeze' where email = 'only@example.com'`);
+  assert.deepEqual(await signUp('only@example.com'), { ok: true, duplicate: true });
+  assert.equal(await name('only@example.com'), 'Adaeze');
+  const bad = await POST(new Request('http://localhost/api/newsletter', { method: 'POST', headers: { 'x-forwarded-for': '10.0.1.1' }, body: JSON.stringify({ email: 'not-an-email' }) }));
+  assert.equal(bad.status, 400);
+  assert.deepEqual((await bad.json()).fields, { email: 'Enter a valid email address.' });
 });
 
 test('no email address was put in a request URL', () => {

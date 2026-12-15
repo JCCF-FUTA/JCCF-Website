@@ -29,12 +29,6 @@ function ManageForm({ action, p }: { action: string; p: Preferences }) {
     <form method="post" action={action} className="flex flex-col gap-8">
       <input type="hidden" name="from" value="page" />
       <input type="hidden" name="action" value="preferences" />
-      <div className="flex flex-col gap-1">
-        <label htmlFor="first_name" className="px-5 text-label-md font-semibold text-on-surface-variant">First name</label>
-        <input id="first_name" name="first_name" defaultValue={p.firstName} maxLength={40} autoComplete="given-name" placeholder="e.g. Tolu" className={field} aria-describedby="first-name-hint" />
-        <p id="first-name-hint" className="px-5 text-body-sm text-on-surface-variant">We use it to greet you: “Dear Tolu”.</p>
-      </div>
-
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-2 text-title-md font-semibold">Programme reminders</legend>
         {([

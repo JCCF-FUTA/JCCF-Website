@@ -8,14 +8,13 @@ import { Turnstile } from '@/components/forms/Turnstile';
 import { useSubmit } from '@/components/forms/useSubmit';
 
 /**
- * Email sign-up (PRD F7): first name, email, Subscribe. The first name is required so every email can greet
- * them by it ("Dear Tolu"); the server tidies it (lib/newsletter/greeting.ts tidyFirstName).
- * `compact` keeps the fields and button on one line from medium widths. `stacked`: one above the other at
+ * Email sign-up (PRD F7): the email address only, then Subscribe (and Turnstile). No name is asked for:
+ * website sign-ups are greeted "Dear friend" (lib/newsletter/greeting.ts); names the executives add in the
+ * backoffice are still used. `compact` keeps the field and button on one line from medium widths. `stacked`: one above the other at
  * every width (narrow side panels). `deep` is the site-wide band: light text on the deep red card.
  */
 export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep' }) {
   const dark = tone !== 'light';
-  const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
   const [token, setToken] = useState<string | null>(null);
   const { state, error, fieldErrors, submit, resetKey } = useSubmit('/api/newsletter');
@@ -41,29 +40,12 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        submit({ first_name: firstName, email, source, token });
+        submit({ email, source, token });
       }}
       className="w-full"
       noValidate
     >
       <div className={cn('flex gap-2', stacked ? 'flex-col' : 'flex-col medium:flex-row medium:items-end')}>
-        <div className={cn('flex flex-col gap-1', !stacked && 'medium:w-44 medium:shrink-0')}>
-          <label htmlFor={`nl-${source}-name`} className={cn('px-5 text-label-md font-semibold', labelTone)}>First name</label>
-          <input
-            id={`nl-${source}-name`}
-            type="text"
-            required
-            maxLength={40}
-            autoComplete="given-name"
-            autoCapitalize="words"
-            placeholder="e.g. Tolu"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            aria-invalid={!!fieldErrors.first_name || undefined}
-            aria-describedby={error ? `nl-${source}-err` : undefined}
-            className={cn(field, 'w-full')}
-          />
-        </div>
         <div className={cn('flex min-w-0 flex-col gap-1', !stacked && 'medium:flex-1')}>
           <label htmlFor={`nl-${source}`} className={cn('px-5 text-label-md font-semibold', labelTone)}>Email address</label>
           <input
@@ -75,7 +57,7 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light' }: { s
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={!!fieldErrors.email || (state === 'error' && !fieldErrors.first_name) || undefined}
+            aria-invalid={!!fieldErrors.email || state === 'error' || undefined}
             aria-describedby={error ? `nl-${source}-err` : undefined}
             className={cn(field, 'w-full')}
           />
