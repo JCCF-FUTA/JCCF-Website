@@ -6,6 +6,9 @@
  * widget, Cloudflare Turnstile, Google Fonts (newsletter previews), Supabase (backoffice uploads and
  * sign-in) and, only when a feed is configured, the Behold Instagram widget.
  *
+ * script-src never has a bare `https:` or `*`: only 'self' and the two hosts that serve scripts we use.
+ * YouTube needs no script (the lite embed is our own code plus an iframe, frame-src).
+ *
  * Scripts and styles allow 'unsafe-inline': pages are statically generated and revalidated (ISR), and
  * nonces would make every page render on each request (node_modules/next/dist/docs/01-app/02-guides/
  * content-security-policy.md, "Without Nonces"). Every other directive is a strict allow-list, so injected
@@ -72,8 +75,10 @@ export function contentSecurityPolicy(o: CspOptions = {}): string {
 }
 
 /**
- * Sanity Studio (/studio) talks to many Sanity hosts that change with its version. It gets the parts of
- * the policy that matter most (no framing, no plugins, no <base> tricks) without an allow-list that could
- * break editing.
+ * Sanity Studio (/studio) talks to many Sanity hosts that change with its version, so its connections,
+ * images and frames aren't listed. Its scripts are: Studio is bundled into our own build, so scripts come
+ * from 'self' (plus inline, as on every page) and Sanity's bridge script (next-sanity loads
+ * https://core.sanity-cdn.com/bridge.js). Before Dec 2026 this policy had no script-src at all, which
+ * allowed scripts from any site on /studio.
  */
-export const STUDIO_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+export const STUDIO_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' https://core.sanity-cdn.com";

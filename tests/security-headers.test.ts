@@ -26,6 +26,16 @@ test('the policy allows only the services the site uses, and no framing', () => 
   assert.ok(!/(^|\s)\*(\s|;|$)/.test(csp), 'no bare *');
 });
 
+test('no policy lets scripts load from any website (no bare https:, http: or *), Studio included', () => {
+  const policies = [contentSecurityPolicy(), contentSecurityPolicy({ wasm: true }), contentSecurityPolicy({ preview: true, behold: true }), STUDIO_CSP];
+  for (const csp of policies) {
+    const scripts = directive(csp, 'script-src');
+    assert.ok(scripts.length > 0, `script-src is set: ${csp}`);
+    for (const bad of ['https:', 'http:', '*', 'data:']) assert.ok(!scripts.includes(bad), `${bad} in ${scripts.join(' ')}`);
+  }
+  assert.deepEqual(directive(contentSecurityPolicy(), 'script-src'), ["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com', 'https://telegram.org']);
+});
+
 test('ffmpeg.wasm is allowed on the sermon upload pages only; Behold only when configured', () => {
   const wasm = contentSecurityPolicy({ wasm: true });
   assert.ok(directive(wasm, 'script-src').includes("'wasm-unsafe-eval'"));
