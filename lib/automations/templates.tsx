@@ -6,6 +6,10 @@ import type { Verse } from './copy';
 import { dayMonthYear, lagosDayOf, lagosTime, longDay } from './dates';
 import { calendarUrl, mapsUrl, programmeUrl } from './links';
 import type { AutoProgramme } from './types';
+import type { DigestContent, DigestItem } from '@/lib/scholarships/digest';
+import { SAFETY } from '@/lib/scholarships/browse';
+import { TYPE_LABEL } from '@/lib/scholarships/filter';
+import { openingLabel } from '@/lib/scholarships/watchlist';
 
 /**
  * The automatic emails, in the newsletter's look (lib/newsletter/render.tsx: same colours, fonts, wordmark
@@ -232,6 +236,39 @@ export function renderGsWeekly({ opening, programmes, announcements, note, closi
       )}
       {note.trim() && para(<><strong>This week:</strong> {clean(note.trim())}</>)}
       {para(clean(closing))}
+    </Frame>,
+  );
+}
+
+/** Monday, to everyone who asked for it: new this week, closing soon, usually opens this month, the safety line. */
+export function renderScholarshipDigest({ content, intro, testNote }: { content: DigestContent; intro?: string | null; testNote?: string }): Promise<Rendered> {
+  const heading = (text: string) => <tr><td style={{ padding: '8px 28px 12px', fontFamily: DISPLAY, fontSize: 24, lineHeight: '28px', color: C.ink, textTransform: 'uppercase' }}>{text}</td></tr>;
+  const item = (o: DigestItem, i: number) => (
+    <tr key={i}><td style={{ padding: '0 28px 18px', fontFamily: TEXT, fontSize: 15, lineHeight: '23px', color: C.ink }}>
+      <strong style={{ fontSize: 16 }}>{clean(o.title)}</strong><br />
+      <span style={{ color: C.muted }}>{[TYPE_LABEL[o.type], o.sponsor, o.levels.includes('Any') ? 'Any level' : o.levels.join(', '), o.amount].filter(Boolean).map((x) => clean(String(x))).join(' · ')}</span><br />
+      <span style={{ fontWeight: 700 }}>{o.rolling || !o.deadline ? 'Rolling: no fixed deadline' : `Closes ${dayMonthYear(o.deadline)}`}</span>
+      {' · '}{link(o.official_url, 'Apply on the official site')}
+    </td></tr>
+  );
+  const preheader = content.fresh.length ? `New this week: ${content.fresh.map((o) => o.title).slice(0, 2).join(', ')}` : `Closing soon: ${content.closing.map((o) => o.title).slice(0, 2).join(', ')}`;
+  return renderElement(
+    <Frame label="Scholarships" preheader={clean(preheader)} testNote={testNote} why="You’re getting this because you asked for new scholarships every Monday.">
+      {para(clean(intro?.trim() || 'Here are this week’s scholarships, internships, fellowships and grants for FUTA students, checked by the executives.'))}
+      {content.fresh.length > 0 && <>{heading('New this week')}{content.fresh.map(item)}</>}
+      {content.closing.length > 0 && <>{heading('Closing soon')}{content.closing.map(item)}</>}
+      {content.opening.length > 0 && (
+        <>
+          {heading('Usually opens this month')}
+          {content.opening.map((w, i) => <Fragment key={i}>{para(<><strong>{clean(w.name)}</strong><br /><span style={{ color: C.muted }}>Usually opens in {clean(openingLabel(w.usual_opening))}. Not open yet: watch the {w.official_url ? link(w.official_url, 'official site') : 'official site'}.</span></>, { fontSize: 15, lineHeight: '23px' })}</Fragment>)}
+        </>
+      )}
+      <tr><td style={{ padding: '4px 28px 20px' }}>
+        <div style={{ background: C.pale, border: `1px solid ${C.line}`, borderRadius: 12, padding: '12px 16px', fontFamily: TEXT, fontSize: 14, lineHeight: '21px', color: C.ink }}>
+          <strong>Stay safe.</strong> {SAFETY}
+        </div>
+      </td></tr>
+      <tr><td style={{ padding: '0 28px 24px' }}><PillButton label="See them all on the website" href={`${SITE.url}/scholarships`} tone="light" /></td></tr>
     </Frame>,
   );
 }

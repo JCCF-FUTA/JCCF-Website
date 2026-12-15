@@ -4,7 +4,7 @@ import { sendingAllowance } from '@/lib/newsletter/allowance';
 import { allocate, combineDaily, groupCarriesOver, priorityOfGroup, type DueMessage } from './compose';
 import { BACKUP_RESERVE, CARRY_OVER_DAYS, COMBINED_KINDS, KIND_LABEL, KIND_SWITCH, type Kind } from './config';
 import { addDays, lagosDayOf, type Day } from './dates';
-import { birthdayRecipient, greetingAudience, gsAudience, loadPeople, reminderAudience, type Person } from './people';
+import { birthdayRecipient, greetingAudience, gsAudience, loadPeople, reminderAudience, scholarshipAudience, type Person } from './people';
 import { hasRecapContent, reminderOffsetOn } from './plan';
 import { programmesFrom } from './programmes';
 import { loadSettings } from './settings';
@@ -85,6 +85,8 @@ export async function forecast(db: SupabaseClient, { days = 14, now = new Date()
       if (c && birthdayRecipient(people, c)) parts.push({ label: KIND_LABEL.birthday, people: 1, priority: m.priority, carries: false });
     }
     for (const m of due.filter((x) => x.kind === 'gs_weekly')) parts.push({ label: KIND_LABEL.gs_weekly, people: gsAudience(everyone).length, priority: m.priority, carries: false });
+    // The Monday scholarships email, if it has something in it on the day (assumed it will).
+    for (const m of due.filter((x) => x.kind === 'scholarship_digest')) parts.push({ label: KIND_LABEL.scholarship_digest, people: scholarshipAudience(everyone).length, priority: m.priority, carries: true });
     for (const m of due.filter((x) => x.kind === 'custom')) parts.push({ label: `${KIND_LABEL.custom}: ${m.title ?? 'Untitled'}`, people: campSize.get(m.ref) ?? subscribers, priority: m.priority, carries: true });
     // Greetings that didn't fit on an earlier day go first among the greetings.
     for (const w of waiting) parts.push({ label: `${w.label} (from ${shortDay(w.since)})`, people: w.people, priority: 5, carries: true, since: w.since });

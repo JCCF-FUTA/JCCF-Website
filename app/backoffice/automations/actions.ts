@@ -20,7 +20,9 @@ export async function saveSwitches(form: FormData) {
   const admin = await getAdmin();
   if (!admin?.sb) return back('?error=' + encodeURIComponent('Sign in, and run migration 0012 first.'));
   const on = (k: string) => form.get(k) === 'on';
-  const switches = Object.fromEntries([...new Set(KINDS.map((k) => KIND_SWITCH[k]).filter(Boolean))].map((k) => [k!, on(k!)]));
+  // scholarships_on exists once migration 0014 is in (the form says so).
+  const keys = [...new Set(KINDS.map((k) => KIND_SWITCH[k]).filter(Boolean))].filter((k) => k !== 'scholarships_on' || form.get('has_scholarships') === '1');
+  const switches = Object.fromEntries(keys.map((k) => [k!, on(k!)]));
   const { error } = await admin.sb.from('automation_settings').update({
     ...switches, paused_all: on('paused_all'), test_mode: on('test_mode'), updated_by: admin.email, updated_at: new Date().toISOString(),
   }).eq('id', true);

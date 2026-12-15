@@ -56,6 +56,13 @@ function ManageForm({ action, p }: { action: string; p: Preferences }) {
             <span><span className="font-semibold">Birthday email</span><span className="block text-body-md text-on-surface-variant">A short note from the Household on your birthday.</span></span>
           </label>
         )}
+        {p.scholarships !== null && (
+          <label className={choice}>
+            <input type="hidden" name="scholarships_shown" value="1" />
+            <input type="checkbox" name="scholarships" defaultChecked={p.scholarships} className={box} />
+            <span><span className="font-semibold">Scholarships and internships every Monday</span><span className="block text-body-md text-on-surface-variant">New ones and those closing soon. None when there’s nothing new.</span></span>
+          </label>
+        )}
         <label className={choice}>
           <input type="checkbox" name="newsletter" defaultChecked={p.newsletter} className={box} />
           <span><span className="font-semibold">Newsletters</span><span className="block text-body-md text-on-surface-variant">News and letters from the Household Executive.</span></span>

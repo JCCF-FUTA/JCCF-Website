@@ -29,6 +29,7 @@ const SWITCHES: { key: string; label: string; hint: string }[] = [
   { key: 'new_year_on', label: 'New-year greeting', hint: 'On 1 January, instead of the new-month email.' },
   { key: 'holidays_on', label: 'Holiday greetings', hint: 'Good Friday, Easter, Ascension, Pentecost, 1 October and Christmas.' },
   { key: 'gs_weekly_on', label: 'Saturday email to General Secretaries', hint: 'At 3 PM: the next 3 weeks, announcements and your note.' },
+  { key: 'scholarships_on', label: 'Monday scholarships email', hint: 'At 7 AM to everyone who asked: new this week, closing soon. None when there’s nothing.' },
 ];
 const SAVED: Record<string, string> = { switches: 'Settings saved.', texts: 'Saved. The next emails use these words.', edited: 'Saved.', skipped: 'It won’t be sent.', unskipped: 'It’s back in the plan.' };
 
@@ -122,7 +123,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <Check name="paused_all" label="Pause everything" hint="Nothing automatic goes out until you untick this." checked={on('paused_all')} />
           </div>
           <div className="grid gap-3 border-t border-outline-variant pt-5 medium:grid-cols-2">
-            {SWITCHES.map((s) => <Check key={s.key} name={s.key} label={s.label} hint={s.hint} checked={settings ? on(s.key) : true} />)}
+            {SWITCHES.filter((s) => !settings || s.key in settings).map((s) => <Check key={s.key} name={s.key} label={s.label} hint={s.hint} checked={settings ? on(s.key) : true} />)}
+            {settings && 'scholarships_on' in settings && <input type="hidden" name="has_scholarships" value="1" />}
           </div>
           <div><AdminButton icon="check" disabled={!settings}>Save switches</AdminButton></div>
         </form>

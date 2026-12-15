@@ -46,6 +46,8 @@ export type PlanInput = {
   /** Programme ids that already have a recap row (planned, sent or given up). */
   recapDone?: Set<string>;
   horizon?: number;
+  /** Plan the Monday scholarships email (migration 0014 is in). */
+  scholarships?: boolean;
 };
 
 /**
@@ -53,7 +55,7 @@ export type PlanInput = {
  * so a programme added ten days before it starts gets its 7, 3, 2 and 0-day reminders only.
  * Recaps are planned for today only: they depend on what has been uploaded by then.
  */
-export function planDays({ today, programmes, birthdays, scheduledCampaigns = [], recapDone = new Set(), horizon = HORIZON_DAYS }: PlanInput): Planned[] {
+export function planDays({ today, programmes, birthdays, scheduledCampaigns = [], recapDone = new Set(), horizon = HORIZON_DAYS, scholarships = false }: PlanInput): Planned[] {
   const out: Planned[] = [];
   const last = addDays(today, horizon);
   const inRange = (d: Day) => d >= today && d <= last;
@@ -80,6 +82,7 @@ export function planDays({ today, programmes, birthdays, scheduledCampaigns = []
     if (dd === 1) out.push(m === 1 ? row('new_year', String(y), d, SEND_TIME, `Happy new year ${y}`) : row('new_month', d.slice(0, 7), d, SEND_TIME, 'Happy new month'));
     for (const h of holidaysIn(y)) if (h.day === d) out.push(row('holiday', `${h.key}-${y}`, d, SEND_TIME, h.name));
     if (weekday(d) === 6) out.push(row('gs_weekly', d, d, GS_TIME, 'Programmes for the next 3 weeks'));
+    if (scholarships && weekday(d) === 1) out.push(row('scholarship_digest', d, d, SEND_TIME, 'New scholarships this week'));
     const on = { year: y, month: m, day: dd };
     const today_ = birthdays.filter((b) => isBirthdayOn(b.day, b.month, on));
     for (const b of today_) out.push(row('birthday', b.id, d, SEND_TIME, 'Birthday'));
@@ -98,4 +101,4 @@ export function planDays({ today, programmes, birthdays, scheduledCampaigns = []
 }
 
 /** May a planned row that is `late` days overdue still go? Greetings and "Send later" wait a little; the rest don't. */
-export const stillSendable = (kind: Kind, late: number) => late <= 0 || ((kind === 'new_month' || kind === 'new_year' || kind === 'holiday' || kind === 'custom') && late <= CARRY_OVER_DAYS);
+export const stillSendable = (kind: Kind, late: number) => late <= 0 || ((kind === 'new_month' || kind === 'new_year' || kind === 'holiday' || kind === 'scholarship_digest' || kind === 'custom') && late <= CARRY_OVER_DAYS);

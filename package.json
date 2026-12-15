@@ -25,6 +25,7 @@
     "seed:join": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed-join-guide.mjs",
     "backfill:reminders": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/backfill-reminders.mjs",
     "delete:old-leadership": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/delete-old-leadership.mjs",
+    "draft:scholarships": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/draft-scholarships-announcement.mjs",
     "dispatch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/dispatch.mjs",
     "test": "node tests/run.mjs"
   },

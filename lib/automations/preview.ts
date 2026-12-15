@@ -9,7 +9,8 @@ import { loadPeople } from './people';
 import { startDay } from './plan';
 import { programmesFrom } from './programmes';
 import { loadSettings } from './settings';
-import { renderBirthday, renderDaily, renderDigest, renderGsWeekly } from './templates';
+import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, renderScholarshipDigest } from './templates';
+import { digestIsEmpty, digestSubject, loadDigest } from '@/lib/scholarships/digest';
 import { GS_WINDOW_DAYS } from './config';
 
 /** A sample reader, so the preview shows a greeting the way members see it. */
@@ -50,6 +51,12 @@ export async function previewMessage(db: SupabaseClient, id: number): Promise<{ 
     const { contacts, members } = await loadPeople(db);
     const r = await renderDigest({ day: m.due_date, today: digestPeople(contacts, members, m.due_date), tomorrow: digestPeople(contacts, members, addDays(m.due_date, 1)) });
     return { subject: 'Birthdays today', html: r.html };
+  }
+  if (m.kind === 'scholarship_digest') {
+    const content = await loadDigest(db, m.due_date).catch(() => null);
+    if (!content) return { error: 'Opportunities couldn’t be read (is migration 0014 in?).' };
+    if (digestIsEmpty(content)) return { error: 'Nothing new and nothing closing that week yet, so as things stand no email would go. Approve opportunities in Scholarships to fill it.' };
+    return fill(await renderScholarshipDigest({ content, intro: m.body_override }), m.subject_override ?? digestSubject(content));
   }
   return { error: 'A “Send later” message: open it in Newsletters to see it.' };
 }

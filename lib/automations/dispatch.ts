@@ -14,11 +14,12 @@ import { allocate, combineDaily, groupCarriesOver, priorityOfGroup, type DueMess
 import { BACKUP_RESERVE, CARRIES_OVER, COMBINED_KINDS, DRAFT_ALERT_DAYS, GS_WINDOW_DAYS, HORIZON_DAYS, KIND_LABEL, KIND_SWITCH, type Kind, type Settings } from './config';
 import { birthdayMessage, GS_CLOSING, gsOpening, gsSubject, HOLIDAY_COPY, NEW_MONTH_DEFAULT, NEW_YEAR_COPY, recapCopy, reminderCopy } from './copy';
 import { addDays, atLagos, daysBetween, lagosDayOf, longDay, monthName, type Day } from './dates';
-import { greetingAudience, gsAudience, loadPeople, programmeLists, reminderAudience, type ContactRow, type Membership, type Person } from './people';
+import { greetingAudience, gsAudience, loadPeople, programmeLists, reminderAudience, scholarshipAudience, type ContactRow, type Membership, type Person } from './people';
+import { digestIsEmpty, digestSubject, loadDigest, type DigestContent } from '@/lib/scholarships/digest';
 import { hasRecapContent, planDays, reminderOffsetOn, startDay, stillSendable, type Planned } from './plan';
 import { programmesFrom } from './programmes';
 import { loadSettings } from './settings';
-import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, type DigestPerson, type GsAnnouncement, type Section } from './templates';
+import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, renderScholarshipDigest, type DigestPerson, type GsAnnouncement, type Section } from './templates';
 import { finishRun, startRun } from './runs';
 import type { AutoProgramme, BirthdayPerson } from './types';
 
@@ -108,7 +109,7 @@ type PlanStep = { programmes: AutoProgramme[]; programmesOk: boolean; fresh: Pla
  * Step 1, planning: today … today + 30 into scheduled_messages (unique rows: planning twice adds nothing).
  * Used by the daily job and by "Plan now" (planOnly). Reads Sanity and the database; never sends.
  */
-async function planStep(db: SupabaseClient, today: Day, dry: boolean, report: Pick<DispatchReport, 'planned' | 'alerts' | 'errors'>, birthdays: BirthdayPerson[], given?: AutoProgramme[]): Promise<PlanStep> {
+async function planStep(db: SupabaseClient, today: Day, dry: boolean, report: Pick<DispatchReport, 'planned' | 'alerts' | 'errors'>, birthdays: BirthdayPerson[], scholarships: boolean, given?: AutoProgramme[]): Promise<PlanStep> {
   let programmes: AutoProgramme[] = [];
   let programmesOk = true;
   try { programmes = given ?? await programmesFrom(today); } catch (e) {
@@ -121,7 +122,7 @@ async function planStep(db: SupabaseClient, today: Day, dry: boolean, report: Pi
   if (recapError) throw new Error(`The plan couldn’t be read: ${recapError.message}`);
   const recapDone = new Set((recaps ?? []).map((r) => String(r.ref)));
 
-  const fresh = planDays({ today, programmes: programmesOk ? programmes : [], birthdays, scheduledCampaigns: (sched ?? []) as { id: string; subject: string; scheduled_at: string }[], recapDone });
+  const fresh = planDays({ today, programmes: programmesOk ? programmes : [], birthdays, scheduledCampaigns: (sched ?? []) as { id: string; subject: string; scheduled_at: string }[], recapDone, scholarships });
   report.planned = fresh.length;
   let added = 0;
   if (!dry) {
@@ -153,7 +154,7 @@ export async function planOnly({ db: given, now = new Date(), programmes, starte
   const run = await startRun(db, 'plan', startedBy);
   try {
     const birthdays = await birthdayPeople(db);
-    const step = await planStep(db, today, false, report, birthdays, programmes);
+    const step = await planStep(db, today, false, report, birthdays, settings.scholarships, programmes);
     report.added = step.added;
     const { count } = await db.from('scheduled_messages').select('id', { count: 'exact', head: true }).in('status', ['planned', 'ready']).gte('due_date', today).lte('due_date', addDays(today, HORIZON_DAYS));
     report.inPlan = count ?? 0;
@@ -176,11 +177,11 @@ async function birthdayPeople(db: SupabaseClient): Promise<BirthdayPerson[]> {
   }
 }
 
-async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
+async function dispatchDay(db: SupabaseClient, settings: Settings & { scholarships: boolean }, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
   // ───── What exists, and 1. Plan ─────
   const { people, contacts, members, listNames } = await loadPeople(db);
   const birthdays = contacts.filter((c) => c.birthday_day && c.birthday_month).map((c) => ({ id: c.id, day: c.birthday_day!, month: c.birthday_month! }));
-  const { programmes, programmesOk, fresh } = await planStep(db, today, dry, report, birthdays, given);
+  const { programmes, programmesOk, fresh } = await planStep(db, today, dry, report, birthdays, settings.scholarships, given);
   const byId = new Map(programmes.map((p) => [p.id, p]));
 
   // ───── 2. What's due ─────
@@ -295,6 +296,22 @@ async function dispatchDay(db: SupabaseClient, settings: Settings, today: Day, c
       });
     }
     if (!gs.length) await finish(m, 'skipped', 'Nobody on the Committee of General Secretaries list has an email address.');
+  }
+
+  // Monday scholarships email: the same email for everyone who asked for it; none when there's nothing new
+  // and nothing closing. When the day's limit is reached, the rest get it the next day (up to 3 days).
+  for (const m of live.filter((x) => x.kind === 'scholarship_digest')) {
+    let content: DigestContent;
+    try { content = await loadDigest(db, today); } catch (e) { await finish(m, 'failed', e instanceof Error ? e.message : String(e)); continue; }
+    if (digestIsEmpty(content)) { await finish(m, 'skipped', 'Nothing new and nothing closing this week, so no email went.'); continue; }
+    const audience = scholarshipAudience(everyone);
+    tally(m.id).audience = audience.length;
+    if (!audience.length) { await finish(m, 'skipped', 'Nobody has asked for the scholarships email yet.'); continue; }
+    envelopes.push({
+      label: KIND_LABEL.scholarship_digest, messages: [m], people: notYet(m, audience), priority: m.priority, carries: true, sendAt: m.send_at,
+      audienceText: 'everyone who asked for new scholarships every Monday', subject: m.subject_override ?? digestSubject(content),
+      render: (testNote) => renderScholarshipDigest({ content, intro: m.body_override, testNote }),
+    });
   }
 
   // ───── 4. Allowance and sending ─────

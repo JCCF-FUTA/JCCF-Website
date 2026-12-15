@@ -10,6 +10,7 @@
  * - Greetings: subscribers who haven't turned them off, plus list members who turned them on.
  * - Birthdays: contacts with an email and birthday_email on.
  * - The Saturday GS email: current members of the Committee of General Secretaries.
+ * - The Monday scholarships email: anyone who asked for it (scholarships_opt_in, on the subscriber or contact).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isEmail } from '@/lib/validate';
@@ -21,11 +22,11 @@ import type { AutoProgramme } from './types';
 export type Pref = 'all' | 'fewer' | 'none';
 export const GS_LIST = 'committee-of-general-secretaries';
 
-export type SubscriberRow = { id: number; email: string; status: string; on_newsletter: boolean; first_name: string | null; name: string | null; unsubscribe_token: string | null; reminder_pref?: Pref | null; greetings_opt_in?: boolean | null };
+export type SubscriberRow = { id: number; email: string; status: string; on_newsletter: boolean; first_name: string | null; name: string | null; unsubscribe_token: string | null; reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; scholarships_opt_in?: boolean | null };
 export type ContactRow = {
   id: string; full_name: string; title: string | null; greeting_name: string | null; email: string | null; phone: string | null; fellowship: string | null;
   birthday_day: number | null; birthday_month: number | null; unsubscribed_at: string | null;
-  reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; birthday_email?: boolean | null;
+  reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; birthday_email?: boolean | null; scholarships_opt_in?: boolean | null;
 };
 export type Membership = { contact_id: string; slug: string; listName: string; position: string | null; is_current: boolean };
 
@@ -44,6 +45,8 @@ export type Person = {
   reminderPref: Pref;
   greetings: boolean;
   birthdayEmail: boolean;
+  /** Asked for the Monday scholarships email. */
+  scholarships: boolean;
 };
 
 const STRICT: Record<Pref, number> = { all: 0, fewer: 1, none: 2 };
@@ -64,7 +67,7 @@ export function mergePeople(subs: SubscriberRow[], contacts: ContactRow[], membe
     out.set(email, {
       email, name: s.name, greet: { first_name: s.first_name, full_name: s.name },
       subscriberId: s.id, token: s.unsubscribe_token, newsletter: !!s.on_newsletter, contactId: null, lists: [], fellowship: null,
-      reminderPref: pref(s.reminder_pref), greetings: !!s.on_newsletter && s.greetings_opt_in !== false, birthdayEmail: false,
+      reminderPref: pref(s.reminder_pref), greetings: !!s.on_newsletter && s.greetings_opt_in !== false, birthdayEmail: false, scholarships: s.scholarships_opt_in === true,
     });
   }
   for (const c of contacts) {
@@ -82,6 +85,7 @@ export function mergePeople(subs: SubscriberRow[], contacts: ContactRow[], membe
       reminderPref: was ? stricter(was.reminderPref, pref(c.reminder_pref)) : pref(c.reminder_pref),
       greetings: (was?.greetings ?? false) || (lists.length > 0 && c.greetings_opt_in === true),
       birthdayEmail: c.birthday_email !== false,
+      scholarships: (was?.scholarships ?? false) || c.scholarships_opt_in === true,
     });
   }
   for (const e of optedOut) out.delete(e);
@@ -104,6 +108,7 @@ export function reminderAudience(people: Iterable<Person>, p: AutoProgramme, off
 
 export const greetingAudience = (people: Iterable<Person>) => [...people].filter((x) => x.greetings);
 export const gsAudience = (people: Iterable<Person>) => [...people].filter((x) => x.lists.includes(GS_LIST));
+export const scholarshipAudience = (people: Iterable<Person>) => [...people].filter((x) => x.scholarships);
 export const birthdayRecipient = (people: Map<string, Person>, c: ContactRow) => {
   const p = c.email ? people.get(c.email.toLowerCase()) : undefined;
   return p && p.contactId === c.id && p.birthdayEmail ? p : null;
@@ -123,12 +128,19 @@ export type PeopleData = { people: Map<string, Person>; contacts: ContactRow[]; 
 
 /** Everyone, with the server's key. */
 export async function loadPeople(db: SupabaseClient): Promise<PeopleData> {
+  const SUBS = 'id, email, status, on_newsletter, first_name, name, unsubscribe_token, reminder_pref, greetings_opt_in';
+  const CONTACTS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email';
+  // scholarships_opt_in arrived with migration 0014: without it, nobody gets the Monday scholarships email.
+  const optional = async <T,>(cols: string, read: (cols: string) => Promise<T[]>) => {
+    try { return await read(`${cols}, scholarships_opt_in`); } catch (e) { if (/scholarships_opt_in/.test(String(e))) return read(cols); throw e; }
+  };
   const [subs, contacts, rawMembers, lists] = await Promise.all([
-    pages<SubscriberRow>((f, t) => db.from('newsletter_subscribers').select('id, email, status, on_newsletter, first_name, name, unsubscribe_token, reminder_pref, greetings_opt_in').order('id').range(f, t)),
-    pages<ContactRow>((f, t) => db.from('contacts').select('id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email').is('deleted_at', null).order('id').range(f, t)),
+    optional(SUBS, (cols) => pages<SubscriberRow>((f, t) => db.from('newsletter_subscribers').select(cols).order('id').range(f, t))),
+    optional(CONTACTS, (cols) => pages<ContactRow>((f, t) => db.from('contacts').select(cols).is('deleted_at', null).order('id').range(f, t))),
     pages<{ contact_id: string; list_id: string; position: string | null; is_current: boolean }>((f, t) => db.from('contact_list_members').select('contact_id, list_id, position, is_current').is('deleted_at', null).order('id').range(f, t)),
     pages<{ id: string; slug: string; name: string }>((f, t) => db.from('contact_lists').select('id, slug, name').order('id').range(f, t)),
   ]);
+
   const byId = new Map(lists.map((l) => [l.id, l]));
   const members = rawMembers.filter((m) => byId.has(m.list_id)).map((m) => ({ contact_id: m.contact_id, slug: byId.get(m.list_id)!.slug, listName: byId.get(m.list_id)!.name, position: m.position, is_current: m.is_current }));
   return { people: mergePeople(subs, contacts, members), contacts, members, listNames: new Map(lists.map((l) => [l.slug, l.name])) };

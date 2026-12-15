@@ -28,7 +28,7 @@ const save = async (email: string, fields: Record<string, string>) => {
 };
 
 test('a subscriber chooses fewer reminders and no greetings; the page asks no name (one sent anyway is ignored)', async () => {
-  assert.deepEqual(await loadPreferences(await token('tolu@example.com')), { reminders: 'all', greetings: true, birthday: null, newsletter: true });
+  assert.deepEqual(await loadPreferences(await token('tolu@example.com')), { reminders: 'all', greetings: true, birthday: null, newsletter: true, scholarships: false });
   assert.match(await save('tolu@example.com', { first_name: '  tolu ', reminders: 'fewer', newsletter: 'on' }), /saved=1/);
   const row = (await db.query(`select first_name, reminder_pref, greetings_opt_in, on_newsletter from newsletter_subscribers where email = 'tolu@example.com'`)).rows[0];
   assert.deepEqual(row, { first_name: null, reminder_pref: 'fewer', greetings_opt_in: false, on_newsletter: true });
@@ -36,13 +36,22 @@ test('a subscriber chooses fewer reminders and no greetings; the page asks no na
 
 test('someone on a contact list: birthday email, greetings and newsletters; saved on the contact too', async () => {
   const before = await loadPreferences(await token('pres@example.com'));
-  assert.deepEqual(before, { reminders: 'all', greetings: false, birthday: true, newsletter: false });
+  assert.deepEqual(before, { reminders: 'all', greetings: false, birthday: true, newsletter: false, scholarships: false });
   await save('pres@example.com', { first_name: 'Paulo', reminders: 'none', greetings: 'on', birthday_shown: '1', newsletter: 'on' });
   const c = (await db.query(`select greeting_name, reminder_pref, greetings_opt_in, birthday_email from contacts where email = 'pres@example.com'`)).rows[0];
   assert.deepEqual(c, { greeting_name: 'Paul', reminder_pref: 'none', greetings_opt_in: true, birthday_email: false }, 'the name the executives gave is kept');
   const s = (await db.query<{ on_newsletter: boolean; consent_note: string }>(`select on_newsletter, consent_note from newsletter_subscribers where email = 'pres@example.com'`)).rows[0];
   assert.equal(s.on_newsletter, true);
   assert.match(s.consent_note, /Manage your emails/);
+});
+
+test('the Monday scholarships email can be turned on and off, on the subscriber and the contact', async () => {
+  await save('pres@example.com', { reminders: 'all', scholarships_shown: '1', scholarships: 'on' });
+  assert.equal((await loadPreferences(await token('pres@example.com')))?.scholarships, true);
+  const both = async () => (await db.query<{ s: boolean; c: boolean }>(`select (select scholarships_opt_in from newsletter_subscribers where email = 'pres@example.com') as s, (select scholarships_opt_in from contacts where email = 'pres@example.com') as c`)).rows[0];
+  assert.deepEqual(await both(), { s: true, c: true });
+  await save('pres@example.com', { reminders: 'all', scholarships_shown: '1' });
+  assert.deepEqual(await both(), { s: false, c: false });
 });
 
 test('an unsubscribed address can’t change anything; a bad link is refused', async () => {
