@@ -9,7 +9,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { bulkReject, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveStarterPdf, saveWatch, setSourceActive } from './actions';
+import { bulkReject, setWatch, applyFoundDeadline, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveStarterPdf, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
 
@@ -18,15 +18,19 @@ type Opp = {
   opens_on: string | null; deadline: string | null; rolling: boolean; official_url: string | null; found_at_url: string | null; summary: string | null;
   eligibility_notes: string | null; excerpt: string | null; dates_found: string | null; status: string; reject_reason: string | null; watchlist_id: string | null;
   source_id: string | null; found_at: string; approved_by: string | null; approved_at: string | null;
+  // Migration 0015 (the seed import and the watcher); missing before it's run.
+  reference_link?: string | null; usual_window?: string | null; field_of_study?: string | null; open_to_futa?: string | null; checked_note?: string | null;
+  watch_enabled?: boolean; watch_url?: string | null; last_checked_at?: string | null; last_signal?: string | null; last_signal_detail?: string | null; fail_count?: number;
 };
 type Src = { id: string; name: string; url: string; kind: 'rss' | 'page'; active: boolean; check_every_days: number; last_checked_at: string | null; last_result: string | null; notes: string | null };
 type Watch = { id: string; name: string; aliases: string[]; fields: string | null; levels: string[]; min_cgpa: string | null; usual_opening: string | null; opening_months: number[]; amount: string | null; other_requirements: string | null; official_url: string | null; source: string | null };
 
 const TABS = [
-  { key: 'review', label: 'To review' }, { key: 'live', label: 'Live' }, { key: 'expired', label: 'Expired' },
+  { key: 'review', label: 'To review' }, { key: 'all', label: 'All opportunities' }, { key: 'live', label: 'Live' }, { key: 'expired', label: 'Expired' },
   { key: 'add', label: 'Add manually' }, { key: 'sources', label: 'Sources' }, { key: 'watchlist', label: 'Watchlist' },
 ] as const;
 const SAVED: Record<string, string> = {
+  'deadline-used': 'Deadline changed to the date the watcher found.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
   approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
   removed: 'Removed.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
   'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
@@ -51,30 +55,43 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? (sp.tab === 'edit' ? 'add' : 'review')) as (typeof TABS)[number]['key'];
   const today = lagosDayOf();
 
-  const [oppRes, srcRes, watchRes, setRes] = sb ? await Promise.all([
-    sb.from('opportunities').select('id, type, title, sponsor, levels, fields, min_cgpa, amount, opens_on, deadline, rolling, official_url, found_at_url, summary, eligibility_notes, excerpt, dates_found, status, reject_reason, watchlist_id, source_id, found_at, approved_by, approved_at').in('status', ['suggested', 'approved', 'expired']).order('found_at', { ascending: false }).limit(500),
+  const BASE = 'id, type, title, sponsor, levels, fields, min_cgpa, amount, opens_on, deadline, rolling, official_url, found_at_url, summary, eligibility_notes, excerpt, dates_found, status, reject_reason, watchlist_id, source_id, found_at, approved_by, approved_at';
+  const WATCHED = ', reference_link, usual_window, field_of_study, open_to_futa, checked_note, watch_enabled, watch_url, last_checked_at, last_signal, last_signal_detail, fail_count';
+  const readOpps = (cols: string) => sb!.from('opportunities').select(cols).in('status', ['suggested', 'approved', 'expired']).order('found_at', { ascending: false }).limit(1000);
+  const [oppFull, srcRes, watchRes, setRes] = sb ? await Promise.all([
+    readOpps(BASE + WATCHED),
     sb.from('scholarship_sources').select('id, name, url, kind, active, check_every_days, last_checked_at, last_result, notes').order('name'),
     sb.from('scholarship_watchlist').select('id, name, aliases, fields, levels, min_cgpa, usual_opening, opening_months, amount, other_requirements, official_url, source').order('name'),
     sb.from('scholarship_settings').select('starter_pdf_url').eq('id', true).maybeSingle(),
   ]) : [null, null, null, null];
-  const opps = (oppRes?.data ?? []) as Opp[];
+  // Before migration 0015 the watcher's columns don't exist: read without them.
+  const watchReady = !!oppFull && !oppFull.error;
+  const oppRes = oppFull && oppFull.error ? await readOpps(BASE) : oppFull;
+  // The latest deadline the watcher saw on each page (a suggestion: never copied over by itself).
+  const checksRes = sb && watchReady ? await sb.from('opportunity_checks').select('opportunity_id, deadline_found, checked_at').not('deadline_found', 'is', null).order('checked_at', { ascending: false }).limit(1000) : null;
+  const foundDeadline = new Map<string, string>();
+  for (const c of (checksRes?.data ?? []) as { opportunity_id: string; deadline_found: string }[]) if (!foundDeadline.has(c.opportunity_id)) foundDeadline.set(c.opportunity_id, d10(c.deadline_found));
+  const opps = (oppRes?.data ?? []) as unknown as Opp[];
   const sources = (srcRes?.data ?? []) as Src[];
   const watch = (watchRes?.data ?? []) as Watch[];
   const starter = (setRes?.data as { starter_pdf_url?: string | null } | null)?.starter_pdf_url ?? null;
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const watchName = new Map(watch.map((w) => [w.id, w.name]));
 
-  const review = opps.filter((o) => o.status === 'suggested').sort((a, b) => Number(!a.watchlist_id) - Number(!b.watchlist_id) || b.found_at.localeCompare(a.found_at));
+  // To review: what the daily job found on the sources. Imported drafts are under All opportunities.
+  const review = opps.filter((o) => o.status === 'suggested' && o.found_at_url).sort((a, b) => Number(!a.watchlist_id) - Number(!b.watchlist_id) || b.found_at.localeCompare(a.found_at));
   const live = opps.filter((o) => o.status === 'approved' && (!o.deadline || d10(o.deadline) >= today)).sort((a, b) => (d10(a.deadline) || '9999').localeCompare(d10(b.deadline) || '9999'));
   const expired = opps.filter((o) => o.status === 'expired' || (o.status === 'approved' && o.deadline && d10(o.deadline) < today));
-  const counts: Record<string, number> = { review: review.length, live: live.length, expired: expired.length, sources: sources.length, watchlist: watch.length };
+  const all = filterAll(opps, sp, today);
+  const drafts = opps.filter((o) => o.status === 'suggested' && !o.found_at_url).length;
+  const counts: Record<string, number> = { review: review.length, all: opps.length, live: live.length, expired: expired.length, sources: sources.length, watchlist: watch.length };
 
   // The approve / add form: from a suggestion (?from=), a live item (?tab=edit&id=), or a watchlist entry (?watch=).
   const editing = sp.tab === 'edit' ? opps.find((o) => o.id === sp.id) : undefined;
   const from = sp.from ? opps.find((o) => o.id === sp.from && o.status === 'suggested') : undefined;
   const w = sp.watch ? watch.find((x) => x.id === sp.watch) : undefined;
   const initial: OpportunityValues = editing ? valuesOf(editing)
-    : from ? { ...valuesOf(from), official_url: '', ...(from.watchlist_id ? { watchlist_id: from.watchlist_id } : {}) }
+    : from ? { ...valuesOf(from), found_at_url: from.found_at_url ?? from.reference_link ?? '', ...(from.watchlist_id ? { watchlist_id: from.watchlist_id } : {}) }
     : w ? { ...blank, title: w.name, official_url: w.official_url ?? '', levels: w.levels, fields: /stem/i.test(w.fields ?? '') && !/all/i.test(w.fields ?? '') ? 'stem' : /all/i.test(w.fields ?? '') ? 'all' : '', min_cgpa: w.min_cgpa ?? '', amount: w.amount ?? '', eligibility_notes: w.other_requirements ?? '', watchlist_id: w.id }
     : blank;
   const missing = [oppRes, srcRes, watchRes].find((r) => r?.error)?.error?.message;
@@ -137,6 +154,93 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
             </ul>
           </>
         )
+      )}
+
+      {tab === 'all' && (
+        <>
+          <form method="get" action="/backoffice/scholarships" aria-label="Filter opportunities" className="flex flex-col gap-3 rounded-2xl bg-surface-container-low p-4">
+            <input type="hidden" name="tab" value="all" />
+            <div className="grid gap-3 medium:grid-cols-4">
+              <Field label="Type">
+                <select name="type" defaultValue={sp.type ?? ''} className={fieldClass}><option value="">All types</option>{(['scholarship', 'internship', 'fellowship', 'grant'] as const).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}</select>
+              </Field>
+              <Field label="Status">
+                <select name="status" defaultValue={sp.status ?? ''} className={fieldClass}><option value="">Any status</option><option value="draft">Draft (not published)</option><option value="published">Published</option><option value="expired">Expired</option></select>
+              </Field>
+              <Field label="Open to FUTA">
+                <select name="futa" defaultValue={sp.futa ?? ''} className={fieldClass}><option value="">Any</option><option value="Yes">Yes</option><option value="Maybe">Maybe</option><option value="No">No (reference only)</option></select>
+              </Field>
+              <label className="flex min-h-12 items-center gap-3 self-end pb-1 text-body-lg">
+                <input type="checkbox" name="link" value="missing" defaultChecked={sp.link === 'missing'} className="size-5 accent-primary" /> Needs a link
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <AdminButton icon="filter_list" variant="outlined">Show</AdminButton>
+              <Link href="/backoffice/scholarships?tab=all" className="inline-flex h-10 items-center px-3 text-label-lg font-semibold text-primary underline">Clear</Link>
+              <span className="text-body-md text-on-surface-variant">{all.length} of {opps.length}{drafts ? ` · ${drafts} imported drafts` : ''}</span>
+            </div>
+          </form>
+          {!watchReady && <Notice tone="warn" title="The watcher isn’t set up yet">Run <code>supabase/migrations/0015_opportunity_watch.sql</code>, then import the seed file (<code>npx tsx scripts/import-opportunities.ts --apply</code>).</Notice>}
+          {!all.length ? <Empty>Nothing matches. Clear the filters, or import the seed file.</Empty> : (
+            <div className="overflow-x-auto rounded-2xl border border-outline-variant bg-surface">
+              <table className="w-full min-w-[60rem] text-left text-body-md">
+                <thead><tr className="border-b border-outline-variant text-on-surface-variant">
+                  {['Opportunity', 'Status', 'FUTA', 'Watcher', 'Deadline', 'Checked', ''].map((h) => <th key={h} className="p-3 text-label-lg font-semibold whitespace-nowrap">{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {all.map((o) => {
+                    const found = foundDeadline.get(o.id);
+                    const suggest = found && found !== d10(o.deadline) && found >= today ? found : null;
+                    const st = statusOf(o, today);
+                    return (
+                      <tr key={o.id} id={`opp-${o.id}`} className={cn('border-b border-outline-variant align-top last:border-0', sp.open === o.id && 'bg-primary-container/40')}>
+                        <td className="max-w-80 p-3">
+                          <p className="font-semibold break-words">{o.title}</p>
+                          <p className="text-body-sm text-on-surface-variant">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</p>
+                          {o.official_url ? <a href={o.official_url} {...EXT} className="text-body-sm break-all text-primary underline">{o.official_url}</a> : <p className="text-body-sm font-semibold text-error">Needs a link</p>}
+                        </td>
+                        <td className="p-3"><StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill></td>
+                        <td className="p-3 whitespace-nowrap">{o.open_to_futa ?? '–'}</td>
+                        <td className="max-w-64 p-3"><WatchBadge o={o} /></td>
+                        <td className="p-3 whitespace-nowrap">
+                          {o.rolling ? 'Rolling' : o.deadline ? day(o.deadline) : '–'}
+                          {suggest && (
+                            <form action={applyFoundDeadline} className="mt-1 flex flex-col items-start gap-1">
+                              <input type="hidden" name="id" value={o.id} /><input type="hidden" name="date" value={suggest} />
+                              <span className="text-body-sm text-on-surface-variant">Seen on the page: {day(suggest)}</span>
+                              <AdminButton variant="text" icon="event">Use this date</AdminButton>
+                            </form>
+                          )}
+                        </td>
+                        <td className="max-w-56 p-3 text-body-sm text-on-surface-variant">{o.checked_note ?? '–'}</td>
+                        <td className="p-3">
+                          <div className="flex flex-col items-start gap-1">
+                            {o.status === 'suggested'
+                              ? <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="outlined">Publish</AdminButton>
+                              : <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="outlined">Edit</AdminButton>}
+                            {watchReady && (
+                              <details>
+                                <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Watching</summary>
+                                <form action={setWatch} className="mt-2 flex w-72 flex-col gap-2">
+                                  <input type="hidden" name="id" value={o.id} />
+                                  <Field label="Page to watch" hint="The sponsor’s page about this programme works best (a home page says little).">
+                                    <input name="watch_url" type="url" defaultValue={o.watch_url ?? o.official_url ?? ''} placeholder="https://" className={fieldClass} />
+                                  </Field>
+                                  <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-primary" /> Check it automatically</label>
+                                  <AdminButton icon="check">Save</AdminButton>
+                                </form>
+                              </details>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       {(tab === 'live' || tab === 'expired') && (() => {
@@ -273,6 +377,44 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
           </Panel>
         </>
       )}
+    </div>
+  );
+}
+
+/** Draft (not published), Published, or Expired (by status, or a deadline that has passed). */
+function statusOf(o: Opp, today: string): 'Draft' | 'Published' | 'Expired' {
+  if (o.status === 'suggested') return 'Draft';
+  if (o.status === 'expired' || (!o.rolling && o.deadline && d10(o.deadline) < today)) return 'Expired';
+  return 'Published';
+}
+
+/** The All opportunities filters, from the URL: type, status (draft / published / expired), open to FUTA, needs a link. */
+function filterAll(opps: Opp[], sp: Record<string, string | undefined>, today: string): Opp[] {
+  const want = { draft: 'Draft', published: 'Published', expired: 'Expired' }[sp.status ?? ''];
+  return opps.filter((o) => (!sp.type || o.type === sp.type) && (!want || statusOf(o, today) === want)
+    && (!sp.futa || o.open_to_futa === sp.futa) && (sp.link !== 'missing' || !o.official_url));
+}
+
+const ago = (iso: string) => {
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+};
+const SIGNAL: Record<string, { label: string; tone: 'ok' | 'off' | 'warn' | 'neutral' }> = {
+  open: { label: 'Looks open', tone: 'ok' }, closed: { label: 'Looks closed', tone: 'off' }, changed: { label: 'Page changed', tone: 'warn' },
+  unreachable: { label: 'Unreachable', tone: 'warn' }, unknown: { label: 'Not clear', tone: 'neutral' },
+};
+
+/** What the watcher last saw, and when. */
+function WatchBadge({ o }: { o: Opp }) {
+  if (o.watch_enabled === false) return <span className="text-body-sm text-on-surface-variant">Not watched{o.open_to_futa === 'No' ? ' (not for FUTA)' : ''}</span>;
+  if (!o.official_url && !o.watch_url) return <span className="text-body-sm text-on-surface-variant">Nothing to watch yet</span>;
+  if (!o.last_checked_at) return <span className="text-body-sm text-on-surface-variant">Not checked yet</span>;
+  const sig = SIGNAL[o.last_signal ?? 'unknown'] ?? SIGNAL.unknown;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <StatusPill tone={(o.fail_count ?? 0) >= 3 ? 'warn' : sig.tone}>{(o.fail_count ?? 0) >= 3 ? 'Check by hand' : sig.label}</StatusPill>
+      <span className="text-body-sm text-on-surface-variant">Checked {ago(o.last_checked_at)}</span>
+      {o.last_signal_detail && <span className="text-body-sm text-on-surface-variant break-words">{o.last_signal_detail}</span>}
     </div>
   );
 }

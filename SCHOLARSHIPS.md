@@ -57,3 +57,41 @@ in the backoffice, for executives only.
    Newsletters, send yourself a test, and send it.
 
 No new environment variables. Cloudinary (already set up) is used for the PDF upload.
+
+## The seed file and the "is it open?" watcher
+
+**Import** (after migration `0015_opportunity_watch.sql`): put the file at `data/opportunities-seed.csv`
+(or leave it as `jccf-opportunities-seed.csv` at the top of the project), then
+
+```
+npx tsx scripts/import-opportunities.ts            # dry run: what would change
+npx tsx scripts/import-opportunities.ts --apply    # writes
+```
+
+Rows are matched on type + title, so running it again changes nothing. Every new row is a **draft**
+(not on the site). "Open to FUTA: No" rows are reference only: hidden, never watched. Drafts already there
+take the file's values; published, expired and rejected ones are left alone. It reads
+`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` from `.env.local`.
+
+**Backoffice → Scholarships → All opportunities**: filters for type, status (draft / published / expired),
+open to FUTA and "needs a link"; what the watcher last saw and when; your "checked" note; "Use this date"
+when the watcher saw a deadline on the page; *Watching* to point it at the sponsor's page about the
+programme (a home page says little); *Publish* opens the form filled in. You still read the official page
+and press publish: the watcher never publishes anything.
+
+**The watcher** runs inside the daily job (no new cron): up to 15 opportunities a day that are due, at most
+one per site, 3 at a time, 8 seconds each, within what's left of the job's minute. Each check: robots.txt
+first; then the page, as `JCCFFUTA-OpportunityWatch/1.0 (+https://www.jccffuta.org)`, with no cookies or
+log-in, asking "changed since?" when it can, at most 3 redirects. The signal (open, closed, changed,
+unreachable, unknown) comes from plain rules in `lib/opportunities/signal.ts`; the phrase that decided it is
+kept for the backoffice only. Next check: daily near a deadline (21 days) or the usual window (in it, or
+starting within 30 days); monthly when it closed this year and the window is over 3 months away; weekly
+otherwise. Three unreachable checks in a row make it "check by hand" (monthly, and in the digest once).
+One email to the executives lists what just opened, what changed and what needs checking by hand; none
+when nothing did. Published items expire the day after their deadline (Lagos time); rolling ones never do.
+
+See what it would record, without writing or emailing:
+
+```
+npx tsx scripts/watch-opportunities.ts --dry-run --limit 5
+```

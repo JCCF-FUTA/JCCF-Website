@@ -224,3 +224,27 @@ export async function saveStarterPdf(form: FormData) {
   if (error) return fail('watchlist', error.message);
   done(`?tab=watchlist&saved=${url ? 'pdf' : 'pdf-removed'}`);
 }
+
+// ───── The watcher ─────
+
+/** Use the deadline the watcher saw on the official page (it never copies it over by itself). */
+export async function applyFoundDeadline(form: FormData) {
+  const a = await admin();
+  const date = String(form.get('date') ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('all', 'That isn’t a date.');
+  const { error } = await a.sb!.from('opportunities').update({ deadline: date, rolling: false, updated_at: now() }).eq('id', id(form));
+  if (error) return fail('all', error.message);
+  done(`?tab=all&saved=deadline-used&open=${id(form)}#opp-${id(form)}`);
+}
+
+/** Which page the watcher checks, and whether it checks it at all. Checked again in the next morning run. */
+export async function setWatch(form: FormData) {
+  const a = await admin();
+  const url = String(form.get('watch_url') ?? '').trim();
+  if (url && !/^https?:\/\/\S+$/.test(url)) return fail('all', 'The page to watch should start with https://.');
+  const { error } = await a.sb!.from('opportunities').update({
+    watch_url: url || null, watch_enabled: form.get('watch_enabled') === 'on', next_check_at: null, fail_count: 0, last_etag: null, last_modified_header: null, updated_at: now(),
+  }).eq('id', id(form));
+  if (error) return fail('all', error.message);
+  done(`?tab=all&saved=watch-saved&open=${id(form)}#opp-${id(form)}`);
+}

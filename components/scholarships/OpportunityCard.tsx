@@ -7,25 +7,32 @@ import type { PublicOpportunity } from '@/lib/scholarships/public';
 
 const date = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d.slice(0, 10)}T00:00:00Z`));
 
-/** "Closes in 9 days" (red at 7 days or fewer), "Closes today", "Rolling", or when it opens. */
+/** "Closes in 9 days" within two weeks (red at 7 days or fewer), else the date; "Rolling"; or when it opens. */
 function Countdown({ o, today }: { o: PublicOpportunity; today: string }) {
   if (o.opens_on && o.opens_on.slice(0, 10) > today) return <p className="text-label-lg font-semibold text-on-surface-variant">Opens {date(o.opens_on)}</p>;
-  if (o.rolling || !o.deadline) return <p className="text-label-lg font-semibold text-on-surface-variant">Rolling: no fixed deadline</p>;
+  if (o.rolling || !o.deadline) return <p className="text-label-lg font-semibold text-on-surface-variant">Rolling</p>;
   const n = daysLeft(o.deadline, today);
-  const urgent = n <= 7;
+  if (n > 14) return <p className="text-label-lg font-semibold text-on-surface">Closes {date(o.deadline)}</p>;
   return (
-    <p className={cn('text-label-lg font-semibold tabular-nums', urgent ? 'text-error' : 'text-on-surface')}>
+    <p className={cn('text-label-lg font-semibold tabular-nums', n <= 7 ? 'text-error' : 'text-on-surface')}>
       {n === 0 ? 'Closes today' : n === 1 ? 'Closes tomorrow' : `Closes in ${n} days`}
       <span className="font-normal text-on-surface-variant"> · {date(o.deadline)}</span>
     </p>
   );
 }
 
+/** "Last checked: 3 days ago", from the watcher. */
+export function checkedAgo(iso: string | null | undefined, now = Date.now()): string | null {
+  if (!iso) return null;
+  const days = Math.floor((now - Date.parse(iso)) / 86_400_000);
+  return `Last checked: ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+}
+
 /** One open opportunity on /scholarships. Our own summary, and the sponsor's link only. */
 export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: string }) {
   const facts = [
     ['Level', o.levels.length ? (o.levels.includes('Any') ? 'Any level' : o.levels.join(', ')) : null],
-    ['Field', o.fields === 'stem' ? 'STEM' : o.fields === 'all' ? 'All programmes' : null],
+    ['Field', o.fields === 'stem' ? 'STEM' : o.fields === 'all' ? 'All programmes' : o.field_of_study ?? null],
     ['Minimum CGPA', o.min_cgpa],
     ['Amount', o.amount],
   ].filter((f): f is [string, string] => !!f[1]);
@@ -51,10 +58,11 @@ export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: str
       )}
       <p className="text-body-lg">{o.summary}</p>
       {o.eligibility_notes && <p className="text-body-md text-on-surface-variant">{o.eligibility_notes}</p>}
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <LinkButton href={o.official_url} external trailingIcon="north_east" rel="noopener nofollow noreferrer" target="_blank">
           Apply on the official site
         </LinkButton>
+        {checkedAgo(o.last_checked_at) && <p className="text-body-sm text-on-surface-variant">{checkedAgo(o.last_checked_at)}</p>}
       </div>
     </article>
   );
