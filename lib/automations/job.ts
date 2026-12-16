@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { purgeExpired } from '@/lib/lists/delete';
 import { processNewsletterQueue } from '@/lib/newsletter/queue';
+import { watchStep } from '@/lib/opportunities/digest';
 import { scholarshipsStep } from '@/lib/scholarships/run';
 import { BACKUP_RESERVE } from './config';
 import { runDaily } from './dispatch';
@@ -16,12 +17,15 @@ import type { AutoProgramme } from './types';
  * 2. keeps the free Supabase project from pausing;
  * 3. empties Recently deleted of contacts deleted more than 30 days ago;
  * 4. scholarships: expires closed opportunities, checks up to 5 sources for new ones, and on the 1st and
- *    15th reminds the executives which watchlist scholarships usually open this month (lib/scholarships/run.ts).
+ *    15th reminds the executives which watchlist scholarships usually open this month (lib/scholarships/run.ts);
+ * 5. the "is it open?" watcher: up to 15 sponsor pages, then one digest to the executives if anything
+ *    opened, changed or needs checking by hand (lib/opportunities/).
  * Every run is logged in dispatcher_runs (migration 0013) with its counts or its error in plain words, so
  * the backoffice can show when it last ran. Errors are caught, logged and returned: never swallowed.
  * The result has counts only: never names, addresses or subjects.
  */
 export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: { db: SupabaseClient; now?: Date; programmes?: AutoProgramme[]; fetchImpl?: typeof fetch }) {
+  const jobStarted = Date.now();
   const runId = await startRun(db, 'daily');
   const errors: string[] = [];
   try {
@@ -41,6 +45,10 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
     const scholarships = await scholarshipsStep(db, now, fetchImpl);
     errors.push(...scholarships.errors);
 
+    // The watcher gets what's left of the minute (each check it starts can take up to 8 seconds more).
+    const watch = await watchStep(db, now, fetchImpl, Math.max(5_000, 40_000 - (Date.now() - jobStarted)));
+    errors.push(...watch.errors);
+
     const count = (s: string) => auto.outcomes.filter((o) => o.status === s).length;
     const sent = auto.outcomes.reduce((n, o) => n + o.sent, 0);
     const dropped = auto.outcomes.reduce((n, o) => n + o.dropped, 0);
@@ -51,6 +59,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
       newsletters: { sent: run.sent, batches: run.batches, leftToday: run.left },
       purged: 'error' in purge ? null : purge,
       scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged },
+      watch: { checked: watch.checked, opened: watch.opened, changed: watch.changed, byHand: watch.byHand, leftForTomorrow: watch.left, emailed: watch.emailed },
       errors,
       at: new Date().toISOString(),
     };
@@ -59,6 +68,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
       details: {
         testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'),
         scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged, results: scholarships.results },
+        watch: { checked: watch.checked, opened: watch.opened, changed: watch.changed, byHand: watch.byHand, leftForTomorrow: watch.left, emailed: watch.emailed },
       },
     });
     for (const e of errors) console.error('[cron/daily]', e);
