@@ -47,7 +47,7 @@ export function PrayerForm() {
       <Turnstile action="prayer" onToken={setToken} resetKey={resetKey} />
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex flex-col gap-4 medium:flex-row medium:items-center medium:justify-between">
-        <PrivacyNote>Prayer requests are read only in the Household’s private backoffice. They are never published or emailed.</PrivacyNote>
+        <PrivacyNote>Read only in our private backoffice. Never published or put in an email.</PrivacyNote>
         <Button type="submit" size="lg" loading={state === 'submitting'} icon="favorite" className="shrink-0">Send request</Button>
       </div>
     </form>

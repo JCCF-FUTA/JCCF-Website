@@ -12,7 +12,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
  */
 export async function POST(req: Request) {
   const body = await readJson(req);
-  if (!body) return fail('Invalid request.');
+  if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
   // The email address is the only field (plus Turnstile). No name: website sign-ups are greeted "Dear
   // friend"; a first_name sent by an old copy of the page is ignored.
   const email = str(body.email, 254).toLowerCase();

@@ -108,7 +108,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
           {prefs && <ManageForm action={action} p={prefs} />}
           <section id="everything" aria-labelledby="everything-title" className="flex scroll-mt-8 flex-col gap-3 border-t border-outline-variant pt-8">
             <h2 id="everything-title" className="text-title-lg font-semibold">Unsubscribe from everything</h2>
-            <p className="text-body-lg text-pretty">No newsletters, reminders, greetings or birthday emails from JCCF FUTA.</p>
+            <p className="text-body-lg text-pretty">No newsletters, reminders, greetings, birthday or scholarship emails from JCCF FUTA.</p>
             <form method="post" action={action}>
               <input type="hidden" name="from" value="page" />
               <Button type="submit" variant="outlined">Unsubscribe from everything</Button>

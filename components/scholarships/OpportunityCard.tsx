@@ -57,7 +57,11 @@ export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: str
         </dl>
       )}
       <p className="text-body-lg">{o.summary}</p>
-      {o.eligibility_notes && <p className="text-body-md text-on-surface-variant">{o.eligibility_notes}</p>}
+      <div className="flex flex-col gap-1">
+        <h4 className="text-label-lg font-semibold">What you’ll need</h4>
+        {o.eligibility_notes && <p className="text-body-md text-on-surface-variant">{o.eligibility_notes}</p>}
+        <p className="text-body-md text-on-surface-variant">Always check the sponsor’s page before you apply. Requirements can change.</p>
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <LinkButton href={o.official_url} external trailingIcon="north_east" rel="noopener nofollow noreferrer" target="_blank">
           Apply on the official site

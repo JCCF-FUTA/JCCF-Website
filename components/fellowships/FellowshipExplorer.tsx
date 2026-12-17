@@ -60,8 +60,8 @@ export function FellowshipExplorer({ fellowships }: { fellowships: Fellowship[] 
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-outline-variant px-6 py-16 text-center">
             <Icon name="search" size={40} className="text-on-surface-variant" />
             <p className="text-title-md font-semibold">No fellowship matches that name.</p>
-            <p className="text-body-lg text-on-surface-variant">Try another name or abbreviation, or clear the search to see everyone.</p>
-            <Button variant="tonal" onClick={() => setV(EMPTY_FINDER)} className="mt-2">Clear filters</Button>
+            <p className="text-body-lg text-on-surface-variant">Try another name or a short form like SUCF, or clear the search to see them all.</p>
+            <Button variant="tonal" onClick={() => setV(EMPTY_FINDER)} className="mt-2">Clear the search</Button>
           </div>
         )}
       </div>

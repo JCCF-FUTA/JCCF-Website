@@ -157,7 +157,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
                   <Icon name="map" size={20} /> Get directions <Icon name="north_east" size={16} />
                 </a>
               )}
-              <p className="text-body-sm text-on-surface-variant">During Household programmes, member fellowships suspend their own meetings (constitution, Article 8).</p>
+              <p className="text-body-sm text-on-surface-variant">During Household programmes, our fellowships set their own meetings aside so we can all be together.</p>
             </dl>
           </aside>
         </div>

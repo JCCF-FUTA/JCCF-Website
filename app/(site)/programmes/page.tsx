@@ -14,7 +14,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Programmes',
-  description: 'JCCF FUTA calendar 2026/27: Workers’ Retreat, Freshers’ Orientation, Pulpit Rotation, Prayer and Prophetic Week, Teaching Week, Handover Service and FUTA Prays.',
+  description: 'What’s on at JCCF FUTA in the 2026/27 session: Workers’ Retreat, Freshers’ Orientation, Pulpit Rotation, Prayer and Prophetic Week, Teaching Week, Handover Service and FUTA Prays.',
 };
 
 const isFutaPrays = (p: Programme) => p.kind === 'FUTA Prays';
@@ -48,7 +48,7 @@ export default async function ProgrammesPage() {
       <PageHero
         crumb="Programmes"
         title="Household programmes"
-        intro="The JCCF calendar for the 2026/27 session. When the Household gathers, every fellowship suspends its own meeting and we meet together."
+        intro="What’s on in the 2026/27 session. When the Household meets, every fellowship sets its own meeting aside and we all come together."
       />
       {featured && (
         <section aria-label="Featured programme" className="theme-stage pb-16 expanded:pb-24">
@@ -84,7 +84,7 @@ export default async function ProgrammesPage() {
               <SectionHeader
                 id="futa-prays"
                 title="FUTA Prays"
-                lead="The Household prays together for the Federal University of Technology, Akure: its students, staff and management. Times and venues are announced before each date."
+                lead="We pray together for the Federal University of Technology, Akure: its students, staff and management. We’ll share the time and venue before each date."
                 className="mb-0"
               />
             </div>
@@ -119,7 +119,7 @@ export default async function ProgrammesPage() {
       <section aria-labelledby="other-programmes" className="section">
         <div className="container-page grid gap-10 expanded:grid-cols-12">
           <div className="expanded:col-span-5">
-            <SectionHeader id="other-programmes" title="Other programmes" lead="These run through the session without fixed dates on the calendar." className="mb-0" />
+            <SectionHeader id="other-programmes" title="Other programmes" lead="These happen through the session, without fixed dates." className="mb-0" />
           </div>
           <dl className="divide-y divide-outline-variant border-y border-outline-variant expanded:col-span-7">
             {OTHER_PROGRAMMES.map((o) => (

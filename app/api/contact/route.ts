@@ -10,7 +10,7 @@ import { notifyContact } from '@/lib/email';
  */
 export async function POST(req: Request) {
   const body = await readJson(req);
-  if (!body) return fail('Invalid request.');
+  if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
 
   const category = isCategory(body.category) ? body.category : 'general';
   const name = str(body.name, 120);
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (category === 'counselling' && !reachBy) fields.reachBy = 'Choose how we should reach you.';
   if (reachBy && reachBy !== 'email' && !phone) fields.phone = 'Add a phone number so we can reach you that way.';
   if (message.length < 5) fields.message = 'Write a short message.';
-  if (Object.keys(fields).length) return fail('Please check the highlighted fields.', 400, fields);
+  if (Object.keys(fields).length) return fail('A few things need fixing. Check the boxes marked in red.', 400, fields);
 
   const ipHash = hashIp(req.headers.get('x-forwarded-for')?.split(',')[0]?.trim());
   const finalSubject = subject || categoryOf(category).label;
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   return storeSubmission(req, body.token, 'contact_messages', row, {
     guard: async (db) =>
       (await tooManyMessages(db, ipHash, email))
-        ? fail('You’ve sent a few messages already. Please wait a little and try again.', 429)
+        ? fail('You’ve sent a few messages already. Please wait a few minutes and try again.', 429)
         : null,
     // Until migration 0008 is run, the old table shape still takes the message.
     legacyRow: { name, contact: email, subject: finalSubject, message },

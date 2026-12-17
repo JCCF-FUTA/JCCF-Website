@@ -14,7 +14,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'About',
-  description: `History, vision, mission, doctrine and logo of the ${SITE.fullName}, FUTA. One Household of campus fellowships since 1996/97.`,
+  description: `Our story, what we believe and how the ${SITE.fullName}, FUTA works. One Household of campus fellowships since the 1996/97 session.`,
 };
 
 /** Logo colours sampled from the official file; the swatches show which part of the logo is meant. */
@@ -31,9 +31,9 @@ const SWATCH_ICON: Record<(typeof LOGO_MEANING)[number]['swatch'], string> = {
 };
 
 const STRUCTURE = [
-  { title: 'Household Executive', text: 'The President, Vice President, General Secretary and coordinators, chosen prayerfully each session from final-year students.' },
-  { title: 'JCCFCOP', text: 'The Committee of Presidents: the Executive and the head of every constituent fellowship. It approves programmes and projects.' },
-  { title: 'Constituent fellowships', text: 'Every registered fellowship and Christian group. Each keeps its own meetings and joins the Household programmes.' },
+  { title: 'Household Executive', text: 'The President, Vice President, General Secretary and coordinators. They’re chosen prayerfully each session from final-year students.' },
+  { title: 'JCCFCOP', text: 'The Committee of Presidents: the Executive and the president of every fellowship. Together they agree on programmes and projects.' },
+  { title: 'Our fellowships', text: 'Every registered fellowship and Christian group. Each keeps its own meetings and joins the Household programmes.' },
 ];
 
 export default async function AboutPage() {
@@ -44,7 +44,7 @@ export default async function AboutPage() {
       <PageHero
         crumb="About"
         title="About JCCF FUTA"
-        intro={<>The {SITE.fullName} is the umbrella body of the Protestant student fellowships and Christian groups at the {SITE.institution}. Our motto is “{SITE.motto}” ({SITE.mottoRef}).</>}
+        intro={<>We’re the {SITE.fullName}: the Protestant student fellowships and Christian groups at the {SITE.institution}, together as one Household since the 1996/97 session. Our motto is “{SITE.motto}” ({SITE.mottoRef}).</>}
       />
 
       {/* History */}
@@ -52,7 +52,7 @@ export default async function AboutPage() {
         <div className="container-page grid gap-12 expanded:grid-cols-12">
           <div className="expanded:col-span-4">
             <div className="expanded:sticky expanded:top-28">
-              <SectionHeader id="history-title" title="Our history" lead="From a small prayer gathering in 1996/97 to the Household of every fellowship on campus." className="mb-0" />
+              <SectionHeader id="history-title" title="Our history" lead="From a small prayer gathering in the 1996/97 session to a Household of every fellowship on campus." className="mb-0" />
             </div>
           </div>
           <ol className="relative expanded:col-span-8">
@@ -76,7 +76,7 @@ export default async function AboutPage() {
         <div className="container-page grid gap-12 expanded:grid-cols-12">
           <div className="expanded:col-span-4">
             <div className="expanded:sticky expanded:top-28">
-              <SectionHeader id="doctrine-title" title="What we believe" lead="Article 3 of the constitution. As a body, JCCF FUTA believes in:" className="mb-0" />
+              <SectionHeader id="doctrine-title" title="What we believe" lead="As one Household, we believe in:" className="mb-0" />
             </div>
           </div>
           <ol className="divide-y divide-outline-variant border-y border-outline-variant expanded:col-span-8">
@@ -99,7 +99,7 @@ export default async function AboutPage() {
             </div>
           </div>
           <div className="expanded:col-span-7">
-            <SectionHeader id="logo-title" tone="stage" title="What our logo means" lead="From Article 1, Section 2 of the constitution." />
+            <SectionHeader id="logo-title" tone="stage" title="What our logo means" lead="Every part of the badge tells part of our story." />
             <dl className="grid gap-x-8 gap-y-6 medium:grid-cols-2">
               {LOGO_MEANING.map((l) => (
                 <div key={l.symbol} className="flex gap-4" data-reveal="up">
@@ -121,7 +121,7 @@ export default async function AboutPage() {
       <section aria-labelledby="structure-title" className="section">
         <div className="container-page grid gap-12 expanded:grid-cols-12">
           <div className="expanded:col-span-4">
-            <SectionHeader id="structure-title" title="How the Household works" lead="Article 5 of the constitution. JCCF is non-denominational and independent in its administration." className="mb-0" />
+            <SectionHeader id="structure-title" title="How the Household works" lead="JCCF isn’t tied to any one church. We run our own affairs, together." className="mb-0" />
           </div>
           <div className="flex flex-col gap-12 expanded:col-span-8">
             <dl className="divide-y divide-outline-variant border-y border-outline-variant">
@@ -134,7 +134,7 @@ export default async function AboutPage() {
             </dl>
             <div>
               <h3 className="mb-2 text-title-lg font-semibold">The {units.length} Household units</h3>
-              <p className="mb-4 text-body-lg text-on-surface-variant">Each unit serves every Household programme, with coordinators from member fellowships.</p>
+              <p className="mb-4 text-body-lg text-on-surface-variant">Each unit serves at every Household programme, with workers from our fellowships.</p>
               <dl className="divide-y divide-outline-variant border-y border-outline-variant">
                 {units.map((u) => (
                   <div key={u.name} className="grid gap-1 py-4 medium:grid-cols-[14rem_1fr] medium:gap-6">
@@ -152,7 +152,7 @@ export default async function AboutPage() {
         <div className="container-page flex flex-col items-start gap-6 expanded:flex-row expanded:items-center expanded:justify-between">
           <div>
             <h2 className="type-headline text-headline-lg">Visit a fellowship this week</h2>
-            <p className="mt-2 max-w-[52ch] text-body-lg text-on-surface-variant">Search the fellowships by name, then go along. Every one of them belongs to the Household.</p>
+            <p className="mt-2 max-w-[52ch] text-body-lg text-on-surface-variant">Look up a fellowship by name, then go along. Every one of them is part of the Household.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <LinkButton href="/fellowships" trailingIcon="arrow_forward">Find a fellowship</LinkButton>

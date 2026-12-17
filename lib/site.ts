@@ -10,7 +10,7 @@ export const SITE = {
   mottoRef: 'Ephesians 4:13',
   founded: '1996/97',
   description:
-    'The Joint Christian Campus Fellowship (JCCF), FUTA brings together the Protestant fellowships and Christian groups at the Federal University of Technology, Akure as one Household. Find a fellowship, see programmes and watch sermons.',
+    'Since the 1996/97 session, the Joint Christian Campus Fellowship (JCCF), FUTA has brought the Protestant fellowships and Christian groups at the Federal University of Technology, Akure together as one Household. Find a fellowship, see what’s coming up and watch sermons.',
   /** Canonical address: always www (the bare domain redirects there), even if NEXT_PUBLIC_SITE_URL omits it. */
   url: (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.jccffuta.org').replace(/\/$/, '').replace(/^https?:\/\/jccffuta\.org$/i, 'https://www.jccffuta.org'),
   youtubeChannelId: process.env.YOUTUBE_CHANNEL_ID || 'UCKBys_fv2AYhOVQ81RP0qug',

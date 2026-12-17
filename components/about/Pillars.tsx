@@ -23,7 +23,7 @@ export function Pillars({ headingLevel = 'h2' }: { headingLevel?: 'h2' | 'h3' })
           </div>
           <div className="expanded:col-span-4" data-reveal="up">
             <p className="text-body-lg text-on-stage-variant">
-              Our vision, from {VISION.ref} and Article 2 of the constitution, in full: “{VISION.full}”
+              Our vision, drawn from {VISION.ref}: “{VISION.full}”
             </p>
           </div>
         </div>

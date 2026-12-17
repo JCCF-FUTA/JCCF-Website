@@ -44,7 +44,7 @@ export default async function MediaPage() {
           crumb="Media"
           title="Sermons and live services"
           image={videos[0] ? { url: videos[0].thumbnail, alt: '' } : { ...PHOTOS.stage, alt: '' }}
-          intro="Services, teaching weeks and prayer meetings from the Household. A video loads only when you tap play, to save your data."
+          intro="Services, teaching weeks and prayer meetings. Videos load only when you tap play, so they don’t use up your data."
           actions={<LinkButton href={youtubeUrls.subscribe} tone="stage" variant="outlined"><span className="inline-flex items-center gap-2"><Brand name="youtube" /> Subscribe on YouTube</span></LinkButton>}
         />
       )}
@@ -53,7 +53,7 @@ export default async function MediaPage() {
         <section aria-labelledby="listen" className="section bg-surface-container-low">
           <div className="container-page">
             <h2 id="listen" className="type-headline mb-2 text-headline-md">Listen and read</h2>
-            <p className="mb-6 max-w-[60ch] text-body-lg text-on-surface-variant">Sermons with audio you can play or download, and notes.</p>
+            <p className="mb-6 max-w-[60ch] text-body-lg text-on-surface-variant">Sermons you can listen to or download, with notes to read.</p>
             <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
               {sermons.slice(0, 12).map((s) => (
                 <li key={s.slug}>
@@ -85,7 +85,7 @@ export default async function MediaPage() {
             <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-live text-white"><Brand name="youtube" size={32} /></span>
             <div>
               <p className="font-display text-headline-lg uppercase">Never miss a service</p>
-              <p className="text-body-lg text-on-stage-variant">Subscribe to <span className="text-on-stage">@jccf_futa</span> and turn on notifications to know when we go live.</p>
+              <p className="text-body-lg text-on-stage-variant">Subscribe to <span className="text-on-stage">@jccf_futa</span> and turn on notifications to hear when we go live.</p>
             </div>
           </div>
           <LinkButton href={youtubeUrls.subscribe} tone="stage" variant="filled-inverse" trailingIcon="north_east">Subscribe</LinkButton>

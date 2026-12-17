@@ -61,7 +61,7 @@ export async function storeSubmission(
       console.info(`[dev] Supabase not configured: a row for ${table} was not saved (contents not logged).`);
       return ok({ stored: false });
     }
-    return fail('This form isn’t switched on yet. Please try again later or reach us on WhatsApp.', 503);
+    return fail('This form isn’t working yet. Please try again later, or reach us on WhatsApp.', 503);
   }
   if (then.guard) {
     const stop = await then.guard(db, ip);
@@ -79,7 +79,7 @@ export async function storeSubmission(
       return ok({ duplicate: true });
     }
     console.error(`[${table}] insert failed (code ${error.code ?? 'unknown'})`);
-    return fail('We couldn’t save that just now. Please try again in a minute.', 500);
+    return fail('We couldn’t send that just now. Please try again in a minute.', 500);
   }
   const rawId = (data as { id?: unknown } | null)?.id;
   const id = rawId != null && Number.isFinite(Number(rawId)) ? Number(rawId) : null;

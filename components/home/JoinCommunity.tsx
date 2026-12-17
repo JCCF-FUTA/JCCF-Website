@@ -39,7 +39,7 @@ export function JoinCommunity({ settings }: { settings: SiteSettings }) {
         <div className="flex flex-col items-start gap-5 expanded:col-span-5">
           <Title id="community-title" text="Join our community" />
           <p data-reveal="up" className="max-w-[44ch] text-body-lg text-on-surface-variant">
-            Programme dates, venue changes and announcements go out on the JCCF FUTA WhatsApp channel first. Follow the Household on the platforms you already use.
+            Programme dates, venue changes and news land on our WhatsApp channel first. Follow us wherever you already are.
           </p>
           {whatsapp && (
             <LinkButton href={whatsapp} size="lg" className="mt-1">

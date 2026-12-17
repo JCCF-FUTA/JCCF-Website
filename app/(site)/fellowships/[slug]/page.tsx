@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!f) return {};
   return {
     title: `${f.name}${f.shortName ? ` (${f.shortName})` : ''}`,
-    description: f.description ? metaDescription(f.description) : `${f.name} is a constituent fellowship of ${SITE.title}. ${meetingSummary(f)}${f.venue ? ` at ${f.venue}` : ''}.`,
+    description: f.description ? metaDescription(f.description) : `${f.name} is one of the fellowships in ${SITE.title}. ${meetingSummary(f)}${f.venue ? ` at ${f.venue}` : ''}.`,
     openGraph: f.image?.url ? { images: [{ url: f.image.url }] } : undefined,
   };
 }
@@ -100,17 +100,17 @@ export default async function FellowshipPage({ params }: { params: Promise<{ slu
             <div data-reveal="up">
               <h2 className="type-headline text-headline-md">About {f.shortName ?? 'the fellowship'}</h2>
               <div className="mt-4 flex max-w-prose flex-col gap-4 text-body-lg text-on-surface-variant">
-                {paragraphs(f.description ?? `${f.name} is a registered constituent fellowship of the JCCF FUTA Household.`).map((t, i) => <p key={i}>{t}</p>)}
+                {paragraphs(f.description ?? `${f.name} is one of the registered fellowships in the JCCF FUTA Household.`).map((t, i) => <p key={i}>{t}</p>)}
               </div>
               {f.placeholder && SHOW_SAMPLES && (
                 <p className="mt-4 flex max-w-prose items-start gap-2 rounded-md bg-tertiary-container p-4 text-body-lg text-on-tertiary-container">
-                  <Icon name="info" size={20} className="mt-px" /> Meeting days, time and venue shown here are not yet confirmed by the fellowship. Please check with them before you visit.
+                  <Icon name="info" size={20} className="mt-px" /> The fellowship hasn’t confirmed these days, times and venue yet. Check with them before you go.
                 </p>
               )}
             </div>
             {f.history && (
               <div data-reveal="up">
-                <h2 className="type-headline text-headline-md">Brief history</h2>
+                <h2 className="type-headline text-headline-md">Our story</h2>
                 <div className="mt-4 flex max-w-prose flex-col gap-4 text-body-lg text-on-surface-variant">
                   {paragraphs(f.history).map((t, i) => <p key={i}>{t}</p>)}
                 </div>
@@ -190,7 +190,7 @@ export default async function FellowshipPage({ params }: { params: Promise<{ slu
                   )}
                 </div>
               )}
-              {!wa && !f.phone && !f.email && <p className="text-body-sm text-on-surface-variant">Contact details coming soon.</p>}
+              {!wa && !f.phone && !f.email && <p className="text-body-sm text-on-surface-variant">We’ll add their contact details soon.</p>}
             </div>
           </aside>
         </div>

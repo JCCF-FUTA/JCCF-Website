@@ -17,7 +17,7 @@ export default async function PastProgrammesPage() {
   const programmes = (await getPastProgrammes()).filter(showsOnPast);
   return (
     <>
-      <PageHero crumb="Past programmes" compact title="Past programmes" intro="Recaps, recordings, sermons and photos from Household programmes, newest first." />
+      <PageHero crumb="Past programmes" compact title="Past programmes" intro="Catch up on what you missed: recaps, recordings, sermons and photos, newest first." />
       <section className="section">
         <div className="container-page">
           {/* The series filter reads the URL, so it loads in the browser; the server sends every year without it. */}

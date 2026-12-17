@@ -113,7 +113,7 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
               <section aria-labelledby="soon-title" className="flex flex-col gap-4 border-t border-outline-variant pt-8">
                 <div className="flex flex-col gap-1">
                   <h2 id="soon-title" className="text-title-lg font-semibold">Usually opens soon</h2>
-                  <p className="text-body-lg text-on-surface-variant">Not open yet. These come back every year around this time; get ready and watch the official site.</p>
+                  <p className="text-body-lg text-on-surface-variant">Not open yet. These come back around this time every year, so get your papers ready and keep an eye on the official site.</p>
                 </div>
                 <ul className="flex flex-col divide-y divide-outline-variant">
                   {soon.map((w) => (

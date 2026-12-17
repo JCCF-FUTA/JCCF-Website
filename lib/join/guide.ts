@@ -126,7 +126,7 @@ export const JOIN_GUIDE_SEED: JoinGuide = {
       _key: 'step-decision',
       title: 'Decision by the Committee of Presidents',
       illustration: 'stamp',
-      body: [para('The registration committee presents its report to the JCCFCOP, which approves or declines your fellowship and formally tells you the Household’s decision.')],
+      body: [para('The registration committee reports to the JCCFCOP, who approve or decline your fellowship. Then we write to tell you the Household’s decision.')],
     },
     {
       _key: 'step-commit',
@@ -137,7 +137,7 @@ export const JOIN_GUIDE_SEED: JoinGuide = {
         bullet('Your president, pastor or coordinator attending every meeting of the JCCFCOP (heads of Christian groups attend the meetings of group leaders the JCCFCOP calls).'),
         bullet('Sending notice at least 24 hours ahead when your head can’t attend. With the Household President’s approval, your vice president stands in, or your general secretary if neither can.'),
         bullet('Encouraging all your members to take part in every Household programme.'),
-        bullet('Holding no fellowship meeting during Household programmes: for combined programmes, suspending your own activities and making people and resources available as the JCCFCOP asks.'),
+        bullet('Not holding your own meetings during Household programmes. For combined programmes, you set your own activities aside and help with people and resources when the JCCFCOP asks.'),
         bullet('Planning your own programmes around the Household calendar.'),
         bullet('Abiding by the Household constitution, and renewing your registration every tenure of the Household Executive.'),
       ],
@@ -162,7 +162,7 @@ export const JOIN_GUIDE_SEED: JoinGuide = {
     {
       _key: 'faq-identity',
       question: 'Does our fellowship stop being itself?',
-      answer: 'No. The Household’s emphasis is not merging fellowships into one, but oneness of purpose. Your fellowship keeps its own meetings, suspends them only during Household programmes, and follows the Household constitution on Household matters.',
+      answer: 'No. We don’t merge fellowships into one: what we share is one purpose. Your fellowship keeps its own meetings, sets them aside only during Household programmes, and follows the Household’s constitution on Household matters.',
     },
     {
       _key: 'faq-renew',

@@ -58,7 +58,7 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
           <div className="flex flex-col gap-12 expanded:col-span-8">
             <div>
               <h2 className="type-headline mb-6 text-headline-md">{p.recap?.length ? 'What happened' : 'About this programme'}</h2>
-              {p.recap?.length ? <RichText value={p.recap} /> : p.body?.length ? <RichText value={p.body} /> : <p className="prose-jccf text-on-surface-variant">{p.summary ?? 'The recap is on its way.'}</p>}
+              {p.recap?.length ? <RichText value={p.recap} /> : p.body?.length ? <RichText value={p.body} /> : <p className="prose-jccf text-on-surface-variant">{p.summary ?? 'We’re still writing up what happened. Check back soon.'}</p>}
             </div>
 
             {recordingId && (
@@ -111,7 +111,7 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
             {/* Notify me: the site's sign-up, tagged with the series, Turnstile included. */}
             <div className="flex flex-col gap-4 rounded-2xl bg-surface-container p-6 expanded:sticky expanded:top-24">
               <h2 className="text-title-lg font-semibold">Notify me about the next {series === 'other' ? 'programme' : s.full}</h2>
-              <p className="text-body-md text-on-surface-variant">Programme reminders, news and the occasional devotional, straight to your inbox. Unsubscribe any time.</p>
+              <p className="text-body-md text-on-surface-variant">We’ll email you before it starts, with news and the odd devotional. Unsubscribe any time.</p>
               <NewsletterForm source={`next-${series}`} stacked />
             </div>
           </aside>

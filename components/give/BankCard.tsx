@@ -41,9 +41,10 @@ export function BankCard({ give, headingLevel: H = 'h2', className }: { give: Gi
         </p>
       )}
 
-      <p className="border-t border-outline-variant pt-5 text-body-md text-on-surface-variant">
-        In the narration, write your name and what the gift is for, for example “Offering” or “Partnership”.
-      </p>
+      <div className="flex flex-col gap-2 border-t border-outline-variant pt-5 text-body-md text-on-surface-variant">
+        {give.accountName && <p>Before you send, check the account name reads exactly <strong className="text-on-surface">{give.accountName}</strong>.</p>}
+        <p>In the narration, write your name and what the gift is for, for example “Offering” or “Partnership”.</p>
+      </div>
     </div>
   );
 }

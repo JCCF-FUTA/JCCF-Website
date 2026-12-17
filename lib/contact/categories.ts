@@ -8,11 +8,11 @@
  * and the message is read only in the backoffice.
  */
 export const CATEGORIES = [
-  { id: 'general', label: 'General inquiry', inboxes: ['info'], private: false },
+  { id: 'general', label: 'A general question', inboxes: ['info'], private: false },
   { id: 'programmes', label: 'Programmes', inboxes: ['pro', 'info'], private: false },
-  { id: 'collaborations', label: 'Collaborations & partnerships', inboxes: ['pro', 'info'], private: false },
-  { id: 'report', label: 'Report an event or occurrence', inboxes: ['info'], private: true },
-  { id: 'counselling', label: 'Counselling & guidance', inboxes: ['info'], private: true },
+  { id: 'collaborations', label: 'Partnering with us', inboxes: ['pro', 'info'], private: false },
+  { id: 'report', label: 'Report something that happened', inboxes: ['info'], private: true },
+  { id: 'counselling', label: 'Counselling and guidance', inboxes: ['info'], private: true },
   { id: 'others', label: 'Others', inboxes: ['info'], private: false },
 ] as const;
 

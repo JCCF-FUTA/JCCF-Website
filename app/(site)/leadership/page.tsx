@@ -11,7 +11,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Leadership',
-  description: 'The current Household Executive of JCCF FUTA, the unit assistants, and the staff advisers and patrons.',
+  description: 'Meet the people leading JCCF FUTA this session: the Household Executive, the unit assistants, and our staff advisers and patrons.',
 };
 
 /**
@@ -22,14 +22,15 @@ export const metadata: Metadata = {
 export default async function LeadershipPage() {
   const [{ session, executives, assistants }, leaders] = await Promise.all([getCurrentLeadership(), getLeaders()]);
   const advisers = leaders.filter((l) => l.group === 'adviser');
-  const eyebrow = session ? [`${ordinal(session.generation_number)} generation`, session.label].filter(Boolean).join(' · ') : undefined;
+  // "The 29th generation (2026/2027 session)": the number comes from the sessions table, never from the years.
+  const eyebrow = session ? `The ${ordinal(session.generation_number)} generation${session.label ? ` (${session.label} session)` : ''}` : undefined;
 
   return (
     <>
       <PageHero
         crumb="Leadership"
         title="Leadership"
-        intro="The Household Executive is chosen prayerfully each session from final-year students of FUTA, nominated by their fellowships and approved by the Committee of Presidents."
+        intro="Each session, we prayerfully choose the Household Executive from final-year students. Their fellowships put them forward and the Committee of Presidents approves them."
       />
 
       <section id="current" aria-labelledby="current-title" className="section scroll-mt-24">
@@ -47,8 +48,8 @@ export default async function LeadershipPage() {
           ) : (
             <p className="max-w-prose rounded-xl border border-dashed border-outline-variant p-6 text-body-lg text-on-surface-variant">
               {session
-                ? `The officers of the ${ordinal(session.generation_number)} generation will be listed here once their names are added.`
-                : 'The current Household Executive will be listed here with their offices, fellowships and photos once the names are confirmed.'}
+                ? `We’ll list the officers of the ${ordinal(session.generation_number)} generation here as soon as their names are in.`
+                : 'We’ll list this session’s Household Executive here, with their offices, fellowships and photos, as soon as the names are confirmed.'}
             </p>
           )}
         </div>
@@ -74,7 +75,7 @@ export default async function LeadershipPage() {
       {advisers.length > 0 && (
         <section aria-labelledby="advisers-title" className="section">
           <div className="container-page">
-            <SectionHeader id="advisers-title" title="Staff advisers and patrons" lead="Born-again members of staff who guide the Household and stand with it before the University." />
+            <SectionHeader id="advisers-title" title="Staff advisers and patrons" lead="Born-again members of staff who guide us and stand with us before the University." />
             <ul data-reveal-stagger className="grid gap-4 medium:grid-cols-2 expanded:grid-cols-3">
               {advisers.map((a) => (
                 <li key={a.name} className="flex items-center gap-4 rounded-xl border border-outline-variant bg-surface-container-lowest p-5">

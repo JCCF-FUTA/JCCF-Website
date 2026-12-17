@@ -49,7 +49,7 @@ export function StartHere({ fellowshipCount, photo, sermonPhoto, sermon }: {
         </Link>
         <Link href="/give" className="group flex flex-col justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-6 transition-colors hover:bg-surface-container-low">
           <h3 className="text-title-lg font-semibold">Give to the Household</h3>
-          <p className="text-body-lg text-on-surface-variant">Offerings and partnership pay for combined programmes, student welfare and outreach.</p>
+          <p className="text-body-lg text-on-surface-variant">Your giving pays for combined programmes, care for students and outreach.</p>
           <span className="inline-flex items-center gap-1 text-label-lg font-semibold text-primary">
             Give by bank transfer <Icon name="arrow_forward" size={20} className="transition-transform duration-300 group-hover:translate-x-1" />
           </span>

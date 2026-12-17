@@ -28,7 +28,7 @@ export function useSubmit<T extends Record<string, unknown>>(url: string) {
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; fields?: Record<string, string> };
       if (!res.ok || !data.ok) {
         setFieldErrors(data.fields ?? {});
-        setError(data.error ?? 'Something went wrong. Please try again.');
+        setError(data.error ?? 'We couldn’t send that. Please try again.');
         setState('error');
         setResetKey((k) => k + 1);
         return null;

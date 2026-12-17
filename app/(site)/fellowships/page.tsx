@@ -10,7 +10,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Find a fellowship',
-  description: 'Every registered Protestant fellowship and Christian group at FUTA. Search by name and visit one this week.',
+  description: 'Every registered Protestant fellowship and Christian group at FUTA, with when and where they meet. Find one and visit this week.',
 };
 
 export default async function FellowshipsPage() {

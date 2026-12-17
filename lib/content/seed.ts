@@ -57,13 +57,13 @@ export const VISION = {
 };
 
 export const MISSION: { title: string; text: string; icon: string }[] = [
-  { title: 'Unity', text: 'Fostering unity among Christian fellowships and groups on campus.', icon: 'groups' },
+  { title: 'Unity', text: 'Building unity between the Christian fellowships and groups on campus.', icon: 'groups' },
   { title: 'Harmony', text: 'Harmonising programmes, times and venues so fellowships never clash.', icon: 'calendar_month' },
-  { title: 'Edification', text: 'Organising Household programmes that build up every believer.', icon: 'menu_book' },
-  { title: 'Bridge', text: 'Linking the University authority and the registered fellowships.', icon: 'account_balance' },
-  { title: 'Sound doctrine', text: 'Guarding the campus against strange doctrines.', icon: 'verified' },
+  { title: 'Edification', text: 'Running Household programmes that build up every believer.', icon: 'menu_book' },
+  { title: 'Bridge', text: 'Linking the registered fellowships with the University’s management.', icon: 'account_balance' },
+  { title: 'Sound doctrine', text: 'Guarding the campus against false teaching.', icon: 'verified' },
   { title: 'Wellbeing', text: 'Caring for the total wellbeing of Christians on campus.', icon: 'favorite' },
-  { title: 'Guidance', text: 'Serving as a spiritual guide upon the land.', icon: 'explore' },
+  { title: 'Guidance', text: 'Being a spiritual guide to the land.', icon: 'explore' },
 ];
 
 export const DOCTRINE: string[] = [
@@ -104,7 +104,7 @@ export const HISTORY: { period: string; title: string; text: string }[] = [
   {
     period: '1997/98',
     title: 'Constitution and registration',
-    text: 'A seven-member executive completed the constitution and formally registered the Joint Christian Campus Fellowship with FUTA management.',
+    text: 'A seven-member executive finished the constitution and registered the Joint Christian Campus Fellowship with FUTA management.',
   },
   {
     period: '2024',
@@ -114,7 +114,7 @@ export const HISTORY: { period: string; title: string; text: string }[] = [
   {
     period: 'Today',
     title: 'One Household',
-    text: 'The constitution puts it this way: our emphasis is oneness of purpose, pressing towards the mark of growing into the measure of the stature of the fullness of Christ.',
+    text: 'We don’t merge fellowships into one. What we share is one purpose: to grow up together into the fullness of Christ.',
   },
 ];
 
@@ -169,7 +169,7 @@ export const FELLOWSHIPS: Fellowship[] = REGISTERED.map(([name, shortName], i) =
   name,
   shortName,
   type: 'fellowship',
-  description: `${name} (${shortName}) is a registered constituent fellowship of the JCCF FUTA Household.`,
+  description: `${name} (${shortName}) is one of the registered fellowships in the JCCF FUTA Household.`,
   meetings: [
     { day: 'Sunday', time: i % 2 ? '9:00 AM' : '8:00 AM', label: 'Service' },
     { day: WEEKDAYS[i % WEEKDAYS.length], time: '6:00 PM', label: 'Bible Study' },
@@ -184,7 +184,7 @@ export const FELLOWSHIPS: Fellowship[] = REGISTERED.map(([name, shortName], i) =
 
 const FUTA_PRAYS = 'The Household prays together for the Federal University of Technology, Akure: its students, staff and management.';
 const PULPIT_ROTATION =
-  'Presidents of registered fellowships are assigned by the Household Executive to join and minister in other fellowships for the day. It builds love and unity among the fellowships on campus (constitution: “Change of Pulpit”).';
+  'For one day, the presidents of our fellowships swap pulpits: the Household Executive sends each one to minister in another fellowship. It builds love and unity between the fellowships on campus.';
 
 /** One calendar entry (date only; all-day in Africa/Lagos). */
 function cal(slug: string, title: string, kind: string, startDate: string, endDate: string | undefined, summary: string, featured = false): Programme[] {
@@ -206,7 +206,7 @@ export const PROGRAMMES: Programme[] = [
   // The calendar gives dates only, so these are all-day: no times or venues until the executive announces them.
   // COP meeting dates are internal and deliberately not listed.
   ...cal('jccf-cop-retreat-2026', 'JCCF COP Retreat', 'COP Retreat', '2026-10-17', undefined,
-    'A retreat for the JCCF Committee of Presidents (JCCFCOP): the Household Executive and the presidents of the constituent fellowships.'),
+    'A retreat for the JCCF Committee of Presidents (JCCFCOP): the Household Executive and the presidents of our fellowships.'),
   ...cal('futa-prays-nov-2026', 'FUTA Prays: November 2026', 'FUTA Prays', '2026-11-02', undefined, FUTA_PRAYS),
   ...cal('workers-retreat-2026', 'JCCF Workers’ Retreat', 'Workers’ Retreat', '2026-11-14', undefined,
     'A retreat for the workers of the Household and its units.'),
@@ -236,7 +236,7 @@ export const PROGRAMMES: Programme[] = [
   },
   ...cal('pulpit-rotation-dec-2026', 'JCCF Pulpit Rotation', 'Pulpit Rotation', '2026-12-13', undefined, PULPIT_ROTATION),
   ...cal('prayer-and-prophetic-week-2027', 'Prayer and Prophetic Week 2027', 'Prayer and Prophetic Week', '2027-01-25', '2027-01-31',
-    'Seven days of prayer as one Household, the week of prayers set by the JCCF constitution.', true),
+    'Seven days of prayer together as one Household.', true),
   ...cal('futa-prays-feb-2027', 'FUTA Prays: February 2027', 'FUTA Prays', '2027-02-01', undefined, FUTA_PRAYS),
   ...cal('pulpit-rotation-apr-2027', 'JCCF Pulpit Rotation', 'Pulpit Rotation', '2027-04-25', undefined, PULPIT_ROTATION),
   ...cal('futa-prays-may-2027', 'FUTA Prays: May 2027', 'FUTA Prays', '2027-05-03', undefined, FUTA_PRAYS),
@@ -413,7 +413,8 @@ export const SITE_SETTINGS: SiteSettings = {
     whatsapp: 'https://whatsapp.com/channel/0029Vay9yRR3wtb1yrhKOh3w',
   },
   stats: [
-    { value: 30, label: 'years as one Household', note: 'Started as a joint prayer gathering in 1996/97' },
+    // Years since the 1996/97 session (1996 → this year). Not a generation count: generations come from the sessions table.
+    { value: new Date().getFullYear() - 1996, label: 'years as one Household', note: 'Praying together since the 1996/97 session' },
     // Replaced on the page by the live count (getFellowshipCount)
     { value: FELLOWSHIP_COUNT_FALLBACK, label: 'registered fellowships and Christian groups', note: 'Every Protestant fellowship and Christian group at FUTA' },
     { value: UNITS.length, label: 'Household units', note: 'Choir, Drama, Publicity, Ushering and Organizing' },

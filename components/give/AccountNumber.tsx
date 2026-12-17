@@ -32,7 +32,7 @@ export function AccountNumber({ number, tone = 'light', className }: { number: s
     <div className={cn('flex flex-wrap items-center gap-x-5 gap-y-3', className)}>
       <span ref={ref} className="font-display text-display-sm leading-none tracking-wide tabular-nums select-all">{number}</span>
       <Button variant="tonal" tone={tone} icon="content_copy" onClick={copy}>
-        Copy<span className="sr-only"> account number</span>
+        Copy account number
       </Button>
     </div>
   );

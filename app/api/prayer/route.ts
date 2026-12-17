@@ -8,7 +8,7 @@ import { notifyStaff } from '@/lib/email';
  */
 export async function POST(req: Request) {
   const body = await readJson(req);
-  if (!body) return fail('Invalid request.');
+  if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
   const request = str(body.request, 2000);
   const contact = str(body.contact, 254);
   if (request.length < 3) return fail('Please write your prayer request.', 400, { request: 'Please write your prayer request.' });

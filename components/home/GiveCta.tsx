@@ -17,7 +17,7 @@ export function GiveCta({ image, give }: { image: Img; give: GiveSettings }) {
       <div className="container-page flex min-h-[420px] flex-col items-start justify-center gap-5 py-16 expanded:min-h-[480px]">
         <h2 id="home-give-title" className="type-display max-w-[18ch] text-display-md text-white">Support the work of the Household</h2>
         <p className="max-w-[48ch] text-body-lg text-white">
-          Your offering and partnership pay for combined programmes, the welfare of students and outreach on campus. Give by bank transfer to the Household’s account.
+          Your giving pays for our combined programmes, care for students and outreach on campus. Give by bank transfer to the Household’s account.
         </p>
         {give.accountNumber && (
           <div className="mt-2 flex flex-col gap-2">

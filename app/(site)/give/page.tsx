@@ -10,7 +10,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Give',
-  description: 'Give to the JCCF FUTA Household by bank transfer to the official Joint Christian Campus Fellowship account.',
+  description: 'Support the JCCF FUTA Household by bank transfer to our official account. Your giving pays for combined programmes, care for students and outreach.',
 };
 
 /** Give. Purpose: send a gift to the official account. Bank transfer only (Dec 2026). */
@@ -26,11 +26,12 @@ export default async function GivePage() {
 
           <div className="expanded:col-span-5">
             <h2 id="where-title" className="text-title-lg font-semibold">Where your giving goes</h2>
+            <p className="mt-2 text-body-lg text-on-surface-variant">Every gift, big or small, keeps the Household going. Here’s what it pays for.</p>
             <Reveal as="dl" variant="stagger" aria-labelledby="where-title" className="mt-4 divide-y divide-outline-variant border-y border-outline-variant">
               {[
-                { title: 'Household programmes', text: 'Combined services, the Prayer and Prophetic Week and Teaching Week: venues, sound, publicity and guest ministers.' },
-                { title: 'Welfare', text: 'Care for Christians on campus, including the academic, social and spiritual needs of students (constitution, Article 2).' },
-                { title: 'Outreach', text: 'Evangelism on campus and beyond, and support for the units that serve every programme.' },
+                { title: 'Household programmes', text: 'Combined services, Prayer and Prophetic Week and Teaching Week: the venues, sound, publicity and guest ministers.' },
+                { title: 'Caring for students', text: 'Helping Christians on campus with their studies, their wellbeing and their walk with God.' },
+                { title: 'Outreach', text: 'Sharing the gospel on campus and beyond, and supporting the units that serve at every programme.' },
               ].map((t) => (
                 <div key={t.title} className="flex flex-col gap-1 py-5">
                   <dt className="text-title-md font-semibold">{t.title}</dt>
@@ -50,10 +51,10 @@ export default async function GivePage() {
           <div className="expanded:col-span-8">
             <Accordion
               items={[
-                { q: 'What should I write in the narration?', a: 'Your name and what the gift is for, for example “Offering”, “Partnership” or the name of a programme. It helps the Financial Secretary/Treasurer record your gift correctly.' },
+                { q: 'What should I write in the narration?', a: 'Your name and what the gift is for, for example “Offering”, “Partnership” or the name of a programme. It helps our Financial Secretary/Treasurer record your gift.' },
                 { q: 'Can I give towards a specific programme?', a: 'Yes. Write the programme’s name in the narration, for example “Prayer and Prophetic Week”.' },
-                { q: 'Which account should I use?', a: 'Only the account on this page. If anyone asks you to pay into a different account in JCCF’s name, check with the Household through the contact page first.' },
-                { q: 'What if I made a mistake?', a: 'Contact the Household through the contact page with the date, the amount and the name on your account. The Financial Secretary/Treasurer will help with refunds where appropriate.' },
+                { q: 'Which account should I use?', a: 'Only the account on this page. If anyone asks you to pay into a different account in JCCF’s name, check with us through the contact page first.' },
+                { q: 'What if I made a mistake?', a: 'Tell us through the contact page, with the date, the amount and the name on your account. Our Financial Secretary/Treasurer will help put it right.' },
               ]}
             />
           </div>
