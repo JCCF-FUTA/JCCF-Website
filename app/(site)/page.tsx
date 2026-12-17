@@ -34,6 +34,9 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: { absolute: SITE.title },
   alternates: { canonical: '/' },
+  // og:url, in the same form as the canonical and the JSON-LD: https://www.jccffuta.org, no trailing slash.
+  // (A page's openGraph replaces the layout's, so the shared fields are repeated.)
+  openGraph: { type: 'website', siteName: SITE.name, locale: 'en_NG', title: SITE.title, description: SITE.description, url: SITE.url },
 };
 
 /**
@@ -71,17 +74,17 @@ export default async function HomePage() {
       '@type': 'WebSite',
       name: SITE.name,
       alternateName: ['Joint Christian Campus Fellowship, FUTA', 'JCCF'],
-      url: `${SITE.url}/`,
+      url: SITE.url,
     },
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: 'Joint Christian Campus Fellowship, FUTA',
       alternateName: SITE.name,
-      url: `${SITE.url}/`,
+      url: SITE.url,
       logo: `${SITE.url}/icon-512.png`,
       slogan: SITE.motto,
-      foundingDate: '1997',
+      foundingDate: '1996', // founded in the 1996/97 academic session
       sameAs: [socials.instagram, socials.facebook, socials.youtube, socials.telegram].filter(Boolean),
       parentOrganization: { '@type': 'CollegeOrUniversity', name: SITE.institution },
     },
@@ -133,7 +136,7 @@ export default async function HomePage() {
             <SectionHeader
               id="next-title"
               title="Upcoming programmes"
-              lead="During Household programmes every fellowship suspends its own meetings and the whole Household meets together."
+              lead="When the Household meets, every fellowship sets its own meeting aside and we all come together."
               action={<LinkButton href="/programmes" variant="outlined" trailingIcon="arrow_forward">All programmes</LinkButton>}
             />
             {featured && <FeaturedProgramme p={featured} now={now} backdrop={{ ...PHOTOS.programmes, alt: '' }} />}
@@ -150,7 +153,7 @@ export default async function HomePage() {
         image={{ ...PHOTOS.history, alt: '' }}
         title="One Lord, one faith, one baptism"
         cite="Ephesians 4:5"
-        body="At combined programmes every constituent fellowship sets aside its own meeting, and the whole Household worships together."
+        body="At combined programmes, every fellowship sets its own meeting aside and we worship together as one Household."
         action={<LinkButton href="/about" tone="stage" variant="filled-inverse" trailingIcon="arrow_forward">Read our history</LinkButton>}
       />
 
@@ -163,7 +166,7 @@ export default async function HomePage() {
             <SectionHeader
               id="sermons-title"
               title="Latest sermons"
-              lead={<>From the JCCF FUTA YouTube channel. A video loads only when you tap play, to save data. <a href={youtubeUrls.subscribe} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">Subscribe on YouTube</a> to know when we go live.</>}
+              lead={<>From our YouTube channel. Videos load only when you tap play, so they don’t use up your data. <a href={youtubeUrls.subscribe} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">Subscribe on YouTube</a> to hear when we go live.</>}
               action={<LinkButton href="/media" variant="outlined" trailingIcon="arrow_forward">All sermons</LinkButton>}
             />
             <Carousel label="Latest sermons" autoPlay={3500} trackClassName="auto-cols-[85%] medium:auto-cols-[calc((100%-24px)/2)] expanded:auto-cols-[calc((100%-48px)/3)]">

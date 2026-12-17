@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 };
 
 /** Change this date whenever the terms change. */
-const UPDATED = '14 December 2026';
-const EMAIL = 'info@jccffuta.org';
+const UPDATED = '17 December 2026';
+const EMAIL = 'futajccf@gmail.com';
 const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 
 const sections: LegalSection[] = [
@@ -53,6 +53,15 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'opportunities',
+    title: 'Scholarships and other opportunities',
+    body: (
+      <p>
+        The <Link href="/scholarships">Scholarships</Link> page lists opportunities run by other organisations, not by JCCF FUTA. We check each one and link to the sponsor’s own site, but we can’t promise that a listing is complete, still open or right for you. Sponsors can change their rules, dates and amounts at any time, so always check the sponsor’s own page before you apply. Genuine scholarships never ask you to pay to apply.
+      </p>
+    ),
+  },
+  {
     id: 'other-sites',
     title: 'Links to other sites',
     body: <p>The site links to and embeds other services, such as YouTube and Telegram. Their own terms apply there, and we aren’t responsible for their content.</p>,
@@ -68,6 +77,7 @@ const summary = [
   'The site is run by JCCF, FUTA, for information and fellowship.',
   'Use the forms honestly; we may remove abusive submissions.',
   'Giving is voluntary, by bank transfer to the account on the Give page only.',
+  'Scholarships and opportunities are run by other organisations: always check the sponsor’s own page before you apply.',
   'Sermons, photos and writing belong to JCCF FUTA or their authors: share links freely, ask before reusing.',
   <>Questions: email <Mail />.</>,
 ];

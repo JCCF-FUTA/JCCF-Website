@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +14,7 @@ import { useSubmit } from '@/components/forms/useSubmit';
  * backoffice are still used. `compact` keeps the field and button on one line from medium widths. `stacked`: one above the other at
  * every width (narrow side panels). `deep` is the site-wide band: light text on the deep red card.
  */
-export function NewsletterForm({ source, compact, stacked, tone = 'light', endpoint = '/api/newsletter', submitLabel = 'Subscribe', success = 'You’re in. Watch your inbox for programme dates and devotionals.' }: {
+export function NewsletterForm({ source, compact, stacked, tone = 'light', endpoint = '/api/newsletter', submitLabel = 'Join the newsletter', success = 'You’re in. Watch your inbox for programme dates and devotionals.' }: {
   source: string; compact?: boolean; stacked?: boolean; tone?: 'light' | 'stage' | 'deep';
   /** The scholarships sign-up posts to /api/scholarships/subscribe with the same form. */
   endpoint?: string; submitLabel?: string; success?: string;
@@ -83,6 +84,9 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light', endpo
         )}
       </div>
       <Turnstile action="newsletter" onToken={setToken} resetKey={resetKey} />
+      <p className={cn('mt-3 px-5 text-body-sm', labelTone)}>
+        We only use your email to send you these emails. <Link href="/privacy" className="font-semibold underline underline-offset-2">Privacy policy</Link>
+      </p>
       {error && (
         <p id={`nl-${source}-err`} role="alert" className={cn('mt-2 px-5 text-body-sm', tone === 'stage' && 'text-stage-accent-text', tone === 'deep' && 'font-semibold text-primary-container', tone === 'light' && 'text-error')}>
           {error}

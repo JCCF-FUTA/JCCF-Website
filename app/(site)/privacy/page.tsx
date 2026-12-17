@@ -5,13 +5,13 @@ import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'What JCCF FUTA collects on jccffuta.org, including from “Sign in with Google”, why, who processes it, how long it is kept, and your rights.',
+  description: 'What JCCF FUTA collects on jccffuta.org, including from “Sign in with Google”, why we collect it, who helps us process it, how long we keep it, and how to have it deleted.',
   alternates: { canonical: `${SITE.url}/privacy` },
 };
 
 /** Change this date whenever the policy changes. */
-const UPDATED = '15 December 2026';
-const EMAIL = 'info@jccffuta.org';
+const UPDATED = '17 December 2026';
+const EMAIL = 'futajccf@gmail.com';
 
 const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
           This website, www.jccffuta.org, is run by the Joint Christian Campus Fellowship (JCCF), Federal University of Technology, Akure (FUTA), Ondo State, Nigeria. JCCF is the Household of the Christian fellowships on the FUTA campus. In this policy, “we” and “us” mean JCCF FUTA.
         </p>
         <p>
-          For anything about your information, email <Mail />. This policy explains what we collect, why, who helps us process it, how long we keep it, and what you can ask us to do.
+          For anything about your information, email us at <Mail />. This page explains, in plain words, what we collect, why, who helps us look after it, how long we keep it, and what you can ask us to do.
         </p>
       </>
     ),
@@ -63,6 +63,7 @@ const sections: LegalSection[] = [
           <li>We don’t read your Gmail, Google Drive, Calendar, Contacts or any other Google data. We don’t have permission to.</li>
           <li>We don’t sell it, and we don’t use it for advertising.</li>
           <li>We don’t share it with anyone, except Supabase, the service that runs our sign-in.</li>
+          <li>We don’t use it, or anything else from Google, to train AI or machine-learning models.</li>
         </ul>
         <h3>Storage and how long we keep it</h3>
         <p>
@@ -90,7 +91,7 @@ const sections: LegalSection[] = [
           If you ask for new scholarships every Monday on the <Link href="/scholarships">Scholarships</Link> page, we keep your email address and that you asked for them, and send one email confirming it. You get the Monday email only, not the newsletter, unless you sign up for that too. Turn it off with the link in any email.
         </p>
         <p>
-          To find opportunities, our server reads public scholarship pages and feeds the executives have chosen, once a day, as “JCCF-FUTA-ScholarshipBot”, and follows each site’s robots.txt. It keeps only a title, a link and a short note for the executives. Nothing is published until an executive checks it and writes a summary in our own words.
+          To find opportunities, our server reads public scholarship pages and feeds the executives have chosen, once a day, as “JCCF-FUTA-ScholarshipBot”. It also checks sponsors’ own pages to see whether applications are open, as “JCCFFUTA-OpportunityWatch”. Both follow each site’s robots.txt and keep only a title, a link and a short note for the executives. Nothing is published until an executive checks it and writes a summary in our own words.
         </p>
         <h3>Contact form</h3>
         <p>
@@ -222,7 +223,7 @@ const sections: LegalSection[] = [
 
 const summary = [
   'Members of the public never need an account. Only JCCF executives sign in, with Google, to manage the site.',
-  'From Google we get your name, email address and profile picture, only to check that you’re an authorised executive. We never read your Gmail, Drive or other Google data.',
+  'From Google we get an executive’s name, email address and profile picture, only to check they’re allowed into the backoffice and to show who’s signed in. We never read Gmail, Drive or any other Google data, and never use it for ads or to train AI.',
   'What you send through the forms is read only by the JCCF executives. Prayer requests and counselling messages are never put in an email.',
   'No analytics, no advertising, and no cookies for public visitors. We never sell your information.',
   <>You can ask to see, correct or delete your information at any time: email <Mail />.</>,
