@@ -9,7 +9,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { bulkReject, setWatch, applyFoundDeadline, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveStarterPdf, saveWatch, setSourceActive } from './actions';
+import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveStarterPdf, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
 
@@ -30,7 +30,7 @@ const TABS = [
   { key: 'add', label: 'Add manually' }, { key: 'sources', label: 'Sources' }, { key: 'watchlist', label: 'Watchlist' },
 ] as const;
 const SAVED: Record<string, string> = {
-  'deadline-used': 'Deadline changed to the date the watcher found.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
+  'deadline-used': 'Deadline changed to the date the watcher found.', 'opps-imported': 'Opportunities file imported. New ones are drafts: nothing went live.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
   approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
   removed: 'Removed.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
   'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
@@ -180,7 +180,18 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
               <span className="text-body-md text-on-surface-variant">{all.length} of {opps.length}{drafts ? ` · ${drafts} imported drafts` : ''}</span>
             </div>
           </form>
-          {!watchReady && <Notice tone="warn" title="The watcher isn’t set up yet">Run <code>supabase/migrations/0015_opportunity_watch.sql</code>, then import the seed file (<code>npx tsx scripts/import-opportunities.ts --apply</code>).</Notice>}
+          {!watchReady && <Notice tone="warn" title="The watcher isn’t set up yet">Run <code>supabase/migrations/0015_opportunity_watch.sql</code> in the Supabase SQL editor, then import the opportunities file below.</Notice>}
+          <details className="rounded-2xl border border-outline-variant bg-surface p-4" open={!opps.length}>
+            <summary className="cursor-pointer text-title-sm font-semibold">Import opportunities (CSV)</summary>
+            <p className="mt-2 text-body-md text-on-surface-variant">
+              The opportunities file, with the columns type, title, sponsor, official_link, reference_link, deadline, rolling, opens_on, usual_window, levels, field_of_study, min_cgpa, amount, summary, eligibility_notes, open_to_futa, status_15_dec_2026, checked.
+              Everything new goes in as a draft. Rows already here are matched by type and title, so importing the same file again changes nothing; published ones are never touched.
+            </p>
+            <form action={importOpportunities} className="mt-3 flex flex-col gap-3 medium:flex-row medium:items-end">
+              <Field label="CSV file"><input type="file" name="file" accept=".csv,text/csv" required className={fieldClass} /></Field>
+              <AdminButton icon="upload" variant="outlined" disabled={!watchReady}>Import</AdminButton>
+            </form>
+          </details>
           {!all.length ? <Empty>Nothing matches. Clear the filters, or import the seed file.</Empty> : (
             <div className="overflow-x-auto rounded-2xl border border-outline-variant bg-surface">
               <table className="w-full min-w-[60rem] text-left text-body-md">

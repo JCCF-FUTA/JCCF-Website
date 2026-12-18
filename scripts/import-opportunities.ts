@@ -3,7 +3,8 @@
  * npx tsx scripts/import-opportunities.ts --apply    → writes
  * Add --file=path/to.csv for another file (default: data/opportunities-seed.csv, else jccf-opportunities-seed.csv).
  *
- * Imports the opportunities seed file into public.opportunities (needs migration 0015):
+ * Imports the opportunities seed file into public.opportunities (needs migration 0015). The same rules as
+ * Backoffice → Scholarships → All opportunities → Import (lib/opportunities/import.ts):
  * - matched on type + title (any case), so running it twice changes nothing;
  * - every new row goes in as a DRAFT (status 'suggested'): nothing from the file is published;
  * - "open to FUTA: No" rows are reference only: hidden and never watched;
@@ -13,7 +14,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { parseSeed, SEED_FIELDS, seedChanges, seedKey } from '../lib/opportunities/seed';
+import { importSeed } from '../lib/opportunities/import';
+import { parseSeed } from '../lib/opportunities/seed';
 
 try { process.loadEnvFile('.env.local'); } catch { /* the variables may already be set */ }
 const apply = process.argv.includes('--apply');
@@ -31,40 +33,16 @@ for (const p of problems) console.log(`  ! ${p}`);
 // tsx runs this file as CommonJS (the package isn't "type": "module"), so no top-level await.
 async function main() {
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const full = await db.from('opportunities').select(`id, type, title, status, ${SEED_FIELDS.join(', ')}`).limit(5000);
-  let existing = full.data as Record<string, unknown>[] | null;
-  const ready = !full.error;
-  if (!ready) {
-    if (apply) { console.error(`[import] Run supabase/migrations/0015_opportunity_watch.sql first (${full.error!.message}).`); process.exit(1); }
-    console.log(`  (Migration 0015 isn’t in yet, so drafts already there can’t be compared: ${full.error!.message})`);
-    existing = ((await db.from('opportunities').select('id, type, title, status').limit(5000)).data ?? []) as Record<string, unknown>[];
+  const r = await importSeed(db, rows, { apply });
+  if (r.error) { console.error(`[import] ${r.error}`); process.exit(1); }
+  if (!r.ready) console.log('  (Migration 0015 isn’t in yet, so drafts already there can’t be compared.)');
+  for (const l of r.lines) {
+    console.log(l.action === 'update'
+      ? `  update  ${l.row.title} (${(l.changed ?? []).join(', ')})`
+      : `  insert  [${l.row.type}] ${l.row.title}${l.row.open_to_futa === 'No' ? '  (not open to FUTA: hidden, not watched)' : !l.row.official_url ? '  (needs a link: not watched yet)' : ''}`);
   }
-  const byKey = new Map((existing ?? []).map((e) => [seedKey(String(e.type), String(e.title)), e]));
-
-  const counts = { inserted: 0, updated: 0, skipped: 0 };
-  const why: Record<string, number> = {};
-  const skip = (reason: string) => { counts.skipped++; why[reason] = (why[reason] ?? 0) + 1; };
-  for (const row of rows) {
-    const was = byKey.get(seedKey(row.type, row.title));
-    if (was) {
-      if (was.status !== 'suggested') { skip(`already ${was.status === 'approved' ? 'published' : was.status} (left alone)`); continue; }
-      const changes = ready ? seedChanges(was, row) : {};
-      if (!Object.keys(changes).length) { skip('no change'); continue; }
-      if (apply) {
-        const { error } = await db.from('opportunities').update({ ...changes, updated_at: new Date().toISOString() }).eq('id', String(was.id));
-        if (error) { skip(`error: ${error.message}`); continue; }
-      }
-      counts.updated++;
-      console.log(`  update  ${row.title} (${Object.keys(changes).join(', ')})`);
-      continue;
-    }
-    if (apply) {
-      const { error } = await db.from('opportunities').insert({ ...row, status: 'suggested', found_at: new Date().toISOString() });
-      if (error) { skip(error.code === '23505' ? 'same link and title as another opportunity' : `error: ${error.message}`); continue; }
-    }
-    counts.inserted++;
-    console.log(`  insert  [${row.type}] ${row.title}${row.open_to_futa === 'No' ? '  (not open to FUTA: hidden, not watched)' : !row.official_url ? '  (needs a link: not watched yet)' : ''}`);
-  }
+  const counts = r;
+  const why = r.why;
   console.log(`[import] ${apply ? 'Done' : 'Would do'}: ${counts.inserted} inserted, ${counts.updated} updated, ${counts.skipped} skipped${Object.keys(why).length ? ` (${Object.entries(why).map(([k, v]) => `${v} ${k}`).join('; ')})` : ''}.`);
   if (!apply) console.log('[import] Dry run only. Run again with --apply to write. Everything goes in as a draft.');
 }

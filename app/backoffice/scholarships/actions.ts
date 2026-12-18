@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { lagosDayOf } from '@/lib/automations/dates';
 import { cloudinaryConfig, signParams } from '@/lib/cloudinary';
 import { checkOpportunity, formInput, manualKey, parseSourcesCsv, parseWatchlistCsv } from '@/lib/scholarships/admin';
+import { describeImport, importSeed, looksLikeOpportunities } from '@/lib/opportunities/import';
+import { parseSeed } from '@/lib/opportunities/seed';
 import { checkSources, type SourceReport } from '@/lib/scholarships/run';
 import { deriveAliases, parseLevels, parseOpeningMonths } from '@/lib/scholarships/watchlist';
 import { getAdmin } from '../guard';
@@ -125,7 +127,10 @@ export async function importSources(form: FormData) {
   const file = form.get('file');
   if (!(file instanceof File) || !file.size) return fail('sources', 'Choose a CSV file first.');
   if (file.size > 1_000_000) return fail('sources', 'That file is too big (1 MB at most).');
-  const { rows, errors } = parseSourcesCsv(await file.text());
+  const text = await file.text();
+  // The opportunities file has its own import, under All opportunities.
+  if (looksLikeOpportunities(text)) return fail('all', 'That’s the opportunities file, not a list of sources. Import it here, under “Import opportunities”.');
+  const { rows, errors } = parseSourcesCsv(text);
   if (!rows.length) return fail('sources', errors.join(' ') || 'No sources found in the file.');
   const { error } = await a.sb!.from('scholarship_sources').upsert(rows.map((r) => ({ ...r, updated_at: now() })), { onConflict: 'url' });
   if (error) return fail('sources', error.message);
@@ -247,4 +252,21 @@ export async function setWatch(form: FormData) {
   }).eq('id', id(form));
   if (error) return fail('all', error.message);
   done(`?tab=all&saved=watch-saved&open=${id(form)}#opp-${id(form)}`);
+}
+
+/**
+ * Import the opportunities file (type, title, sponsor, official_link, …, checked): the same rules as
+ * `npx tsx scripts/import-opportunities.ts --apply`. Everything new goes in as a draft; nothing is published.
+ */
+export async function importOpportunities(form: FormData) {
+  const a = await admin();
+  const file = form.get('file');
+  if (!(file instanceof File) || !file.size) return fail('all', 'Choose the CSV file first.');
+  if (file.size > 2_000_000) return fail('all', 'That file is too big (2 MB at most).');
+  const { rows, problems } = parseSeed(await file.text());
+  if (!rows.length) return fail('all', problems.join(' ') || 'No opportunities found in the file.');
+  const r = await importSeed(a.sb!, rows, { apply: true });
+  if (r.error) return fail('all', r.error);
+  const note = [describeImport(r), problems.length ? `${problems.length} row${problems.length === 1 ? '' : 's'} couldn’t be read: ${problems.slice(0, 3).join(' ')}` : ''].filter(Boolean).join(' ');
+  done(`?tab=all&saved=opps-imported&note=${encodeURIComponent(note)}`);
 }
