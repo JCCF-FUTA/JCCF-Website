@@ -204,9 +204,7 @@ function cal(slug: string, title: string, kind: string, startDate: string, endDa
 export const PROGRAMMES: Programme[] = [
   // ── 2026/27 session: from the official JCCF Calendar 2026/27 (JCCF Calendar .pdf). ──
   // The calendar gives dates only, so these are all-day: no times or venues until the executive announces them.
-  // COP meeting dates are internal and deliberately not listed.
-  ...cal('jccf-cop-retreat-2026', 'JCCF COP Retreat', 'COP Retreat', '2026-10-17', undefined,
-    'A retreat for the JCCF Committee of Presidents (JCCFCOP): the Household Executive and the presidents of our fellowships.'),
+  // COP meetings and the COP Retreat are internal and deliberately not listed.
   ...cal('futa-prays-nov-2026', 'FUTA Prays: November 2026', 'FUTA Prays', '2026-11-02', undefined, FUTA_PRAYS),
   ...cal('workers-retreat-2026', 'JCCF Workers’ Retreat', 'Workers’ Retreat', '2026-11-14', undefined,
     'A retreat for the workers of the Household and its units.'),

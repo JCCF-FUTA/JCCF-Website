@@ -25,12 +25,13 @@ export type AdminSermon = {
   thumbnailUrl?: string;
   thumbnailAlt?: string;
   telegramPost?: string;
+  telegramUrl?: string;
   notes?: string;
 };
 
 const FIELDS = `_id, title, "slug": slug.current, date, datePreached, "programmeStart": programme->start, preacher, series, scripture, summary,
   "programmeId": programme._ref, "programmeTitle": programme->title, youtubeId, audioUrl, audioSizeMb, durationSec,
-  "thumbnailUrl": thumbnail.asset->url, "thumbnailAlt": thumbnail.alt, telegramPost, notes`;
+  "thumbnailUrl": thumbnail.asset->url, "thumbnailAlt": thumbnail.alt, telegramPost, telegramUrl, notes`;
 const PUBLISHED = `!(_id in path("drafts.**"))`;
 
 export async function adminSermons(): Promise<{ list: AdminSermon[]; error?: string } | null> {

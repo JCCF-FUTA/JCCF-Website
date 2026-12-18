@@ -2,15 +2,16 @@ import Link from 'next/link';
 import { Crumbs } from '@/components/site/Crumbs';
 import { AlbumGallery } from '@/components/gallery/Lightbox';
 import { NewsletterForm } from '@/components/engage/NewsletterForm';
+import { SermonsByDay } from './SermonsByDay';
+import type { ProgrammeTypeDef } from '@/lib/programmes/programme-types';
 import { LinkButton } from '@/components/ui/Button';
 import { LiteYouTube } from '@/components/media/LiteYouTube';
-import { SermonAudio } from '@/components/media/SermonAudio';
 import { SermonCard } from '@/components/media/SermonCard';
 import { StatusChip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { RichText } from '@/components/ui/RichText';
 import { SmartImage } from '@/components/ui/SmartImage';
-import { formatLongDate, formatRange, programmeLine } from '@/lib/format';
+import { formatRange, programmeLine } from '@/lib/format';
 import { SERIES, seriesOf } from '@/lib/programmes/series';
 import { youtubeIdFrom } from '@/lib/sermons/audio-rules';
 import type { Programme, Video } from '@/lib/types';
@@ -20,7 +21,10 @@ import { PastCard } from './PastCard';
  * A programme after its end date: what happened. Recap, the recording, the sermons with their audio,
  * the photos (lightbox), other editions of the same series, and "tell me about the next one".
  */
-export function PastProgramme({ p, videos, editions }: { p: Programme; videos: Video[]; editions: Programme[] }) {
+export function PastProgramme({ p, videos, editions, type }: { p: Programme; videos: Video[]; editions: Programme[]; type?: ProgrammeTypeDef | null }) {
+  // Pulpit Rotation and other types without sermons: no sermons, ministers, recording or livestream.
+  const noSermons = type ? !type.hasSermons : false;
+  const ministers = (p.slots ?? []).filter((x) => x.ministerName);
   const series = seriesOf(p);
   const s = SERIES[series];
   const recordingId = p.recordingUrl ? youtubeIdFrom(p.recordingUrl) : null;
@@ -62,35 +66,14 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
               {p.recap?.length ? <RichText value={p.recap} /> : p.body?.length ? <RichText value={p.body} /> : <p className="prose-jccf text-on-surface-variant">{p.summary ?? 'We’re still writing up what happened. Check back soon.'}</p>}
             </div>
 
-            {recordingId && (
+            {recordingId && !noSermons && (
               <div>
                 <h2 className="type-headline mb-6 text-headline-md">Watch the recording</h2>
                 <LiteYouTube id={recordingId} title={`${p.title}: recording`} thumbnail={`https://i.ytimg.com/vi/${recordingId}/hqdefault.jpg`} sizes="(min-width: 840px) 66vw, 100vw" className="rounded-xl" />
               </div>
             )}
 
-            {sermons.length > 0 && (
-              <div>
-                <h2 className="type-headline mb-6 text-headline-md">Sermons</h2>
-                <ul className="flex flex-col gap-4">
-                  {sermons.map((x) => (
-                    <li key={x.slug} className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-                      <div>
-                        <h3 className="text-title-md font-semibold"><Link href={`/media/${x.slug}`} className="hover:text-primary">{x.title}</Link></h3>
-                        <p className="text-body-md text-on-surface-variant">{[x.preacher, x.scripture, x.date ? formatLongDate(x.date) : null].filter(Boolean).join(' · ')}</p>
-                      </div>
-                      {x.audioUrl ? (
-                        <SermonAudio audioUrl={x.audioUrl} title={x.title} sizeMb={x.audioSizeMb} durationSec={x.durationSec} />
-                      ) : (
-                        <Link href={`/media/${x.slug}`} className="inline-flex h-12 items-center gap-1 self-start text-label-lg font-semibold text-primary">
-                          {x.youtubeId ? 'Watch the sermon' : 'Sermon notes'} <Icon name="arrow_forward" size={20} />
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {!noSermons && <SermonsByDay sermons={sermons} type={type ?? null} start={p.start} programmeSlug={p.slug} />}
           </div>
 
           <aside className="flex flex-col gap-6 expanded:col-span-4" aria-label="Programme details">
@@ -98,7 +81,9 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
               {[
                 { icon: 'calendar_month', label: 'Date', value: formatRange(p.start, p.end) },
                 ...(p.venue ? [{ icon: 'location_on', label: 'Venue', value: p.venue }] : []),
-                { icon: 'event', label: 'Series', value: s.full },
+                { icon: 'event', label: 'Programme', value: type?.name ?? s.full },
+                ...(p.session ? [{ icon: 'history_edu', label: 'Session', value: p.session }] : []),
+                ...(!noSermons && ministers.length ? [{ icon: 'person', label: ministers.length === 1 ? 'Minister' : 'Ministers', value: ministers.map((m) => [m.ministerTitle, m.ministerName].filter(Boolean).join(' ')).join(', ') }] : []),
               ].map((r) => (
                 <div key={r.label} className="flex gap-3">
                   <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container"><Icon name={r.icon} size={20} /></span>

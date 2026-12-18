@@ -17,12 +17,20 @@ export const FELLOWSHIP_QUERY = `*[_type == "fellowship" && slug.current == $slu
 const photo = `{ "url": asset->url, "alt": coalesce(alt, ""), "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height }`;
 
 /** Lists (cards, calendar, Past Programmes) get the first photo and a count, not the whole album. */
+const galleryPhoto = `{ url, "alt": coalesce(caption, ""), width, height }`;
+/** The programme's type (Settings → Programme types), when it has one. */
+const programmeTypeFields = `"type": programmeType->{ "id": _id, name, "slug": slug.current, "hasSermons": coalesce(hasSermons, true), "sermonModel": coalesce(sermonModel, "ministers"), "days": coalesce(days, 1), "sermonDays": coalesce(sermonDays, []), "offDays": coalesce(offDays[]{ day, label }, []), "livestreamAllowed": coalesce(livestreamAllowed, true), "defaultMinisters": coalesce(defaultMinisters, 1), "defaultDescription": coalesce(defaultDescription, ""), "series": coalesce(series, "other"), "aliases": coalesce(aliases, []) }`;
 export const programmeFields = `
   "slug": slug.current, title, kind, theme, start, end, "allDay": coalesce(allDay, false), venue, mapUrl, summary, body,
-  ${img('flyer')}, "ministers": ministers[]{ name, role, ${img('photo')} }, featured, relatedVideoIds, series,
-  "firstPhoto": photos[0]${photo}, "photoCount": count(photos)`;
+  ${img('flyer')}, "ministers": ministers[]{ name, role, ${img('photo')} }, featured, relatedVideoIds, series, session, livestreamUrl,
+  ${programmeTypeFields}, "slots": coalesce(slots[]{ _key, day, date, ministerName, ministerTitle }, []),
+  "firstPhoto": coalesce(galleryPhotos[cover == true][0]${galleryPhoto}, galleryPhotos[0]${galleryPhoto}, photos[0]${photo}),
+  "photoCount": coalesce(count(galleryPhotos), 0) + coalesce(count(photos), 0)`;
 
-export const PROGRAMMES_QUERY = `*[_type == "programme"] | order(start asc){ ${programmeFields} }`;
+/** Hidden programmes (e.g. the COP Retreat) are kept in Sanity but shown nowhere. */
+const VISIBLE = `hidden != true`;
+
+export const PROGRAMMES_QUERY = `*[_type == "programme" && ${VISIBLE}] | order(start asc){ ${programmeFields} }`;
 
 export const LEADERS_QUERY = `*[_type == "leader"] | order(coalesce(order, 99) asc){
   name, office, "group": coalesce(group, "executive"), department, level, ${img('photo')}, quote, "order": coalesce(order, 99) }`;
@@ -51,16 +59,19 @@ export const GALLERY_QUERY = `*[_type == "galleryAlbum"] | order(date desc){
 
 /** The date a sermon shows and sorts by (lib/sermons/dates.ts): preached, else its programme's date, else added. */
 const SHOWN_DATE = `coalesce(datePreached, programme->start, date)`;
-const sermonFields = `"slug": slug.current, title, "date": ${SHOWN_DATE}, "uploaded": date, datePreached, preacher, series, "programme": programme->{ "slug": slug.current, title },
-  scripture, summary, youtubeId, audioUrl, audioSizeMb, durationSec, ${img('thumbnail')}, telegramPost, notes`;
-export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current)] | order(${SHOWN_DATE} desc){ ${sermonFields} }`;
-export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug][0]{ ${sermonFields} }`;
+const sermonFields = `"slug": slug.current, title, "date": ${SHOWN_DATE}, "uploaded": date, datePreached, preacher, ministerTitle, dayNumber, slotKey, series,
+  "programme": programme->{ "slug": slug.current, title, session, start, "typeName": programmeType->name, "typeSlug": programmeType->slug.current, kind },
+  scripture, summary, youtubeId, audioUrl, audioSizeMb, durationSec, ${img('thumbnail')}, telegramPost, telegramUrl, notes`;
+/** A sermon from a hidden programme is hidden with it. */
+const SERMON_VISIBLE = `!(programme->hidden == true)`;
+export const SERMONS_QUERY = `*[_type == "sermon" && defined(slug.current) && ${SERMON_VISIBLE}] | order(${SHOWN_DATE} desc){ ${sermonFields} }`;
+export const SERMON_QUERY = `*[_type == "sermon" && slug.current == $slug && ${SERMON_VISIBLE}][0]{ ${sermonFields} }`;
 
 /** One programme with everything its page shows after it ends: recap, photos, recording, and its sermons
  * (those uploaded with this programme picked, plus any linked from the programme in the Studio). */
-export const PROGRAMME_QUERY = `*[_type == "programme" && slug.current == $slug][0]{ ${programmeFields},
+export const PROGRAMME_QUERY = `*[_type == "programme" && slug.current == $slug && ${VISIBLE}][0]{ ${programmeFields},
   "recap": recap[]{ ..., _type == "image" => { ..., "url": asset->url, "lqip": asset->metadata.lqip, "width": asset->metadata.dimensions.width, "height": asset->metadata.dimensions.height } },
-  "photos": photos[]${photo}, telegramAlbumLinks, recordingUrl,
+  "photos": coalesce(galleryPhotos[]${galleryPhoto}, []) + coalesce(photos[]${photo}, []), telegramAlbumLinks, recordingUrl,
   "relatedSermons": *[_type == "sermon" && defined(slug.current) && (programme._ref == ^._id || _id in coalesce(^.relatedSermons[]._ref, []))] | order(${SHOWN_DATE} asc){ ${sermonFields} } }`;
 
 export const SITE_SETTINGS_QUERY = `*[_id == "siteSettings"][0]{

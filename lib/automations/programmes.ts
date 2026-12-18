@@ -9,7 +9,8 @@ import type { AutoProgramme } from './types';
  * programmes the website falls back to: if Sanity can't be reached this throws, and the day's programme
  * emails are skipped rather than sent about programmes that don't exist.
  */
-const QUERY = `*[_type == "programme" && defined(slug.current) && defined(start) && start >= $from] | order(start asc){
+// Hidden programmes (e.g. the COP Retreat) get no reminders, recaps or mentions in any email.
+const QUERY = `*[_type == "programme" && hidden != true && defined(slug.current) && defined(start) && start >= $from] | order(start asc){
   "id": _id, "slug": slug.current, title, theme, summary, start, end, "allDay": coalesce(allDay, false),
   venue, mapUrl, meetingPoints, livestreamUrl, recordingUrl, "flyerUrl": flyer.asset->url,
   remindersEnabled, reminderLists, reminderNote,

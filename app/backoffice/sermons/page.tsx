@@ -3,6 +3,7 @@ import { formatDuration } from '@/lib/sermons/audio-rules';
 import { fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
+import { ProgrammesTabs } from '../programmes/Tabs';
 import { adminSermons } from './data';
 import { ImportPanel } from '../ImportPanel';
 import { shownSermonDate } from '@/lib/sermons/dates';
@@ -20,10 +21,11 @@ export default async function SermonsAdminPage({ searchParams }: { searchParams:
   return (
     <div>
       <PageTitle
-        title="Sermons"
-        intro={data ? `${all.length} sermons on the site. Upload the audio here: it goes straight to Cloudinary.` : undefined}
+        title="Programmes & Sermons"
+        intro={data ? `${all.length} sermons on the site. Sermons from a programme are easiest to add on the programme’s page; add any other sermon here.` : undefined}
         actions={data && <AdminButton href="/backoffice/sermons/new" icon="add">Add sermon</AdminButton>}
       />
+      <div className="mb-6"><ProgrammesTabs current="sermons" /></div>
       {saved && <p role="status" className="mb-6 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Saved “{saved}”. It shows on the website within a minute.</p>}
       {deleted && <p role="status" className="mb-6 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Sermon deleted.</p>}
       {!data && (

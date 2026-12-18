@@ -126,7 +126,10 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
         <Field label="Sermon notes" hint="Optional. Leave a blank line between paragraphs.">
           <textarea name="notes" rows={8} defaultValue={s?.notes} disabled={off} className={fieldClass} />
         </Field>
-        <Field label="Telegram post" hint="Optional: the part after t.me/, e.g. jccffuta/123">
+        <Field label="Telegram link" hint="Optional. Shown as “Listen on Telegram”, e.g. https://t.me/jccffuta/123">
+          <input name="telegramUrl" defaultValue={s?.telegramUrl} disabled={off} className={fieldClass} placeholder="https://t.me/…" inputMode="url" />
+        </Field>
+        <Field label="Telegram post to show on the page" hint="Optional: the part after t.me/, e.g. jccffuta/123">
           <input name="telegramPost" defaultValue={s?.telegramPost} disabled={off} className={fieldClass} />
         </Field>
       </Section>

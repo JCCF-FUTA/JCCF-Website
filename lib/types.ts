@@ -94,6 +94,11 @@ export type Programme = {
   meetingPoints?: string[];
   /** Shown in the reminder on the day, only when set */
   livestreamUrl?: string;
+  /** The programme's type (Settings → Programme types) and session, e.g. "2026/2027" */
+  type?: import('./programmes/programme-types').ProgrammeTypeDef | null;
+  session?: string | null;
+  /** Sermon slots, from the type: one per minister or per sermon day */
+  slots?: import('./programmes/programme-types').Slot[];
   /** Reminder emails (lib/programmes/reminders.ts): on unless switched off; lists default to the four committees */
   remindersEnabled?: boolean;
   reminderLists?: string[];
@@ -183,7 +188,13 @@ export type Sermon = {
   datePreached?: string;
   preacher?: string;
   series?: string;
-  programme?: { slug: string; title: string };
+  programme?: { slug: string; title: string; session?: string | null; start?: string; typeName?: string | null; typeSlug?: string | null; kind?: string | null };
+  ministerTitle?: string;
+  /** Prayer & Prophetic Week, Teaching Week: which day */
+  dayNumber?: number | null;
+  slotKey?: string | null;
+  /** "Listen on Telegram": opens this link (t.me/…) */
+  telegramUrl?: string;
   scripture?: string;
   summary?: string;
   youtubeId?: string;

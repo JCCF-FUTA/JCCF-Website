@@ -1,0 +1,15 @@
+programme_type,session,programme_title,start_date,end_date,venue,day_number,sermon_date,minister_name,minister_title,sermon_title,youtube_url,telegram_url,audio_url,notes
+Freshers Summit,2023/2024,Freshers Summit 2023,2023-11-10,2023-11-10,Example venue,1,2023-11-10,Example Minister One,Pastor,Example sermon title,https://www.youtube.com/watch?v=EXAMPLE,https://t.me/yourchannel/101,,Delete these example rows before importing
+Freshers Summit,2023/2024,Freshers Summit 2023,2023-11-10,2023-11-10,Example venue,1,2023-11-10,Example Minister Two,Rev.,Second sermon the same day,,https://t.me/yourchannel/102,,
+Workers Retreat,2023/2024,Workers Retreat 2024,2024-01-19,2024-01-21,Example venue,1,2024-01-20,Example Minister,Pastor,Example sermon title,,https://t.me/yourchannel/110,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,1,2024-02-05,Day 1 Minister,Pastor,Day 1 sermon,,https://t.me/yourchannel/120,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,2,2024-02-06,Day 2 Minister,Pastor,Day 2 sermon,,https://t.me/yourchannel/121,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,3,2024-02-07,Day 3 Minister,Pastor,Day 3 sermon,,,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,4,2024-02-08,Day 4 Minister,Pastor,Day 4 sermon,,,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,5,2024-02-09,Day 5 Minister,Pastor,Day 5 sermon,,,,
+Prayer & Prophetic Week,2023/2024,Prayer & Prophetic Week 2024,2024-02-05,2024-02-11,Example venue,7,2024-02-11,Day 7 Minister,Pastor,Day 7 sermon,,,,Day 6 (Saturday) is evangelism: no row
+Teaching Week,2023/2024,Teaching Week 2024,2024-05-06,2024-05-12,Example venue,1,2024-05-06,Day 1 Minister,Pastor,Day 1 teaching,,,,
+Teaching Week,2023/2024,Teaching Week 2024,2024-05-06,2024-05-12,Example venue,2,2024-05-07,Day 2 Minister,Pastor,Day 2 teaching,,,,
+Teaching Week,2023/2024,Teaching Week 2024,2024-05-06,2024-05-12,Example venue,3,2024-05-08,Day 3 Minister,Pastor,Day 3 teaching,,,,
+Teaching Week,2023/2024,Teaching Week 2024,2024-05-06,2024-05-12,Example venue,4,2024-05-09,Day 4 Minister,Pastor,Day 4 teaching,,,,
+Teaching Week,2023/2024,Teaching Week 2024,2024-05-06,2024-05-12,Example venue,7,2024-05-12,Day 7 Minister,Pastor,Day 7 sermon,,,,Day 5 is the choir concert and day 6 evangelism: no rows

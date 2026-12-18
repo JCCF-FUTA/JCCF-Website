@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getSermons, getSiteSettings } from '@/lib/data';
-import { formatLongDate } from '@/lib/format';
-import { Icon } from '@/components/ui/Icon';
+import { Suspense } from 'react';
+import { SermonLibrary } from '@/components/media/SermonLibrary';
+import { findType } from '@/lib/programmes/programme-types';
+import { getProgrammeTypes } from '@/lib/programmes/types-data';
+import { toLibrary } from '@/lib/sermons/library';
 import { getLiveStatus } from '@/lib/live';
 import { getLatestVideos, getPlaylists, getPlaylistVideos } from '@/lib/youtube';
 import { youtubeUrls } from '@/lib/youtube-urls';
@@ -22,7 +25,8 @@ export const metadata: Metadata = {
 
 export default async function MediaPage() {
   const settings = await getSiteSettings();
-  const [live, videos, playlists, sermons] = await Promise.all([getLiveStatus(), getLatestVideos(48, settings.pinnedVideoId), getPlaylists(), getSermons()]);
+  const [live, videos, playlists, sermons, types] = await Promise.all([getLiveStatus(), getLatestVideos(48, settings.pinnedVideoId), getPlaylists(), getSermons(), getProgrammeTypes()]);
+  const library = toLibrary(sermons, (s) => s.programme?.typeName ?? findType(s.programme?.kind, types)?.name ?? null);
   // Videos that have a sermon page (audio, notes) link there instead of straight to YouTube
   const sermonByVideo = new Map(sermons.filter((s) => s.youtubeId).map((s) => [s.youtubeId!, s.slug]));
   videos.forEach((v) => { v.sermonSlug = sermonByVideo.get(v.id); });
@@ -52,23 +56,9 @@ export default async function MediaPage() {
       {sermons.length > 0 && (
         <section aria-labelledby="listen" className="section bg-surface-container-low">
           <div className="container-page">
-            <h2 id="listen" className="type-headline mb-2 text-headline-md">Listen and read</h2>
-            <p className="mb-6 max-w-[60ch] text-body-lg text-on-surface-variant">Sermons you can listen to or download, with notes to read.</p>
-            <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
-              {sermons.slice(0, 12).map((s) => (
-                <li key={s.slug}>
-                  <Link href={`/media/${s.slug}`} className="state-layer flex h-full flex-col gap-2 rounded-xl border border-outline-variant bg-surface p-5 transition-colors hover:border-outline">
-                    <span className="text-body-sm text-on-surface-variant">{[formatLongDate(s.date), s.preacher].filter(Boolean).join(' · ')}</span>
-                    <span className="line-clamp-2 text-title-md font-semibold">{s.title}</span>
-                    <span className="mt-auto flex flex-wrap gap-3 pt-1 text-label-md font-semibold text-on-surface-variant">
-                      {s.audioUrl && <span className="inline-flex items-center gap-1"><Icon name="mic" size={16} /> Audio{s.audioSizeMb ? `, ${Math.round(s.audioSizeMb)} MB` : ''}</span>}
-                      {s.youtubeId && <span className="inline-flex items-center gap-1"><Icon name="play_arrow" size={16} /> Video</span>}
-                      {s.notes && <span className="inline-flex items-center gap-1"><Icon name="article" size={16} /> Notes</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <h2 id="listen" className="type-headline mb-2 scroll-mt-28 text-headline-md">Listen and read</h2>
+            <p className="mb-6 max-w-[60ch] text-body-lg text-on-surface-variant">Every sermon with its own page: listen, download, watch or read the notes. Filter by programme, session or minister.</p>
+            <Suspense fallback={null}><SermonLibrary items={library} /></Suspense>
           </div>
         </section>
       )}

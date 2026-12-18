@@ -69,6 +69,9 @@ const programme = defineType({
     slugField(),
     defineField({ name: 'kind', title: 'Type of programme', type: 'string', description: 'e.g. Combined Sunday Service, Week of Prayers, Change of Pulpit, Teaching Week', validation: (r) => r.required() }),
     defineField({ name: 'series', type: 'string', options: { list: SERIES_OPTIONS, layout: 'radio' }, description: 'Which yearly programme this is an edition of. Groups it with past editions on Past Programmes.' }),
+    defineField({ name: 'programmeType', title: 'Programme type', type: 'reference', to: [{ type: 'programmeType' }], description: 'Sets the sermon slots (Settings → Programme types in the backoffice).' }),
+    defineField({ name: 'session', title: 'Session', type: 'string', description: 'e.g. 2026/2027', validation: (r) => r.regex(/^\d{4}\/\d{4}$/).error('Write it like 2026/2027.') }),
+    defineField({ name: 'hidden', title: 'Hidden from the website', type: 'boolean', initialValue: false, description: 'Kept here, but shown nowhere on the site and never in emails.' }),
     defineField({ name: 'theme', type: 'string' }),
     defineField({ name: 'start', title: 'Starts', type: 'datetime', options: { timeStep: 15 }, validation: (r) => r.required() }),
     defineField({ name: 'end', title: 'Ends', type: 'datetime', options: { timeStep: 15 }, validation: (r) => r.min(r.valueOfField('start')).error('The end must be after the start.') }),
@@ -83,6 +86,34 @@ const programme = defineType({
     defineField({
       name: 'ministers', type: 'array',
       of: [defineArrayMember({ type: 'object', name: 'minister', fields: [{ name: 'name', type: 'string', validation: (r: Rule) => r.required() }, { name: 'role', type: 'string' }, imageWithAlt('photo', 'Photo')], preview: { select: { title: 'name', subtitle: 'role', media: 'photo' } } })],
+    }),
+    defineField({
+      name: 'slots', title: 'Sermon slots', type: 'array', description: 'Made from the programme type in the backoffice: one per minister, or one per sermon day.',
+      of: [defineArrayMember({
+        type: 'object', name: 'slot',
+        fields: [
+          { name: 'day', title: 'Day', type: 'number' },
+          { name: 'date', title: 'Date', type: 'date' },
+          { name: 'ministerName', title: 'Minister', type: 'string' },
+          { name: 'ministerTitle', title: 'Minister’s title', type: 'string', description: 'e.g. Pastor, Rev., Dr' },
+        ],
+        preview: { select: { title: 'ministerName', subtitle: 'date' } },
+      })],
+    }),
+    defineField({
+      name: 'galleryPhotos', title: 'Photos (uploaded in the backoffice)', type: 'array', fieldset: 'after', description: 'Stored on Cloudinary, in this order. One can be the cover.',
+      of: [defineArrayMember({
+        type: 'object', name: 'galleryPhoto',
+        fields: [
+          { name: 'url', type: 'url', validation: (r: Rule) => r.required() },
+          { name: 'publicId', type: 'string' },
+          { name: 'caption', type: 'string' },
+          { name: 'width', type: 'number' },
+          { name: 'height', type: 'number' },
+          { name: 'cover', type: 'boolean' },
+        ],
+        preview: { select: { title: 'caption', subtitle: 'url' } },
+      })],
     }),
     defineField({ name: 'featured', type: 'boolean', description: 'Show the countdown to this programme on the Home page (the Site settings choice wins).', initialValue: false }),
     defineField({ name: 'relatedVideoIds', title: 'Related YouTube video IDs', type: 'array', of: [{ type: 'string' }], fieldset: 'after', description: 'Other videos from the programme. The ID is the part after v= in a YouTube link.' }),
@@ -158,6 +189,32 @@ const postBody = defineField({
       preview: { select: { title: 'title', subtitle: 'url' } },
     }),
   ],
+});
+
+/** Programme types (edited in the backoffice: Settings → Programme types). lib/programmes/programme-types.ts */
+const programmeType = defineType({
+  name: 'programmeType',
+  title: 'Programme type',
+  type: 'document',
+  icon: () => '🏷️',
+  fields: [
+    defineField({ name: 'name', type: 'string', validation: (r) => r.required() }),
+    slugField('name'),
+    defineField({ name: 'hasSermons', title: 'Has sermons', type: 'boolean', initialValue: true }),
+    defineField({ name: 'sermonModel', title: 'Sermon slots', type: 'string', options: { list: [{ title: 'One per minister', value: 'ministers' }, { title: 'One per sermon day', value: 'days' }, { title: 'No sermons', value: 'none' }], layout: 'radio' }, initialValue: 'ministers' }),
+    defineField({ name: 'days', title: 'Number of days', type: 'number', initialValue: 1, validation: (r) => r.min(1).max(14) }),
+    defineField({ name: 'sermonDays', title: 'Days with a sermon', type: 'array', of: [{ type: 'number' }] }),
+    defineField({
+      name: 'offDays', title: 'Days without a sermon', type: 'array',
+      of: [defineArrayMember({ type: 'object', name: 'offDay', fields: [{ name: 'day', type: 'number' }, { name: 'label', type: 'string', description: 'e.g. Evangelism, Choir concert' }], preview: { select: { title: 'label', subtitle: 'day' } } })],
+    }),
+    defineField({ name: 'livestreamAllowed', title: 'Can have a livestream', type: 'boolean', initialValue: true }),
+    defineField({ name: 'defaultMinisters', title: 'Ministers to start with', type: 'number', initialValue: 1 }),
+    defineField({ name: 'defaultDescription', title: 'Default description', type: 'text', rows: 3 }),
+    defineField({ name: 'series', type: 'string', options: { list: SERIES_OPTIONS } }),
+    defineField({ name: 'aliases', title: 'Also called', type: 'array', of: [{ type: 'string' }] }),
+  ],
+  preview: { select: { title: 'name', subtitle: 'sermonModel' } },
 });
 
 const post = defineType({
@@ -379,7 +436,11 @@ const sermon = defineType({
     slugField(),
     defineField({ name: 'date', title: 'Date added', type: 'date', description: 'When it was uploaded. Shown only when there is no date preached and no programme.', validation: (r) => r.required() }),
     defineField({ name: 'datePreached', title: 'Date preached', type: 'date', description: 'Optional. When it was preached, e.g. at Teaching Week 2023. Shown on the site and used to sort sermons.' }),
-    defineField({ name: 'preacher', type: 'string', description: 'e.g. Pastor (Dr.) A. B. Name' }),
+    defineField({ name: 'preacher', title: 'Minister', type: 'string', description: 'e.g. A. B. Name' }),
+    defineField({ name: 'ministerTitle', title: 'Minister’s title', type: 'string', description: 'e.g. Pastor, Rev., Dr' }),
+    defineField({ name: 'dayNumber', title: 'Day of the programme', type: 'number', description: 'For Prayer & Prophetic Week and Teaching Week: which day it was preached.' }),
+    defineField({ name: 'slotKey', title: 'Slot', type: 'string', hidden: true, description: 'Which of the programme’s sermon slots this fills.' }),
+    defineField({ name: 'telegramUrl', title: 'Telegram link', type: 'url', description: 'e.g. https://t.me/jccffuta/123. Shown as “Listen on Telegram”.', validation: (r) => r.uri({ scheme: ['https'] }) }),
     defineField({ name: 'series', type: 'string', description: 'Optional, e.g. Prayer and Prophetic Week 2026' }),
     defineField({ name: 'programme', title: 'Programme', type: 'reference', to: [{ type: 'programme' }], description: 'Optional: the programme this was preached at.' }),
     defineField({ name: 'scripture', type: 'string', description: 'Optional, e.g. Ephesians 4:11–13' }),
@@ -405,7 +466,7 @@ const sermon = defineType({
     defineField({ name: 'notes', title: 'Sermon notes', type: 'text', rows: 10, description: 'Optional. Leave a blank line between paragraphs.' }),
   ],
   validation: (r) => r.custom((doc) =>
-    !doc || doc.youtubeId || doc.audioUrl ? true : 'Add a YouTube video ID, an audio link, or both.'),
+    !doc || doc.youtubeId || doc.audioUrl || doc.telegramUrl ? true : 'Add a YouTube video ID, an audio link or a Telegram link.'),
   orderings: [{ title: 'Newest first', name: 'dateDesc', by: [{ field: 'datePreached', direction: 'desc' }, { field: 'date', direction: 'desc' }] }],
   preview: { select: { title: 'title', subtitle: 'date' } },
 });
@@ -490,5 +551,5 @@ const siteSettings = defineType({
   preview: { prepare: () => ({ title: 'Site settings' }) },
 });
 
-export const schemaTypes = [siteSettings, giveSettings, programme, sermon, post, fellowship, joinGuide, leader, unit, galleryAlbum];
+export const schemaTypes = [siteSettings, giveSettings, programme, programmeType, sermon, post, fellowship, joinGuide, leader, unit, galleryAlbum];
 export const SINGLETONS = ['siteSettings', 'giveSettings', 'joinGuide'];

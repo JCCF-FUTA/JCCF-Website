@@ -12,6 +12,7 @@ import { Countdown } from '@/components/programmes/Countdown';
 import { calendarHref, ProgrammeCard, whatsappShare } from '@/components/programmes/ProgrammeCard';
 import { PastProgramme } from '@/components/programmes/PastProgramme';
 import { otherEditions, SERIES, seriesOf } from '@/lib/programmes/series';
+import { getProgrammeTypes, typeOfProgramme } from '@/lib/programmes/types-data';
 import { SermonCard } from '@/components/media/SermonCard';
 import { LinkButton } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/Chip';
@@ -43,9 +44,11 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
   if (!p) notFound();
   const now = Date.now();
   const past = isPast(p, now);
-  const [related, all] = await Promise.all([past ? getVideosByIds(p.relatedVideoIds ?? []) : Promise.resolve([]), getProgrammes()]);
+  const [related, all, types] = await Promise.all([past ? getVideosByIds(p.relatedVideoIds ?? []) : Promise.resolve([]), getProgrammes(), getProgrammeTypes()]);
+  const type = typeOfProgramme(p, types);
   const pastEditions = otherEditions(all.filter((x) => isPast(x, now)), p);
-  if (past) return <PastProgramme p={p} videos={related} editions={pastEditions} />;
+  if (past) return <PastProgramme p={p} videos={related} editions={pastEditions} type={type} />;
+  const planned = type?.hasSermons ? (p.slots ?? []).filter((x) => x.ministerName) : [];
   const others = all.filter((x) => x.slug !== p.slug && !isPast(x, now)).slice(0, 3);
   const series = seriesOf(p);
   const mapUrl = p.mapUrl ?? (p.venue ? `https://maps.google.com/?q=${encodeURIComponent(p.venue)}` : undefined);
@@ -112,7 +115,23 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
             <h2 className="type-headline mb-6 text-headline-md">About this programme</h2>
             {p.body?.length ? <RichText value={p.body} /> : <p className="prose-jccf text-on-surface-variant">{p.summary}</p>}
 
-            {!!p.ministers?.length && (
+            {planned.length > 0 && !p.ministers?.length && (
+              <div className="mt-12">
+                <h2 className="type-headline mb-6 text-headline-md">Ministering</h2>
+                <ul className="grid gap-3 medium:grid-cols-2">
+                  {planned.map((m) => (
+                    <li key={m._key} className="flex items-center gap-3">
+                      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-container-high"><Icon name="person" /></span>
+                      <div>
+                        <p className="text-title-sm font-semibold">{[m.ministerTitle, m.ministerName].filter(Boolean).join(' ')}</p>
+                        {m.day && <p className="text-body-sm text-on-surface-variant">Day {m.day}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!!p.ministers?.length && type?.hasSermons !== false && (
               <div className="mt-12">
                 <h2 className="type-headline mb-6 text-headline-md">Ministering</h2>
                 <ul className="grid grid-cols-2 gap-4 medium:grid-cols-3">
@@ -137,6 +156,8 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
                 { icon: 'calendar_month', label: 'Date', value: formatRange(p.start, p.end) },
                 ...(p.allDay ? [] : [{ icon: 'schedule', label: 'Time', value: formatTime(p.start) }]),
                 ...(p.venue ? [{ icon: 'location_on', label: 'Venue', value: p.venue }] : []),
+                ...(type ? [{ icon: 'event', label: 'Programme', value: type.name }] : []),
+                ...(p.session ? [{ icon: 'history_edu', label: 'Session', value: p.session }] : []),
               ].map((r) => (
                 <div key={r.label} className="flex gap-3">
                   <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container"><Icon name={r.icon} size={20} /></span>

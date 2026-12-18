@@ -62,6 +62,7 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
   const sizeRaw = text(form, 'audioSizeMb');
   const audioSizeMb = sizeRaw ? Number(sizeRaw) : null;
   const telegramPost = text(form, 'telegramPost').replace(/^https?:\/\/t\.me\//, '');
+  const telegramUrl = text(form, 'telegramUrl');
   const summary = text(form, 'summary');
   const programme = text(form, 'programme');
   const thumb = form.get('thumbnail');
@@ -73,7 +74,8 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
   if (!slug) errors.push('The web address can’t be empty.');
   if (youtubeRaw && !youtubeId) errors.push('That YouTube link doesn’t look right. Paste the video’s link from the Share button.');
   if (audioUrl && !/^https:\/\/\S+$/.test(audioUrl)) errors.push('The audio link must start with https://');
-  if (!youtubeId && !audioUrl) errors.push('Add a YouTube link, the audio, or both.');
+  if (telegramUrl && !/^https:\/\/t\.me\/[\w/+-]+$/.test(telegramUrl)) errors.push('The Telegram link should look like https://t.me/jccffuta/123');
+  if (!youtubeId && !audioUrl && !telegramUrl) errors.push('Add a YouTube link, the audio or a Telegram link.');
   if (durationRaw && durationSec == null) errors.push('Write the length like 52:10 or 1:02:15.');
   if (sizeRaw && !(audioSizeMb! > 0 && audioSizeMb! <= 500)) errors.push('The file size must be a number of MB.');
   if (telegramPost && !TELEGRAM_POST.test(telegramPost)) errors.push('Write the Telegram post like jccffuta/123.');
@@ -88,7 +90,7 @@ export async function saveSermon(_: SermonFormState, form: FormData): Promise<Se
   const values: Record<string, unknown> = { title, slug: { _type: 'slug', current: slug }, date };
   const optional: Record<string, unknown> = {
     datePreached, preacher: text(form, 'preacher'), series: text(form, 'series'), scripture: text(form, 'scripture'), summary,
-    youtubeId, audioUrl, audioSizeMb, durationSec, telegramPost, notes: text(form, 'notes'),
+    youtubeId, audioUrl, audioSizeMb, durationSec, telegramPost, telegramUrl, notes: text(form, 'notes'),
     programme: programme ? { _type: 'reference', _ref: programme } : null,
   };
   const empty: string[] = [];
