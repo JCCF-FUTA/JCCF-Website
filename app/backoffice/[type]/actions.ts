@@ -8,13 +8,15 @@ import * as seed from '@/lib/content/seed';
 import { seriesOf } from '@/lib/programmes/series';
 import { slugify } from '@/lib/content/fellowship-sheet';
 import { newsletterFromPost } from '@/lib/blog-newsletter';
-import { SPECS, type ContentSpec } from '@/lib/admin-content/specs';
+import { adminHref, SPECS, type ContentSpec } from '@/lib/admin-content/specs';
 import { convert, type Raw } from '@/lib/admin-content/values';
 import { sanityWriteClient } from '@/lib/sanity/write';
+import { recordPublish } from '@/lib/admin-content/versions';
 import { SITE } from '@/lib/site';
 import { getAdmin } from '../guard';
 
-export type DocFormState = { errors?: string[] } | undefined;
+/** What a save tells the form: problems, or (Settings) that a draft was saved and where its preview opens. */
+export type DocFormState = { errors?: string[]; done?: 'draft' | 'preview'; preview?: string } | undefined;
 export type ImageUpload = { ok: true; ref: string; url: string } | { ok: false; error: string };
 export type ImportCheck = { row: number; title: string; action: 'add' | 'update' | 'error'; errors: string[] };
 export type ImportResult = { ok: true; added: number; updated: number; skipped: number } | { ok: false; error: string };
@@ -62,20 +64,23 @@ export async function saveDoc(key: string, _: DocFormState, form: FormData): Pro
   const slug = (set.slug as { current?: string } | undefined)?.current;
   if (slug && (await slugClash(spec, slug, id ?? ''))) return { errors: [`Another ${spec.label.toLowerCase()} already uses the address ${spec.path ?? '/'}${slug}. Change the title or the web address.`] };
 
+  let after: Record<string, unknown> | null = null;
   try {
     if (id) {
       let patch = client.patch(id).set(set);
       if (unset.length) patch = patch.unset(unset);
-      await patch.commit();
+      after = await patch.commit();
     } else {
-      await client.create({ _id: `${spec.type}-${randomUUID()}`, _type: spec.type, ...set });
+      after = await client.create({ _id: `${spec.type}-${randomUUID()}`, _type: spec.type, ...set });
     }
   } catch (err) {
     console.error(`[admin] ${spec.type} save failed`, err);
     return { errors: [`Sanity didn’t accept the change: ${err instanceof Error ? err.message : 'unknown error'}`] };
   }
+  const title = String(set[spec.titleField] ?? existing?.[spec.titleField] ?? spec.label);
+  await recordPublish(admin, { docId: String(after?._id ?? id), docType: spec.type, label: `${spec.label.toLowerCase()} “${title}”`, before: existing, after });
   refresh();
-  redirect(`/backoffice/${key}?saved=${encodeURIComponent(String(set[spec.titleField] ?? spec.label))}`);
+  redirect(`${adminHref(spec)}?saved=${encodeURIComponent(title)}`);
 }
 
 /** Delete one document (and any unpublished Studio draft of it). */
@@ -85,7 +90,8 @@ export async function deleteDoc(form: FormData) {
   const spec = specOf(key);
   const admin = await getAdmin();
   const client = sanityWriteClient();
-  if (!spec || !admin || !client || !/^[\w.-]+$/.test(id) || id.startsWith('drafts.')) redirect(`/backoffice/${spec ? key : ''}`);
+  if (!spec || !admin || !client || !/^[\w.-]+$/.test(id) || id.startsWith('drafts.')) redirect(spec ? adminHref(spec) : '/backoffice');
+  const doc = await client.getDocument(id);
   try {
     await client.transaction().delete(id).delete(`drafts.${id}`).commit();
   } catch (err) {
@@ -93,10 +99,12 @@ export async function deleteDoc(form: FormData) {
     const why = err instanceof Error && /reference/i.test(err.message)
       ? 'Something else on the site points to it (for a programme: a sermon preached at it). Change that first, then delete.'
       : `Sanity didn’t allow it: ${err instanceof Error ? err.message : 'unknown error'}`;
-    redirect(`/backoffice/${key}/${id}?error=${encodeURIComponent(why)}`);
+    redirect(`${adminHref(spec)}/${id}?error=${encodeURIComponent(why)}`);
   }
+  // A copy is kept: Settings → History can bring it back.
+  if (doc) await recordPublish(admin, { docId: id, docType: spec.type, label: `${spec.label.toLowerCase()} “${String(doc[spec.titleField] ?? id)}”`, before: doc, after: null, deleted: true });
   refresh();
-  redirect(`/backoffice/${key}?deleted=1`);
+  redirect(`${adminHref(spec)}?deleted=1`);
 }
 
 /** One picture, uploaded on its own as soon as it's chosen (already shrunk in the browser). */
@@ -241,9 +249,9 @@ export async function copySampleContent(form: FormData) {
   const spec = specOf(key);
   const admin = await getAdmin();
   const client = sanityWriteClient();
-  if (!spec || !admin || !client) redirect(`/backoffice/${spec ? key : ''}`);
+  if (!spec || !admin || !client) redirect(spec ? adminHref(spec) : '/backoffice');
   const count = await client.fetch<number>(`count(*[_type == $type])`, { type: spec.type });
-  if (count > 0) redirect(`/backoffice/${key}?error=${encodeURIComponent('There is content here already, so nothing was copied.')}`);
+  if (count > 0) redirect(`${adminHref(spec)}?error=${encodeURIComponent('There is content here already, so nothing was copied.')}`);
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`;
   const img = async (i: { url?: string; alt?: string } | undefined) => {
@@ -267,10 +275,10 @@ export async function copySampleContent(form: FormData) {
   } else if (spec.type === 'leader') {
     for (const l of seed.LEADERS.filter((x) => !x.placeholder)) docs.push({ name: l.name, office: l.office, group: l.group, order: l.order, department: l.department, level: l.level, quote: l.quote, photo: await img(l.photo) });
   }
-  if (!docs.length) redirect(`/backoffice/${key}?error=${encodeURIComponent('The site’s built-in list has only placeholders (names to be confirmed), so there was nothing real to copy. Add them one by one, or import a sheet.')}`);
+  if (!docs.length) redirect(`${adminHref(spec)}?error=${encodeURIComponent('The site’s built-in list has only placeholders (names to be confirmed), so there was nothing real to copy. Add them one by one, or import a sheet.')}`);
   const tx = client.transaction();
   for (const d of docs) tx.create({ _id: `${spec.type}-${randomUUID()}`, _type: spec.type, ...JSON.parse(JSON.stringify(d)) });
   await tx.commit({ autoGenerateArrayKeys: true });
   refresh();
-  redirect(`/backoffice/${key}?saved=${encodeURIComponent(`${docs.length} ${spec.plural.toLowerCase()} copied from the site`)}`);
+  redirect(`${adminHref(spec)}?saved=${encodeURIComponent(`${docs.length} ${spec.plural.toLowerCase()} copied from the site`)}`);
 }

@@ -34,7 +34,7 @@ export default async function EditDocPage({ params, searchParams }: { params: Pr
       )}
       <DocForm specKey={type} id={doc._id} raw={raw} studioOnly={studioOnly} canSave={integrations.sanityWrite} />
       <Panel title={`Delete this ${spec.label.toLowerCase()}`}>
-        <p className="mb-3 text-body-md text-on-surface-variant">It disappears from the website. This can’t be undone here (Sanity keeps a history for 3 days on the free plan).</p>
+        <p className="mb-3 text-body-md text-on-surface-variant">It disappears from the website. A copy is kept: you can bring it back from Settings → History.</p>
         <form action={deleteDoc}>
           <input type="hidden" name="key" value={type} />
           <input type="hidden" name="_id" value={doc._id} />

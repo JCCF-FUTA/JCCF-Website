@@ -61,5 +61,8 @@ test('next.config sends the policy, DENY framing, and no X-Powered-By', async ()
   assert.ok(rules.indexOf(ffmpeg) > rules.indexOf(all));
   const studio = rules.find((r) => r.source === '/studio/:path*')!;
   assert.equal(studio.headers[0].value, STUDIO_CSP);
+  assert.equal(studio.headers.find((h) => h.key === 'X-Robots-Tag')?.value, 'noindex, nofollow', 'the Studio is never indexed');
+  const programmes = rules.find((r) => r.source === '/backoffice/programmes/:path*')!;
+  assert.match(programmes.headers[0].value, /'wasm-unsafe-eval'/, 'sermon slots on a programme use the same audio upload');
   assert.match(STUDIO_CSP, /frame-ancestors 'none'/);
 });

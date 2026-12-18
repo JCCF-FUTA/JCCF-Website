@@ -7,6 +7,7 @@ import { NewsletterCard } from '@/components/engage/NewsletterCard';
 import { BackButton } from '@/components/site/BackButton';
 import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
+import { PreviewBanner } from '@/components/site/PreviewBanner';
 import { SnackbarHost } from '@/components/ui/Snackbar';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +34,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <NewsletterCard source="site-wide" variant="band" />
       <Footer settings={settings} programmeLinks={programmeLinks} />
       <SnackbarHost />
+      <PreviewBanner />
       <MotionProvider />
     </>
   );

@@ -7,7 +7,8 @@
  * into it. No Supabase project, keys or network are used.
  *
  * Stubbed while testing: `server-only`, `next/server` (`after()` work is collected so a test can wait for
- * it), `next/cache`, and `@/lib/supabase/admin` (returns the test's database; see helpers/fake-supabase.ts).
+ * it), `next/cache`, `next/headers` (draft mode is always off), and `@/lib/supabase/admin` (returns the
+ * test's database; see helpers/fake-supabase.ts).
  */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
@@ -35,6 +36,7 @@ const STUBS = {
       static redirect(url, status) { return Response.redirect(url, status); }
     }`,
   'next/cache': 'export const revalidatePath = () => {}; export const revalidateTag = () => {};',
+  'next/headers': 'export const draftMode = async () => ({ isEnabled: false, enable() {}, disable() {} });',
   '@/lib/supabase/admin': 'export const supabaseAdmin = () => globalThis.__testSupabase ?? null;',
 };
 

@@ -3,7 +3,6 @@ import { getProgrammeTypes } from '@/lib/programmes/types-data';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { dayOf, listProgrammes, sermonFor, typeOf } from './data';
-import { ProgrammesTabs } from './Tabs';
 
 const nice = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 
@@ -38,7 +37,6 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title="Programmes & Sermons" intro="Create a programme from its type: the sermon slots are made for you. After each day, add its sermon (audio, YouTube, Telegram) on the programme’s page." actions={<AdminButton href="/backoffice/programmes/new" icon="add">New programme</AdminButton>} />
-      <ProgrammesTabs current="programmes" />
       {list === null && <Notice tone="warn" title="Sanity isn’t connected">Add SANITY_API_WRITE_TOKEN to edit programmes.</Notice>}
       {sp.saved && <Notice>Saved.</Notice>}
       <section>

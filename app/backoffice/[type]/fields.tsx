@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { BODY_HELP } from '@/lib/admin-content/body-text';
+import { BODY_HELP, makeKey } from '@/lib/admin-content/body-text';
+import type { FieldSpec } from '@/lib/admin-content/specs';
 import { imageUrl, KEEP, type ImageValue } from '@/lib/admin-content/values';
 import { dataset, projectId } from '@/lib/sanity/env';
 import { fieldClass, shrinkImage } from '../form-kit';
@@ -25,8 +26,9 @@ async function send(file: File): Promise<{ ref: string } | { error: string }> {
 const smallButton = 'state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold disabled:opacity-50';
 
 /** One picture with its description: choose, replace or remove. The value goes in a hidden field as JSON. */
-export function ImageField({ name, label, initial, disabled, onBusy }: { name: string; label: string; initial: string; disabled?: boolean; onBusy: (b: boolean) => void }) {
-  const [img, setImg] = useState<ImageValue | null>(() => { try { return initial ? JSON.parse(initial) : null; } catch { return null; } });
+export function ImageField({ name, label, initial, disabled, onBusy, onChange }: { name?: string; label: string; initial: string; disabled?: boolean; onBusy: (b: boolean) => void; onChange?: (v: string) => void }) {
+  const [img, setImgState] = useState<ImageValue | null>(() => { try { return initial ? JSON.parse(initial) : null; } catch { return null; } });
+  const setImg = (v: ImageValue | null) => { setImgState(v); onChange?.(v ? JSON.stringify(v) : ''); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -43,7 +45,7 @@ export function ImageField({ name, label, initial, disabled, onBusy }: { name: s
   return (
     <div className="flex flex-col gap-3">
       <span className="text-label-lg font-semibold">{label}</span>
-      <input type="hidden" name={name} value={img ? JSON.stringify(img) : ''} />
+      {name && <input type="hidden" name={name} value={img ? JSON.stringify(img) : ''} />}
       <div className="flex flex-col gap-4 medium:flex-row medium:items-start">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -210,5 +212,82 @@ export function BodyField({ name, label, hint, initial, studioOnly, studioHref, 
       )}
       <input ref={file} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
     </div>
+  );
+}
+
+type Item = Record<string, string>;
+
+/**
+ * Repeated items (live times, numbers, join steps, questions): add, fill in, move up or down, remove.
+ * The list goes in a hidden field as JSON; lib/admin-content/values.ts checks each item on save.
+ */
+export function GroupField({ name, label, hint, fields, itemLabel = 'item', initial, disabled, onBusy }: {
+  name: string; label: string; hint?: string; fields: FieldSpec[]; itemLabel?: string; initial: string; disabled?: boolean; onBusy: (b: boolean) => void;
+}) {
+  const [list, setList] = useState<Item[]>(() => { try { const v = JSON.parse(initial || '[]'); return Array.isArray(v) ? v.map((x: Item) => ({ ...x, _key: x._key || makeKey() })) : []; } catch { return []; } });
+  const set = (i: number, k: string, v: string) => setList((l) => l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const move = (i: number, by: number) => setList((l) => { const c = [...l]; [c[i], c[i + by]] = [c[i + by], c[i]]; return c; });
+  const word = itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1);
+
+  const sub = (f: FieldSpec, x: Item, i: number) => {
+    const id = `${name}-${i}-${f.name}`;
+    const v = x[f.name] ?? '';
+    const common = { id, disabled, className: fieldClass, value: v };
+    let control: React.ReactNode;
+    switch (f.kind) {
+      case 'image': return <ImageField label={f.label} initial={v} disabled={disabled} onBusy={onBusy} onChange={(nv) => set(i, f.name, nv)} />;
+      case 'boolean':
+        return <label className="flex min-h-12 items-center gap-3 text-body-lg"><input type="checkbox" checked={v === 'on'} disabled={disabled} onChange={(e) => set(i, f.name, e.target.checked ? 'on' : '')} className="size-5 accent-[var(--color-primary)]" />{f.label}</label>;
+      case 'textarea': case 'list': case 'body':
+        control = <textarea {...common} rows={f.kind === 'body' ? 5 : 3} onChange={(e) => set(i, f.name, e.target.value)} />;
+        break;
+      case 'select':
+        control = (
+          <select {...common} onChange={(e) => set(i, f.name, e.target.value)}>
+            <option value="">Choose…</option>
+            {f.options?.map((o) => <option key={o.value} value={o.value}>{o.title}</option>)}
+          </select>
+        );
+        break;
+      case 'time': control = <input {...common} type="time" onChange={(e) => set(i, f.name, e.target.value)} />; break;
+      case 'number': control = <input {...common} inputMode="decimal" onChange={(e) => set(i, f.name, e.target.value)} />; break;
+      case 'url': control = <input {...common} inputMode="url" placeholder="https://…" onChange={(e) => set(i, f.name, e.target.value)} />; break;
+      default: control = <input {...common} onChange={(e) => set(i, f.name, e.target.value)} />;
+    }
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={id} className="text-body-sm font-semibold">{f.label}{f.required && <span className="text-primary" aria-hidden="true"> *</span>}</label>
+        {control}
+        {f.hint && <p className="text-body-sm text-on-surface-variant">{f.hint}</p>}
+      </div>
+    );
+  };
+
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="text-label-lg font-semibold">{label}</legend>
+      {hint && <p className="-mt-2 text-body-sm text-on-surface-variant">{hint}</p>}
+      <input type="hidden" name={name} value={JSON.stringify(list)} />
+      {list.length > 0 && (
+        <ol className="flex flex-col gap-3">
+          {list.map((x, i) => (
+            <li key={x._key} className="flex flex-col gap-4 rounded-xl border border-outline-variant p-4">
+              <div className="flex items-center gap-1">
+                <span className="mr-auto text-label-lg font-semibold">{word} {i + 1}</span>
+                <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`Move ${itemLabel} ${i + 1} up`} className="state-layer inline-flex size-10 items-center justify-center rounded-full disabled:opacity-40"><Icon name="arrow_upward" size={20} /></button>
+                <button type="button" disabled={disabled || i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${itemLabel} ${i + 1} down`} className="state-layer inline-flex size-10 items-center justify-center rounded-full disabled:opacity-40"><Icon name="arrow_downward" size={20} /></button>
+                <button type="button" disabled={disabled} onClick={() => setList((l) => l.filter((_, j) => j !== i))} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error"><Icon name="delete" size={20} /> Remove</button>
+              </div>
+              <div className={fields.length > 2 && fields.every((f) => !['textarea', 'list', 'body', 'image'].includes(f.kind)) ? 'grid gap-4 medium:grid-cols-3' : 'flex flex-col gap-4'}>
+                {fields.map((f) => <div key={f.name}>{sub(f, x, i)}</div>)}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div>
+        <button type="button" disabled={disabled} onClick={() => setList((l) => [...l, { _key: makeKey() }])} className={smallButton}><Icon name="add" size={20} /> Add a {itemLabel}</button>
+      </div>
+    </fieldset>
   );
 }

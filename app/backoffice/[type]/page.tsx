@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { EDITABLE } from '@/lib/admin-content/specs';
+import { adminHref, EDITABLE } from '@/lib/admin-content/specs';
 import { imageUrl } from '@/lib/admin-content/values';
 import { CATEGORIES } from '@/lib/blog';
 import { integrations } from '@/lib/integrations';
@@ -40,7 +40,7 @@ export default async function ContentListPage({ params, searchParams }: { params
       <PageTitle
         title={spec.plural}
         intro={data ? `${all.length} on the site. ${spec.intro}` : spec.intro}
-        actions={data && <AdminButton href={`/backoffice/${type}/new`} icon="add">Add {spec.label.toLowerCase()}</AdminButton>}
+        actions={data && <AdminButton href={`${adminHref(spec)}/new`} icon="add">Add {spec.label.toLowerCase()}</AdminButton>}
       />
       {saved && <p role="status" className="rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Saved “{saved}”. It shows on the website within a minute.</p>}
       {deleted && <p role="status" className="rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Deleted.</p>}
@@ -107,7 +107,7 @@ export default async function ContentListPage({ params, searchParams }: { params
                       </ConfirmButton>
                     </form>
                   )}
-                  <AdminButton href={`/backoffice/${type}/${d._id}`} icon="edit" variant="outlined">Edit</AdminButton>
+                  <AdminButton href={`${adminHref(spec)}/${d._id}`} icon="edit" variant="outlined">Edit</AdminButton>
                   {site && <AdminButton href={site} icon="open_in_new" variant="text" external>On site</AdminButton>}
                 </div>
               </li>

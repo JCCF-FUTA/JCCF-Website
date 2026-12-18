@@ -520,7 +520,7 @@ const siteSettings = defineType({
     defineField({
       name: 'liveWindows', title: 'Programme times (for automatic live checks)', type: 'array', group: 'live',
       description: 'The site checks YouTube every 15 minutes only inside these windows (Nigeria time).',
-      of: [defineArrayMember({ type: 'object', fields: [
+      of: [defineArrayMember({ type: 'object', name: 'liveWindow', fields: [
         { name: 'day', type: 'string', options: { list: DAYS } },
         { name: 'start', type: 'string', description: '24-hour, e.g. 16:00', validation: (r: Rule) => r.regex(/^\d{2}:\d{2}$/) },
         { name: 'end', type: 'string', description: '24-hour, e.g. 20:00', validation: (r: Rule) => r.regex(/^\d{2}:\d{2}$/) },
@@ -530,11 +530,11 @@ const siteSettings = defineType({
     defineField({ name: 'pinnedVideoId', title: 'Pinned YouTube video ID', type: 'string', group: 'home', description: 'Shown first among the latest sermons.' }),
     defineField({
       name: 'stats', type: 'array', group: 'home',
-      of: [defineArrayMember({ type: 'object', fields: [{ name: 'value', type: 'number' }, { name: 'suffix', type: 'string' }, { name: 'label', type: 'string' }, { name: 'note', type: 'string' }], preview: { select: { title: 'label', subtitle: 'value' } } })],
+      of: [defineArrayMember({ type: 'object', name: 'stat', fields: [{ name: 'value', type: 'number' }, { name: 'suffix', type: 'string' }, { name: 'label', type: 'string' }, { name: 'note', type: 'string' }], preview: { select: { title: 'label', subtitle: 'value' } } })],
     }),
     defineField({
       name: 'instagramPosts', title: 'Instagram posts (fallback strip)', type: 'array', group: 'home',
-      of: [defineArrayMember({ type: 'object', fields: [{ name: 'url', type: 'url', title: 'Post link' }, imageWithAlt('image', 'Image')], preview: { select: { title: 'url', media: 'image' } } })],
+      of: [defineArrayMember({ type: 'object', name: 'instagramPost', fields: [{ name: 'url', type: 'url', title: 'Post link' }, imageWithAlt('image', 'Image')], preview: { select: { title: 'url', media: 'image' } } })],
     }),
     defineField({ name: 'whatsappChannel', title: 'WhatsApp channel link', type: 'url', group: 'contact' }),
     defineField({ name: 'email', type: 'string', group: 'contact' }),

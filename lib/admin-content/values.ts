@@ -16,6 +16,11 @@ export type Converted = { set: Record<string, unknown>; unset: string[]; errors:
 export const KEEP = '__keep__';
 
 const ASSET = /^image-[a-f0-9]+-\d+x\d+-\w+$/i;
+const DOC_ID = /^[\w-]+(\.[\w-]+)?$/;
+
+/** A field's value; names with a dot reach inside an object (socials.instagram). */
+export const valueAt = (doc: Record<string, unknown> | null | undefined, name: string): unknown =>
+  name.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), doc ?? undefined);
 const URL_RE = /^https?:\/\/\S+$/i;
 
 /* ───────── dates and times, always in Nigerian time (WAT, UTC+1, no daylight saving) ───────── */
@@ -116,6 +121,7 @@ export function convert(spec: ContentSpec, raw: Raw, opts: Opts): Converted {
     switch (f.kind) {
       case 'text': case 'textarea':
         if (!v) { empty(); break; }
+        if (f.pattern && !new RegExp(f.pattern.re).test(v)) { errors.push(`${f.label}: ${f.pattern.message}`); break; }
         set[f.name] = v;
         break;
       case 'slug': {
@@ -179,10 +185,42 @@ export function convert(spec: ContentSpec, raw: Raw, opts: Opts): Converted {
         else set[f.name] = sec;
         break;
       }
+      case 'time': {
+        if (!v) { empty(); break; }
+        const t = parseClock(v);
+        if (!t) errors.push(`${f.label}: write the time like 16:00 or 4:00 PM.`);
+        else set[f.name] = t;
+        break;
+      }
+      case 'ref':
+        if (!v) { empty(); break; }
+        if (!DOC_ID.test(v) || v.startsWith('drafts.')) errors.push(`${f.label}: choose one from the list.`);
+        else set[f.name] = { _type: 'reference', _ref: v };
+        break;
+      case 'group': {
+        const list = safeJson<Raw[]>(v || '[]');
+        if (!Array.isArray(list)) { errors.push(`${f.label}: reload the page and try again.`); break; }
+        const word = f.itemLabel ?? 'item';
+        const out: Record<string, unknown>[] = [];
+        list.forEach((item, i) => {
+          const subs = f.fields ?? [];
+          if (subs.every((sf) => !String(item?.[sf.name] ?? '').trim())) return; // a blank item is left out
+          const r = convert({ ...spec, fields: subs }, item, { mode: 'form', isNew: true, existing: null, key });
+          errors.push(...r.errors.map((e) => `${f.label}, ${word} ${i + 1}: ${e}`));
+          out.push({ _type: f.itemType ?? word, _key: typeof item._key === 'string' && /^[\w-]{1,40}$/.test(item._key) ? item._key : key(), ...r.set });
+        });
+        if (!out.length) { empty(); break; }
+        set[f.name] = out;
+        break;
+      }
       case 'list': {
         const list = items(v);
         if (!list.length) { empty(); break; }
-        if (f.youtubeIds) {
+        if (f.numbers) {
+          const nums = list.map((x) => Number(x));
+          if (nums.some((x) => !Number.isInteger(x) || x < 1 || x > 60)) errors.push(`${f.label}: one whole number per line, like 1, 2, 3.`);
+          else set[f.name] = [...new Set(nums)].sort((a, b) => a - b);
+        } else if (f.youtubeIds) {
           const ids = list.map((x) => youtubeIdFrom(x));
           const bad = list.filter((_, i) => !ids[i]);
           if (bad.length) errors.push(`${f.label}: these aren’t YouTube links: ${bad.join(', ')}`);
@@ -219,6 +257,7 @@ export function convert(spec: ContentSpec, raw: Raw, opts: Opts): Converted {
         if (!v) { empty(); break; }
         const body = textToBody(v, key);
         const problems = bodyProblems(body, { postBlocks: Boolean(f.postBlocks) });
+        if (f.simple && body.some((b) => b._type !== 'block' || (b as { style?: string }).style !== 'normal')) problems.push('only paragraphs, bullets, numbered items, bold, italic and links here (no headings, quotes or pictures).');
         if (problems.length) errors.push(...problems.map((p) => `${f.label}: ${p}`));
         else set[f.name] = body;
         break;
@@ -260,7 +299,7 @@ export function toRaw(spec: ContentSpec, doc: Record<string, unknown>, mode: 'fo
   const studioOnly: Record<string, string[]> = {};
   for (const f of spec.fields) {
     if (mode === 'sheet' && f.noSheet) continue;
-    const v = doc[f.name];
+    const v = valueAt(doc, f.name);
     if (v === undefined || v === null || v === '') {
       // Never set: show the default (e.g. "Send reminders" ticked), so saving the form keeps it.
       raw[f.name] = v === undefined && f.initial !== undefined && (f.kind === 'boolean' || f.kind === 'checks')
@@ -280,6 +319,10 @@ export function toRaw(spec: ContentSpec, doc: Record<string, unknown>, mode: 'fo
       case 'duration': raw[f.name] = typeof v === 'number' ? formatDuration(v) : ''; break;
       case 'list': raw[f.name] = (v as string[]).map((x) => (f.youtubeIds ? `https://youtu.be/${x}` : x)).join(mode === 'form' ? '\n' : ' | '); break;
       case 'checks': raw[f.name] = (v as string[]).join(mode === 'form' ? ',' : ' | '); break;
+      case 'ref': raw[f.name] = (v as { _ref?: string })._ref ?? ''; break;
+      case 'group':
+        raw[f.name] = JSON.stringify((v as Record<string, unknown>[]).map((item) => ({ _key: String(item._key ?? ''), ...toRaw({ ...spec, fields: f.fields ?? [] }, item, 'form').raw })));
+        break;
       case 'people': raw[f.name] = (v as { name?: string; role?: string }[]).map((p) => [p.name, p.role].filter(Boolean).join(' | ')).join(mode === 'form' ? '\n' : '; '); break;
       case 'body': {
         const { text, unsupported } = bodyToText(v as BodyBlock[]);
@@ -305,4 +348,25 @@ export function toRaw(spec: ContentSpec, doc: Record<string, unknown>, mode: 'fo
 export function imageUrl(ref: string, projectId: string, dataset: string): string | null {
   const m = ref.match(/^image-([a-f0-9]+)-(\d+x\d+)-(\w+)$/i);
   return m && projectId ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}` : null;
+}
+
+/* ───────── whole documents (Settings drafts and publishes) ───────── */
+
+type Doc = Record<string, unknown>;
+
+/** The document with the form's changes: names with a dot (socials.instagram) go inside their object. */
+export function applyChanges(base: Doc, set: Doc, unset: string[]): Doc {
+  const out: Doc = structuredClone(base);
+  const parentOf = (path: string, make: boolean) => {
+    const parts = path.split('.');
+    let o = out;
+    for (const k of parts.slice(0, -1)) {
+      if (!o[k] || typeof o[k] !== 'object') { if (!make) return null; o[k] = {}; }
+      o = o[k] as Doc;
+    }
+    return { o, k: parts.at(-1)! };
+  };
+  for (const [path, v] of Object.entries(set)) { const p = parentOf(path, true)!; p.o[p.k] = v; }
+  for (const path of unset) { const p = parentOf(path, false); if (p) delete p.o[p.k]; }
+  return out;
 }

@@ -26,7 +26,8 @@ export function PastProgramme({ p, videos, editions, type }: { p: Programme; vid
   const noSermons = type ? !type.hasSermons : false;
   const ministers = (p.slots ?? []).filter((x) => x.ministerName);
   const series = seriesOf(p);
-  const s = SERIES[series];
+  // A programme with no series of its own ("Other") is named after its type instead (JCCF Pulpit Rotation).
+  const s = series === 'other' && type ? { ...SERIES.other, label: type.name, full: type.name } : SERIES[series];
   const recordingId = p.recordingUrl ? youtubeIdFrom(p.recordingUrl) : null;
   const photos = p.photos ?? [];
   const sermons = p.relatedSermons ?? [];

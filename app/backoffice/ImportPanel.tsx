@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { fieldForHeader, sheetFields, SPECS } from '@/lib/admin-content/specs';
+import { adminHref, fieldForHeader, sheetFields, SPECS } from '@/lib/admin-content/specs';
 import type { Raw } from '@/lib/admin-content/values';
 import { COLUMNS, parseCsv } from '@/lib/content/fellowship-sheet';
 import { csvRow } from '@/lib/csv';
@@ -140,7 +140,7 @@ export function ImportPanel({ specKey, disabled }: { specKey: string; disabled?:
           <button type="button" onClick={() => download(`jccf-${specKey}-template.csv`, [csvRow(columns.map((c) => c.name))])} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
             <Icon name="download" size={20} /> Template
           </button>
-          <a href={`/backoffice/${specKey}/export`} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
+          <a href={`${s ? adminHref(s) : `/backoffice/${specKey}`}/export`} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
             <Icon name="download" size={20} /> Export all ({spec.plural.toLowerCase()})
           </a>
         </div>

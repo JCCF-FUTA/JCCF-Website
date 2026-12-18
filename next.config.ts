@@ -31,6 +31,15 @@ const nextConfig: NextConfig = {
       { source: '/devotionals/:slug', destination: '/blog/:slug', permanent: true },
       { source: '/gallery', destination: '/programmes/past', permanent: true },
       { source: '/gallery/:path*', destination: '/programmes/past', permanent: true },
+      // Backoffice sections (Group 8): plain addresses for each section, and old pages that moved.
+      { source: '/backoffice/inbox', destination: '/backoffice/messages', permanent: false },
+      { source: '/backoffice/audience', destination: '/backoffice/subscribers', permanent: false },
+      { source: '/backoffice/emails', destination: '/backoffice/newsletters', permanent: false },
+      { source: '/backoffice/opportunities', destination: '/backoffice/scholarships', permanent: false },
+      { source: '/backoffice/units', destination: '/backoffice/settings/units', permanent: false },
+      { source: '/backoffice/units/:path*', destination: '/backoffice/settings/units/:path*', permanent: false },
+      { source: '/backoffice/programme-types', destination: '/backoffice/settings/programme-types', permanent: false },
+      { source: '/backoffice/programme-types/:path*', destination: '/backoffice/settings/programme-types/:path*', permanent: false },
     ];
   },
   async headers() {
@@ -58,14 +67,20 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
       },
       {
+        // A programme's sermon slots use the same audio upload.
+        source: '/backoffice/programmes/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
+      },
+      {
         // That worker and ffmpeg itself (scripts/copy-ffmpeg.mjs). A worker follows the CSP of its own
         // script's response, not the page's, so these files need 'wasm-unsafe-eval' too.
         source: '/ffmpeg/:path*',
         headers: [{ key: 'Content-Security-Policy', value: contentSecurityPolicy({ ...csp, wasm: true }) }],
       },
       {
+        // The Studio is in no menu and never indexed (it keeps its own Sanity login).
         source: '/studio/:path*',
-        headers: [{ key: 'Content-Security-Policy', value: STUDIO_CSP }],
+        headers: [{ key: 'Content-Security-Policy', value: STUDIO_CSP }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
     ];
   },

@@ -10,7 +10,6 @@ import { dayOf, getProgramme, sermonFor, typeOf } from '../data';
 import { Photos } from '../Photos';
 import { ProgrammeForm } from '../ProgrammeForm';
 import { MinistersForm, SlotSermonForm, type SlotView } from '../Slots';
-import { ProgrammesTabs } from '../Tabs';
 
 const SAVED: Record<string, string> = { new: 'Programme created. Plan the ministers below.', programme: 'Saved.', hidden: 'Hidden from the website and every email.', shown: 'Back on the website.' };
 const timeOf = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
@@ -38,7 +37,6 @@ export default async function ProgrammePage({ params, searchParams }: { params: 
         intro={[t?.name ?? p.kind, p.session].filter(Boolean).join(' · ')}
         actions={<>{p.slug && !p.hidden && <AdminButton href={`/programmes/${p.slug}`} icon="open_in_new" variant="outlined" external>On the site</AdminButton>}<AdminButton href={`/backoffice/programmes/${p._id}/details`} icon="edit" variant="outlined">More details</AdminButton></>}
       />
-      <ProgrammesTabs current="programmes" />
       {sp.saved && SAVED[sp.saved] && <Notice>{SAVED[sp.saved]}</Notice>}
       {p.hidden && <Notice tone="warn" title="Hidden">This programme isn’t on the website or in any email.</Notice>}
       {!t && <Notice tone="warn" title="No programme type">Choose its type below to get sermon slots.</Notice>}

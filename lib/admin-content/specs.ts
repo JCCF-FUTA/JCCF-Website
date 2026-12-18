@@ -16,7 +16,10 @@ export type FieldKind =
   | 'body'      // plain-text body → Portable Text (lib/admin-content/body-text.ts)
   | 'image'     // one picture with a description (uploaded in the browser, one at a time)
   | 'images'    // a photo gallery (same, many)
-  | 'checks';   // tick boxes from `options` → array of their values (sheet: values separated by |)
+  | 'checks'    // tick boxes from `options` → array of their values (sheet: values separated by |)
+  | 'group'     // repeated items, each with its own `fields` (live times, numbers, join steps, questions)
+  | 'ref'       // pick one document of `refType` (the featured programme)
+  | 'time';     // 16:00 (24-hour)
 
 export type FieldSpec = {
   name: string;
@@ -46,11 +49,25 @@ export type FieldSpec = {
   urls?: boolean;
   /** datetime: this field may be a date only when the "time not announced" box is ticked */
   allDayFlag?: string;
+  /** group: the fields of each item (no images, groups or bodies with pictures inside) */
+  fields?: FieldSpec[];
+  /** group: a word for one item ("step", "question") */
+  itemLabel?: string;
+  /** list: each line is a whole number (days with a sermon) */
+  numbers?: boolean;
+  /** body: plain paragraphs, bullets, numbers, bold, italic and links only (no headings, quotes or pictures) */
+  simple?: boolean;
+  /** ref: the Sanity type to pick from */
+  refType?: string;
+  /** text: what it must look like (a regular expression), and what to say when it doesn't */
+  pattern?: { re: string; message: string };
 };
 
 export type ContentSpec = {
   /** URL segment: /backoffice/programmes */
   key: string;
+  /** Where its pages live when not /backoffice/<key> (Units: settings/units). The old address redirects. */
+  admin?: string;
   type: string;
   label: string;
   plural: string;
@@ -73,6 +90,9 @@ export type ContentSpec = {
 const POST_CATEGORY_OPTIONS = Object.entries(CATEGORIES).map(([value, c]) => ({ value, title: c.label }));
 const day = (v: unknown) => (typeof v === 'string' && v ? new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(new Date(v)) : '');
 const slugOf = (d: Record<string, unknown>) => (d.slug as { current?: string } | undefined)?.current ?? (typeof d.slug === 'string' ? d.slug : '');
+
+/** The backoffice address of a type's list: /backoffice/blog, /backoffice/settings/units. */
+export const adminHref = (spec: Pick<ContentSpec, 'key' | 'admin'>) => `/backoffice/${spec.admin ?? spec.key}`;
 
 export const SPECS: Record<string, ContentSpec> = {
   programmes: {
@@ -167,6 +187,7 @@ export const SPECS: Record<string, ContentSpec> = {
   },
   units: {
     key: 'units',
+    admin: 'settings/units',
     type: 'unit',
     label: 'Unit',
     plural: 'Units',
@@ -184,6 +205,35 @@ export const SPECS: Record<string, ContentSpec> = {
         options: ['groups', 'mic', 'theater_comedy', 'campaign', 'handshake', 'event_available', 'volunteer_activism', 'menu_book', 'school', 'church', 'favorite', 'photo_library', 'live_tv', 'local_library']
           .map((v) => ({ value: v, title: v.replace(/_/g, ' ') })),
       },
+    ],
+  },
+  'programme-types': {
+    key: 'programme-types',
+    admin: 'settings/programme-types',
+    type: 'programmeType',
+    label: 'Programme type',
+    plural: 'Programme types',
+    intro: 'Each type decides a programme’s sermon slots: one per minister (Freshers Summit, Workers Retreat), one per sermon day (Prayer & Prophetic Week, Teaching Week), or none (Pulpit Rotation). Changing a type affects new programmes; existing ones keep their slots.',
+    match: 'slug',
+    titleField: 'name',
+    order: 'name asc',
+    subtitle: (d) => (d.sermonModel === 'days' ? `${d.days ?? 1} days · sermons on days ${((d.sermonDays as number[] | undefined) ?? []).join(', ') || 'none yet'}` : d.sermonModel === 'none' || d.hasSermons === false ? 'No sermons' : 'One sermon per minister'),
+    fields: [
+      { name: 'name', label: 'Name', kind: 'text', required: true, section: 'The type' },
+      { name: 'slug', label: 'Short name', kind: 'slug', from: 'name', hint: 'Used to match the import file. Leave empty to make it from the name.' },
+      { name: 'aliases', label: 'Also called', kind: 'list', hint: 'Other names in old programmes or import files, one per line, e.g. PPW.' },
+      { name: 'series', label: 'Series', kind: 'select', options: SERIES_OPTIONS, hint: 'Groups its programmes on Past Programmes.' },
+      { name: 'defaultDescription', label: 'Description for new programmes', kind: 'textarea' },
+      { name: 'hasSermons', label: 'Has sermons', kind: 'boolean', initial: true, section: 'Sermons' },
+      { name: 'sermonModel', label: 'Sermon slots', kind: 'select', required: true, initial: 'ministers', options: [{ value: 'ministers', title: 'One per minister' }, { value: 'days', title: 'One per sermon day' }, { value: 'none', title: 'No sermons' }] },
+      { name: 'defaultMinisters', label: 'Ministers to start with', kind: 'number', half: true, hint: 'For “one per minister”.' },
+      { name: 'days', label: 'Number of days', kind: 'number', half: true, hint: 'For “one per sermon day”.' },
+      { name: 'sermonDays', label: 'Days with a sermon', kind: 'list', numbers: true, hint: 'One day number per line, e.g. 1 2 3 4 5 7.' },
+      {
+        name: 'offDays', label: 'Days without a sermon', kind: 'group', itemType: 'offDay', itemLabel: 'day', noSheet: true,
+        fields: [{ name: 'day', label: 'Day', kind: 'number', required: true }, { name: 'label', label: 'What happens', kind: 'text', required: true, hint: 'e.g. Evangelism, Choir concert' }],
+      },
+      { name: 'livestreamAllowed', label: 'Can have a livestream', kind: 'boolean', initial: true },
     ],
   },
   sermons: {
@@ -216,7 +266,7 @@ export const SPECS: Record<string, ContentSpec> = {
 };
 
 /** The types with the generic add/edit/delete screens (sermons and fellowships have their own). */
-export const EDITABLE = ['programmes', 'blog', 'leaders', 'units'] as const;
+export const EDITABLE = ['programmes', 'blog', 'leaders', 'units', 'programme-types'] as const;
 
 /** The field a spreadsheet column means: its name or its label, in any case, with spaces, _ or - */
 export function fieldForHeader(spec: ContentSpec, header: string): FieldSpec | null {

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { BackButton } from '@/components/site/BackButton';
 import { Icon } from '@/components/ui/Icon';
 import { signOut } from './actions';
-import { AdminNav, type NavGroup } from './AdminNav';
+import { AdminNav, SectionTabs } from './AdminNav';
 import { getAdmin } from './guard';
 import { unreadCount } from './messages/data';
 
@@ -44,43 +44,6 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   }
 
   const badges = await badgeCounts(admin);
-  const groups: NavGroup[] = [
-    { items: [{ href: '/backoffice', label: 'Overview', icon: 'dashboard' }] },
-    {
-      label: 'Website',
-      items: [
-        { href: '/backoffice/programmes', label: 'Programmes', icon: 'calendar_month' },
-        { href: '/backoffice/sermons', label: 'Sermons', icon: 'mic' },
-        { href: '/backoffice/blog', label: 'Blog', icon: 'article' },
-        { href: '/backoffice/fellowships', label: 'Fellowships', icon: 'church' },
-        { href: '/backoffice/contacts/household-executives', label: 'Leadership', icon: 'groups' },
-        { href: '/backoffice/leaders', label: 'Advisers & patrons', icon: 'person' },
-        { href: '/backoffice/units', label: 'Units', icon: 'handshake' },
-        { href: '/backoffice/content', label: 'Pages & content', icon: 'web' },
-      ],
-    },
-    {
-      label: 'Audience',
-      items: [
-        { href: '/backoffice/newsletters', label: 'Newsletters', icon: 'campaign' },
-        { href: '/backoffice/automations', label: 'Automatic emails', icon: 'schedule_send' },
-        { href: '/backoffice/announcements', label: 'Announcements', icon: 'event' },
-        { href: '/backoffice/scholarships', label: 'Scholarships', icon: 'school' },
-        { href: '/backoffice/subscribers', label: 'Subscribers', icon: 'groups' },
-        { href: '/backoffice/lists', label: 'Email lists', icon: 'list_alt' },
-        { href: '/backoffice/contacts', label: 'Contact lists', icon: 'contacts' },
-        { href: '/backoffice/birthdays', label: 'Birthdays', icon: 'cake' },
-      ],
-    },
-    {
-      label: 'Inbox',
-      items: [
-        { href: '/backoffice/messages', label: 'Messages', icon: 'mail', badge: badges.messages },
-        { href: '/backoffice/prayer', label: 'Prayer requests', icon: 'favorite', badge: badges.prayer },
-        { href: '/backoffice/testimonies', label: 'Testimonies', icon: 'campaign', badge: badges.testimonies },
-      ],
-    },
-  ];
 
   return (
     <div className="min-h-svh bg-surface-container-low expanded:grid expanded:grid-cols-[264px_1fr]">
@@ -95,7 +58,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
           </form>
         </div>
         <div className="expanded:flex-1 expanded:overflow-y-auto expanded:px-3 expanded:py-2">
-          <AdminNav groups={groups} />
+          <AdminNav badges={{ inbox: badges.messages + badges.prayer, testimonies: badges.testimonies }} />
         </div>
         <div className="hidden flex-col gap-2 border-t border-outline-variant p-4 expanded:flex">
           <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-label-lg font-semibold text-primary hover:bg-surface-container">
@@ -122,6 +85,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
         )}
         <div className="mx-auto max-w-6xl">
           <BackButton className="mb-4" />
+          <SectionTabs />
           {children}
         </div>
       </main>
