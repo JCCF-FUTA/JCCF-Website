@@ -25,7 +25,7 @@ const select = 'h-12 w-full rounded-lg border border-outline bg-surface px-3 tex
 
 /**
  * /scholarships: what's open now (approved by the executives, not closed), filtered from the URL; the
- * watchlist scholarships that usually open in the next two months; the starter list; and the Monday email.
+ * watchlist scholarships that usually open in the next two months; and the Monday email.
  * Reads only the public views (lib/scholarships/public.ts).
  */
 export default async function ScholarshipsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -131,14 +131,6 @@ export default async function ScholarshipsPage({ searchParams }: { searchParams:
           </div>
 
           <aside className="flex flex-col gap-6 expanded:col-span-4">
-            {data.starterPdf && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-surface-container-low p-6" data-reveal="up">
-                <h2 className="text-title-lg font-semibold">Starter list</h2>
-                <p className="text-body-lg">Twenty national scholarships for undergraduates: who can apply, when they usually open and what they pay.</p>
-                <p className="text-body-md text-on-surface-variant">Compiled by Dr B. M. Macaulay. Shared with thanks.</p>
-                <div><LinkButton href={data.starterPdf} external variant="outlined" icon="download">Download the list (PDF)</LinkButton></div>
-              </div>
-            )}
             <div id="subscribe" className="flex scroll-mt-28 flex-col gap-4 rounded-2xl bg-primary-container p-6 text-on-primary-container expanded:sticky expanded:top-24" data-reveal="up">
               <h2 className="text-title-lg font-semibold">Get new scholarships every Monday</h2>
               <p className="text-body-lg">One email on Monday morning with what’s new and what closes soon. Nothing new, no email. Unsubscribe any time.</p>

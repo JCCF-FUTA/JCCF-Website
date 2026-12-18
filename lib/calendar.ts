@@ -16,8 +16,8 @@ export const programmeEnd = (p: Programme) => p.end ?? new Date(new Date(p.start
 
 /**
  * "Add to calendar": Google Calendar's new-event page, filled in with the programme's title, dates,
- * venue and a link back to the site. The visitor checks it and taps Save (no file download).
- * Apple and Outlook users can still get an .ics file from the programme page (`icsHref`).
+ * venue and a link back to the site. The visitor checks it and taps Save. Google Calendar links only: no
+ * .ics file downloads anywhere (agreed Dec 2026).
  */
 export function googleCalendarUrl(p: Programme) {
   const dates = p.allDay
@@ -34,6 +34,3 @@ export function googleCalendarUrl(p: Programme) {
   if (p.venue) params.set('location', p.venue);
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
-
-/** The same event as an .ics file, for Apple Calendar and Outlook. */
-export const icsHref = (p: Programme) => `/api/calendar/${p.slug}`;

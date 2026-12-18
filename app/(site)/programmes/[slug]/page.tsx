@@ -8,7 +8,6 @@ import { getVideosByIds } from '@/lib/youtube';
 import { formatRange, formatTime, isPast, programmeLine } from '@/lib/format';
 import { toPlainText } from '@/lib/content/blocks';
 import { SITE } from '@/lib/site';
-import { icsHref } from '@/lib/calendar';
 import { Countdown } from '@/components/programmes/Countdown';
 import { calendarHref, ProgrammeCard, whatsappShare } from '@/components/programmes/ProgrammeCard';
 import { PastProgramme } from '@/components/programmes/PastProgramme';
@@ -102,11 +101,6 @@ export default async function ProgrammePage({ params }: { params: Promise<{ slug
               <Link data-hero-item href={`/programmes/past?series=${series}`} className="inline-flex min-h-12 items-center gap-1.5 self-start text-label-lg font-semibold text-on-stage-variant transition-colors hover:text-on-stage">
                 <Icon name="history" size={20} /> Past editions of {SERIES[series].full} ({pastEditions.length}) <Icon name="arrow_forward" size={16} />
               </Link>
-            )}
-            {!past && (
-              <a data-hero-item href={icsHref(p)} className="inline-flex min-h-12 items-center gap-1.5 self-start text-label-lg font-semibold text-on-stage-variant transition-colors hover:text-on-stage">
-                <Icon name="download" size={20} /> Apple or Outlook calendar (.ics)
-              </a>
             )}
           </div>
         </div>

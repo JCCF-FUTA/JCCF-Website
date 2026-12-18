@@ -14,7 +14,12 @@ import { useSitePath } from './useSitePath';
 
 type Socials = SiteSettings['socials'];
 
-/** Top app bar + live banner + navigation drawer (DESIGN §C01, C02, C24). Always stays at the top; turns solid once scrolled. */
+/**
+ * Top app bar + live banner + navigation (DESIGN §C01, C02, C24). Always stays at the top; turns solid once scrolled.
+ * From 1024px the links sit across the header, with the less-used ones under "More"; the menu button (and its
+ * full-screen drawer) is only for narrower screens.
+ */
+const MORE_NAV = MENU_NAV.filter((n) => n.href !== '/' && n.href !== '/give' && !MAIN_NAV.some((m) => m.href === n.href));
 export function Header({ live, socials }: { live: LiveStatus; socials: Socials }) {
   const pathname = useSitePath();
   const [solid, setSolid] = useState(false);
@@ -67,7 +72,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
               </span>
             </Link>
 
-            <nav aria-label="Main" className="hidden expanded:block">
+            <nav aria-label="Main" className="hidden min-[64rem]:block">
               <ul className="flex items-center gap-1">
                 {MAIN_NAV.map((item) => {
                   const active = isActive(item.href);
@@ -94,6 +99,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
                     </li>
                   );
                 })}
+                <li><MoreMenu isActive={isActive} solid={solid} pathname={pathname} /></li>
               </ul>
             </nav>
 
@@ -116,7 +122,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
               aria-label="Open menu"
               aria-expanded={open}
               aria-controls="site-menu"
-              className="state-layer -mr-2 inline-flex size-12 items-center justify-center rounded-full"
+              className="state-layer -mr-2 inline-flex size-12 items-center justify-center rounded-full min-[64rem]:hidden"
             >
               <Icon name="menu" />
             </button>
@@ -126,6 +132,47 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
 
       <NavDrawer open={open} onClose={() => setOpen(false)} isActive={isActive} watchHref={watchHref} live={live.live} socials={socials} />
     </>
+  );
+}
+
+/** "More": the rest of the site's pages, as a small dropdown on wide screens (never a hamburger there). */
+function MoreMenu({ isActive, solid, pathname }: { isActive: (h: string) => boolean; solid: boolean; pathname: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const current = MORE_NAV.some((n) => isActive(n.href));
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="more-menu"
+        className={cn('state-layer inline-flex h-12 items-center gap-1 rounded-full pr-3 pl-4 text-title-sm font-semibold', current && (solid ? 'text-primary' : 'text-white'))}
+      >
+        More <Icon name="keyboard_arrow_down" size={20} className={cn('transition-transform duration-200', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul id="more-menu" className="theme-light absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-2 text-on-surface shadow-elev-3">
+          {MORE_NAV.map((n) => (
+            <li key={n.href}>
+              <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}
+                className={cn('flex min-h-12 items-center rounded-xl px-4 text-body-lg hover:bg-surface-container', isActive(n.href) && 'font-semibold text-primary')}>
+                {n.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

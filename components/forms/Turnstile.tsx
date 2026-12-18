@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { useEffect, useRef } from 'react';
+import { cn } from '@/lib/cn';
 import { TURNSTILE_SITE_KEY, type TurnstileAction } from '@/lib/turnstile-config';
 
 declare global {
@@ -21,8 +22,9 @@ const SITE_KEY = TURNSTILE_SITE_KEY;
  * Loaded only on pages with a form (DESIGN §14: no third-party script on first paint elsewhere).
  * `action` names the form; the server checks Cloudflare reports the same one (lib/turnstile.ts).
  * Tokens are single-use: the form bumps `resetKey` after each submission to get a fresh one.
+ * Size "flexible": it stretches to the form's width, down to Cloudflare's 300px minimum.
  */
-export function Turnstile({ action, onToken, resetKey }: { action: TurnstileAction; onToken: (token: string | null) => void; resetKey?: number }) {
+export function Turnstile({ action, onToken, resetKey, className }: { action: TurnstileAction; onToken: (token: string | null) => void; resetKey?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | undefined>(undefined);
 
@@ -58,7 +60,8 @@ export function Turnstile({ action, onToken, resetKey }: { action: TurnstileActi
   return (
     <>
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="lazyOnload" onLoad={render} />
-      <div ref={ref} className="min-h-0 empty:hidden" />
+      {/* Flexible size: fills the form's width (Cloudflare's minimum is 300px). 16px from the button whenever it shows. */}
+      <div ref={ref} className={cn('min-h-0 w-full max-w-full empty:hidden [&:not(:empty)]:my-4', className)} />
     </>
   );
 }

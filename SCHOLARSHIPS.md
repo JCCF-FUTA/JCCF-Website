@@ -44,11 +44,7 @@ in the backoffice, for executives only.
    ("November-December" → November and December; "Flexible" → no set month). The names to match by
    ("NLNG", "SPDC", "Shell") are worked out from each name; edit them under *Also known as*. Importing
    again updates entries with the same name.
-3. **Upload the starter list.** Watchlist tab → *Starter list (PDF)* → choose Dr B. M. Macaulay's PDF →
-   Save. It goes to Cloudinary (`jccf/scholarships/macaulay-starter-list`), and the card appears on
-   /scholarships. Cloudinary blocks PDF delivery on new free accounts: if the link shows an error, turn
-   on *Allow delivery of PDF and ZIP files* in Cloudinary → Settings → Security. You can also paste
-   a link instead.
+3. The starter list card was removed from the public page (Dec 2026); nothing to upload.
 4. **Add sources** under *Sources*: a name, the web address, and whether it's a feed (RSS or Atom) or a
    web page. Use *Test this source now* to see what it would find (nothing is saved). Sources can be
    imported and exported as CSV (`name, url, kind, active, check_every_days, notes`).

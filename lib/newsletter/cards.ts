@@ -1,4 +1,5 @@
 import 'server-only';
+import { googleCalendarUrl } from '@/lib/calendar';
 import { getProgrammes, getSermons } from '@/lib/data';
 import { dateParts, formatTime, isPast, programmeLine } from '@/lib/format';
 import { SITE } from '@/lib/site';
@@ -42,7 +43,7 @@ export async function cardOptions(): Promise<CardOptions> {
       fill: {
         weekday: d.weekday, date: `${d.day} ${titleMonth(d.month)}`, title: p.title,
         time: p.allDay ? '' : formatTime(p.start), venue: p.venue ?? '',
-        buttonLabel: 'Add to my calendar', buttonUrl: `${SITE.url}/api/calendar/${p.slug}`, url,
+        buttonLabel: 'Add to Google Calendar', buttonUrl: googleCalendarUrl(p), url,
       },
     };
   });

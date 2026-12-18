@@ -83,7 +83,9 @@ export function NewsletterForm({ source, compact, stacked, tone = 'light', endpo
           </Button>
         )}
       </div>
-      <Turnstile action="newsletter" onToken={setToken} resetKey={resetKey} />
+      {/* Every use of this form sits in a card with 24px padding: on phones the check may use that padding,
+          so it keeps Cloudflare's 300px minimum on a 360px screen without overflowing. */}
+      <Turnstile action="newsletter" onToken={setToken} resetKey={resetKey} className="max-medium:-mx-6 max-medium:w-[calc(100%+3rem)] max-medium:max-w-none" />
       <p className={cn('mt-3 px-5 text-body-sm', labelTone)}>
         We only use your email to send you these emails. <Link href="/privacy" className="font-semibold underline underline-offset-2">Privacy policy</Link>
       </p>

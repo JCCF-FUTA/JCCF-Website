@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { lagosDayOf } from '@/lib/automations/dates';
-import { cloudinaryConfig, signParams } from '@/lib/cloudinary';
 import { checkOpportunity, formInput, manualKey, parseSourcesCsv, parseWatchlistCsv } from '@/lib/scholarships/admin';
 import { describeImport, importSeed, looksLikeOpportunities } from '@/lib/opportunities/import';
 import { parseSeed } from '@/lib/opportunities/seed';
@@ -199,35 +198,6 @@ export async function importWatchlist(form: FormData) {
     if (was) updated++; else added++;
   }
   done(`?tab=watchlist&saved=imported&added=${added}&updated=${updated}${errors.length ? `&note=${encodeURIComponent(errors.slice(0, 5).join(' '))}` : ''}`);
-}
-
-// ───── The starter list PDF ─────
-
-/** Upload Dr Macaulay's PDF to Cloudinary (folder jccf/scholarships), or save a link, or take it off. */
-export async function saveStarterPdf(form: FormData) {
-  const a = await admin();
-  let url: string | null = String(form.get('url') ?? '').trim() || null;
-  const file = form.get('file');
-  if (form.get('remove') === '1') url = null;
-  else if (file instanceof File && file.size) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return fail('watchlist', 'Choose a PDF file.');
-    if (file.size > 3_900_000) return fail('watchlist', 'The PDF is too big to upload here (4 MB at most). Upload it to Cloudinary yourself and paste its link.');
-    const cfg = cloudinaryConfig();
-    if (!cfg) return fail('watchlist', 'Cloudinary isn’t set up (NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET). Paste a link instead.');
-    const params = { folder: 'jccf/scholarships', public_id: 'macaulay-starter-list', overwrite: 'true', timestamp: String(Math.floor(Date.now() / 1000)) };
-    const body = new FormData();
-    for (const [k, v] of Object.entries({ ...params, api_key: cfg.apiKey, signature: signParams(params, cfg.secret) })) body.append(k, v);
-    body.append('file', file);
-    // "image" keeps a PDF viewable in the browser; Cloudinary must allow PDF delivery (Settings → Security).
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`, { method: 'POST', body, cache: 'no-store' }).catch(() => null);
-    const out = (await res?.json().catch(() => null)) as { secure_url?: string; error?: { message?: string } } | null;
-    if (!res?.ok || !out?.secure_url) return fail('watchlist', `Cloudinary didn’t take the file${out?.error?.message ? `: ${out.error.message}` : '.'}`);
-    url = out.secure_url;
-  }
-  if (url && !/^https:\/\/\S+$/.test(url)) return fail('watchlist', 'The link should start with https://.');
-  const { error } = await a.sb!.from('scholarship_settings').update({ starter_pdf_url: url, updated_by: a.email, updated_at: now() }).eq('id', true);
-  if (error) return fail('watchlist', error.message);
-  done(`?tab=watchlist&saved=${url ? 'pdf' : 'pdf-removed'}`);
 }
 
 // ───── The watcher ─────

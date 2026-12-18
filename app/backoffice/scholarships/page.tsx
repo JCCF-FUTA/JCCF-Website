@@ -9,7 +9,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveStarterPdf, saveWatch, setSourceActive } from './actions';
+import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
 
@@ -34,8 +34,7 @@ const SAVED: Record<string, string> = {
   approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
   removed: 'Removed.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
   'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
-  'watch-deleted': 'Deleted from the watchlist.', imported: 'Imported.', pdf: 'Starter list saved: the card shows on /scholarships.', 'pdf-removed': 'Starter list taken off: the card is hidden.',
-};
+  'watch-deleted': 'Deleted from the watchlist.', imported: 'Imported.', };
 
 const day = (d: string | null) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${String(d).slice(0, 10)}T00:00:00Z`)) : '');
 const when = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : 'never');
@@ -58,12 +57,11 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const BASE = 'id, type, title, sponsor, levels, fields, min_cgpa, amount, opens_on, deadline, rolling, official_url, found_at_url, summary, eligibility_notes, excerpt, dates_found, status, reject_reason, watchlist_id, source_id, found_at, approved_by, approved_at';
   const WATCHED = ', reference_link, usual_window, field_of_study, open_to_futa, checked_note, watch_enabled, watch_url, last_checked_at, last_signal, last_signal_detail, fail_count';
   const readOpps = (cols: string) => sb!.from('opportunities').select(cols).in('status', ['suggested', 'approved', 'expired']).order('found_at', { ascending: false }).limit(1000);
-  const [oppFull, srcRes, watchRes, setRes] = sb ? await Promise.all([
+  const [oppFull, srcRes, watchRes] = sb ? await Promise.all([
     readOpps(BASE + WATCHED),
     sb.from('scholarship_sources').select('id, name, url, kind, active, check_every_days, last_checked_at, last_result, notes').order('name'),
     sb.from('scholarship_watchlist').select('id, name, aliases, fields, levels, min_cgpa, usual_opening, opening_months, amount, other_requirements, official_url, source').order('name'),
-    sb.from('scholarship_settings').select('starter_pdf_url').eq('id', true).maybeSingle(),
-  ]) : [null, null, null, null];
+  ]) : [null, null, null];
   // Before migration 0015 the watcher's columns don't exist: read without them.
   const watchReady = !!oppFull && !oppFull.error;
   const oppRes = oppFull && oppFull.error ? await readOpps(BASE) : oppFull;
@@ -74,7 +72,6 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const opps = (oppRes?.data ?? []) as unknown as Opp[];
   const sources = (srcRes?.data ?? []) as Src[];
   const watch = (watchRes?.data ?? []) as Watch[];
-  const starter = (setRes?.data as { starter_pdf_url?: string | null } | null)?.starter_pdf_url ?? null;
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const watchName = new Map(watch.map((w) => [w.id, w.name]));
 
@@ -338,18 +335,6 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
 
       {tab === 'watchlist' && (
         <>
-          <Panel title="Starter list (PDF)">
-            <p className="mb-3 text-body-md text-on-surface-variant">
-              Dr B. M. Macaulay’s list of 20 national undergraduate scholarships, offered as a download on /scholarships with credit to him.{' '}
-              {starter ? <>Now: <a href={starter} {...EXT} className="font-semibold text-primary underline">open the PDF</a>.</> : <strong>Not uploaded yet, so the card is hidden.</strong>}
-            </p>
-            <form action={saveStarterPdf} className="flex flex-col gap-3 medium:flex-row medium:items-end">
-              <Field label="Upload the PDF" hint="Up to 4 MB. Stored on Cloudinary."><input type="file" name="file" accept="application/pdf,.pdf" className={fieldClass} /></Field>
-              <Field label="Or paste a link"><input name="url" type="url" defaultValue={starter ?? ''} placeholder="https://res.cloudinary.com/…" className={fieldClass} /></Field>
-              <AdminButton icon="upload">Save</AdminButton>
-            </form>
-            {starter && <form action={saveStarterPdf} className="mt-2"><input type="hidden" name="remove" value="1" /><ConfirmButton question="Take the starter list off /scholarships?" icon="delete">Take it off the site</ConfirmButton></form>}
-          </Panel>
           <Panel title="Add to the watchlist">
             <WatchFields />
           </Panel>
