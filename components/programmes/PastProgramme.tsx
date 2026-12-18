@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Crumbs } from '@/components/site/Crumbs';
 import { AlbumGallery } from '@/components/gallery/Lightbox';
 import { NewsletterForm } from '@/components/engage/NewsletterForm';
+import { LinkButton } from '@/components/ui/Button';
 import { LiteYouTube } from '@/components/media/LiteYouTube';
 import { SermonAudio } from '@/components/media/SermonAudio';
 import { SermonCard } from '@/components/media/SermonCard';
@@ -108,6 +109,12 @@ export function PastProgramme({ p, videos, editions }: { p: Programme; videos: V
                 </div>
               ))}
             </dl>
+            {/* Testimonies: the form on /testimonies, with this programme already chosen. */}
+            <div className="flex flex-col items-start gap-3 rounded-2xl border border-outline-variant p-6">
+              <h2 className="text-title-lg font-semibold">Were you there?</h2>
+              <p className="text-body-md text-on-surface-variant">If God did something for you at {p.title}, tell us. It might encourage someone else.</p>
+              <LinkButton href={`/testimonies?programme=${encodeURIComponent(p.slug)}#share`} variant="outlined" icon="favorite">Share your testimony</LinkButton>
+            </div>
             {/* Notify me: the site's sign-up, tagged with the series, Turnstile included. */}
             <div className="flex flex-col gap-4 rounded-2xl bg-surface-container p-6 expanded:sticky expanded:top-24">
               <h2 className="text-title-lg font-semibold">Notify me about the next {series === 'other' ? 'programme' : s.full}</h2>

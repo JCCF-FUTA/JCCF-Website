@@ -13,13 +13,14 @@ export const dynamic = 'force-dynamic';
 
 /** Head counts for the nav badges. Errors (e.g. a table not created yet) just hide the badge. */
 async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin>>>) {
-  if (!admin.sb) return { messages: 0, prayer: 0, testMode: false };
-  const [m, p, a] = await Promise.all([
+  if (!admin.sb) return { messages: 0, prayer: 0, testimonies: 0, testMode: false };
+  const [m, p, a, t] = await Promise.all([
     unreadCount(admin.sb),
     admin.sb.from('prayer_requests').select('id', { count: 'exact', head: true }).eq('prayed_for', false),
     admin.sb.from('automation_settings').select('test_mode').eq('id', true).maybeSingle(),
+    admin.sb.from('testimonies').select('id', { count: 'exact', head: true }).eq('status', 'pending').is('deleted_at', null),
   ]);
-  return { messages: m ?? 0, prayer: p.count ?? 0, testMode: (a.data as { test_mode?: boolean } | null)?.test_mode === true };
+  return { messages: m ?? 0, prayer: p.count ?? 0, testimonies: t.error ? 0 : t.count ?? 0, testMode: (a.data as { test_mode?: boolean } | null)?.test_mode === true };
 }
 
 /** Admin dashboard shell (DESIGN §12 Owner pages): plain and functional, no marketing motion. */
@@ -76,6 +77,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       items: [
         { href: '/backoffice/messages', label: 'Messages', icon: 'mail', badge: badges.messages },
         { href: '/backoffice/prayer', label: 'Prayer requests', icon: 'favorite', badge: badges.prayer },
+        { href: '/backoffice/testimonies', label: 'Testimonies', icon: 'campaign', badge: badges.testimonies },
       ],
     },
   ];

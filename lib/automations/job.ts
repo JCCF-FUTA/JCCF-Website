@@ -41,6 +41,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
 
     const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));
     if ('error' in purge) errors.push(`Clean-up of deleted contacts: ${purge.error}`);
+    const testimoniesPurged = await purgeTestimonies(db, now);
 
     const scholarships = await scholarshipsStep(db, now, fetchImpl);
     errors.push(...scholarships.errors);
@@ -66,7 +67,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
     await finishRun(db, runId, {
       planned: auto.planned, sent, dropped, error: errors.join(' · ') || null,
       details: {
-        testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'),
+        testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'), testimoniesPurged,
         scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged, results: scholarships.results },
         watch: { checked: watch.checked, opened: watch.opened, changed: watch.changed, byHand: watch.byHand, leftForTomorrow: watch.left, emailed: watch.emailed },
       },
@@ -80,4 +81,16 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
     await finishRun(db, runId, { planned: 0, sent: 0, dropped: 0, error: errors.join(' · ') });
     return { ok: false, errors, at: new Date().toISOString() };
   }
+}
+
+/**
+ * Testimonies moved to Recently deleted more than 30 days ago are removed for good (like contacts), with
+ * one line in the change history. Before migration 0016 there is nothing to do.
+ */
+async function purgeTestimonies(db: SupabaseClient, now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+  const { data, error } = await db.from('testimonies').delete().not('deleted_at', 'is', null).lte('deleted_at', cutoff).select('id');
+  if (error || !data?.length) return 0;
+  await db.from('audit_log').insert({ actor: 'daily clean-up', action: 'deleted permanently', area: 'testimonies', summary: `Removed ${data.length} testimon${data.length === 1 ? 'y' : 'ies'} that had been in Recently deleted for 30 days` });
+  return data.length;
 }

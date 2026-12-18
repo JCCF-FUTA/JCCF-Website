@@ -50,6 +50,7 @@ export const MENU_NAV: NavItem[] = [
   { href: '/blog', label: 'Blog' },
   { href: '/programmes/past', label: 'Past Programmes' },
   { href: '/scholarships', label: 'Scholarships' },
+  { href: '/testimonies', label: 'Testimonies' },
   { href: '/prayer', label: 'Prayer request' },
   { href: '/give', label: 'Give' },
   { href: '/contact', label: 'Contact' },
@@ -73,6 +74,7 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
       { href: '/media', label: 'Sermons & live' },
       { href: '/blog', label: 'Blog' },
       { href: '/programmes/past', label: 'Past Programmes' },
+      { href: '/testimonies', label: 'Testimonies' },
     ],
   },
   {

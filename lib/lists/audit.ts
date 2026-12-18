@@ -20,6 +20,8 @@ export type AuditEntry = {
   summary: string;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
+  /** Migration 0016: null for contact lists, else 'testimonies', 'content', 'programmes'. */
+  area?: string | null;
 };
 
 /** Write history entries. A failure never undoes the change itself; it is reported back instead. */

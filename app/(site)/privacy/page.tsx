@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 /** Change this date whenever the policy changes. */
-const UPDATED = '17 December 2026';
+const UPDATED = '18 December 2026';
 const EMAIL = 'futajccf@gmail.com';
 
 const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>;
@@ -104,6 +104,10 @@ const sections: LegalSection[] = [
         <p>
           Your name and contact details are optional, and you choose whether we may contact you. Prayer requests are read only by the executives in the backoffice. They are never published and never sent by email: the executives get an alert saying only that a new request has arrived.
         </p>
+        <h3>Testimonies</h3>
+        <p>
+          When you share a testimony, we keep your name (unless you ask to stay anonymous), the programme, your testimony, an email address or phone number, and your agreement for us to share it. The executives read it first; only approved testimonies appear on the <Link href="/testimonies">Testimonies</Link> page, with your name or as “A JCCF member”. Your email or phone is never shown: only the executives see it, to follow up. The email alert to the executives says only who it’s from and the programme.
+        </p>
         <h3>Contact lists kept by the executives</h3>
         <p>
           The executives keep contact lists for JCCF’s work: fellowship presidents, general secretaries, Household executives, unit assistants, alumni, university officials and fathers of the land. For each person they may record name, title, email address, phone number, fellowship, role and session, a short note, and a birthday as day and month only, never the year. We use these lists to contact people about JCCF, and the backoffice shows upcoming birthdays so the executives can send greetings.
@@ -174,6 +178,7 @@ const sections: LegalSection[] = [
     body: (
       <ul>
         <li><strong>Newsletter subscribers:</strong> until you unsubscribe. After that we keep your address marked “unsubscribed”, so it is never emailed again by mistake. Ask us and we will erase it completely.</li>
+        <li><strong>Testimonies:</strong> approved ones stay on the site until you ask us to take yours down. One moved to “Recently deleted” is removed for good after 30 days.</li>
         <li><strong>Contact messages and prayer requests:</strong> kept in the backoffice so the executives can follow up. We don’t delete them automatically yet. Ask us and we will delete yours.</li>
         <li><strong>Counselling messages:</strong> kept privately in the backoffice, readable only by authorised executives.</li>
         <li><strong>Contact lists:</strong> while the person is relevant to JCCF’s work. A deleted contact stays in “Recently deleted” for 30 days, in case it was a mistake, and is then removed permanently. Their name, email address and phone number are also removed from the backoffice’s change history.</li>

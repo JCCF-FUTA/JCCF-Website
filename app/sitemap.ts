@@ -7,7 +7,7 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [fellowships, programmes, posts, sermons, scholarships] = await Promise.all([getFellowships(), getProgrammes(), getPosts(), getSermons(), getPublicScholarships()]);
-  const pages = ['', '/about', '/leadership', '/fellowships', '/join-jccf', '/programmes', '/media', '/give', '/prayer', '/contact', '/blog', '/programmes/past'];
+  const pages = ['', '/about', '/leadership', '/fellowships', '/join-jccf', '/programmes', '/media', '/give', '/prayer', '/contact', '/blog', '/programmes/past', '/testimonies'];
   return [
     ...pages.map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: 'weekly' as const, priority: p === '' ? 1 : 0.7 })),
     // lastmod: when an opportunity or the watchlist last changed.

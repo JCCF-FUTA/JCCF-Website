@@ -19,6 +19,7 @@ export const TURNSTILE_ACTIONS = {
   newsletter_subscribers: 'newsletter',
   contact_messages: 'contact',
   prayer_requests: 'prayer',
+  testimonies: 'testimony',
 } as const;
 export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];
 
