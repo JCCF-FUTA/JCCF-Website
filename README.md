@@ -75,8 +75,13 @@ Old addresses (`/backoffice/dashboard`, `/backoffice/people`, `/backoffice/draft
 `public.executives` is the only list of who can sign in. Admins are the rows with `is_admin = true`: they can open Settings → Advanced and Settings → System (Services, keys, sending) and remove back office access. Nobody is an admin until you set it, once, in the Supabase SQL editor after migration 0019:
 
 ```sql
-update public.executives set is_admin = true where email in ('first admin email', 'second admin email');
+-- One line per admin (there are three). Adds anyone not on the list yet; safe to run again.
+insert into public.executives (email, is_admin)
+values ('admin email 1', true), ('admin email 2', true), ('admin email 3', true)
+on conflict (email) do update set is_admin = true, removed_at = null, removed_by = null;
 ```
+
+Check with `select email, is_admin from public.executives where is_admin;`. The addresses are never written in the code or this repo.
 
 The database keeps at least one admin and stops anyone removing their own access.
 

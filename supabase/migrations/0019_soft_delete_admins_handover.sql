@@ -5,7 +5,9 @@
 -- policies. No row is deleted, no column or table is dropped, and RLS stays on everywhere.
 --
 -- After running it, mark the admins by hand (the emails are never written in the code):
---   update public.executives set is_admin = true where email in ('first admin email', 'second admin email');
+--   insert into public.executives (email, is_admin)
+--   values ('admin email 1', true), ('admin email 2', true), ('admin email 3', true)
+--   on conflict (email) do update set is_admin = true, removed_at = null, removed_by = null;
 
 -- ───────────── 1. Soft delete: "Delete" keeps the row, and Recently deleted can restore it ─────────────
 -- Messages (campaigns): only drafts and tested drafts can be deleted.
