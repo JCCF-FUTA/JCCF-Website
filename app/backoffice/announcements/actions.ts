@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { missingColumn, NEEDS_0019 } from '@/lib/soft-delete';
 import { getAdmin } from '../guard';
 
 /**
@@ -38,11 +39,22 @@ export async function saveAnnouncement(form: FormData) {
   back(`?saved=${id ? 'updated' : 'added'}`);
 }
 
+/** Delete: a soft delete. It stops going in the Saturday email and shows under Recently deleted for 30 days. */
 export async function deleteAnnouncement(form: FormData) {
   const admin = await getAdmin();
   if (!admin?.sb) return back();
-  const { error } = await admin.sb.from('announcements').delete().eq('id', String(form.get('id') ?? ''));
+  const { error } = await admin.sb.from('announcements').update({ deleted_at: new Date().toISOString(), deleted_by: admin.email }).eq('id', String(form.get('id') ?? '')).is('deleted_at', null);
+  if (missingColumn(error)) return back(`?error=${encodeURIComponent(NEEDS_0019)}`);
   if (error) return back(`?error=${encodeURIComponent(error.message)}`);
   revalidatePath('/backoffice/announcements');
   back('?saved=deleted');
+}
+
+export async function restoreAnnouncement(form: FormData) {
+  const admin = await getAdmin();
+  if (!admin?.sb) return back();
+  const { error } = await admin.sb.from('announcements').update({ deleted_at: null, deleted_by: null }).eq('id', String(form.get('id') ?? ''));
+  if (error) return back(`?error=${encodeURIComponent(error.message)}`);
+  revalidatePath('/backoffice/announcements');
+  back('?saved=restored');
 }

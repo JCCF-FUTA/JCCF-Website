@@ -234,6 +234,7 @@ export const SPECS: Record<string, ContentSpec> = {
         fields: [{ name: 'day', label: 'Day', kind: 'number', required: true }, { name: 'label', label: 'What happens', kind: 'text', required: true, hint: 'e.g. Evangelism, Choir concert' }],
       },
       { name: 'livestreamAllowed', label: 'Can have a livestream', kind: 'boolean', initial: true },
+      { name: 'retired', label: 'Not offered for new programmes', kind: 'boolean', section: 'New programmes', hint: 'The type and its programmes stay; it just isn’t in the New programme list.' },
     ],
   },
   sermons: {

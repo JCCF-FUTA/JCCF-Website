@@ -2,9 +2,10 @@
 
 import { revalidatePath, updateTag } from 'next/cache';
 import { sanityWriteClient } from '@/lib/sanity/write';
+import { audit } from '@/lib/lists/audit';
 import { getAdmin } from '../guard';
 
-export type LiveState = { error?: string; ok?: string } | undefined;
+export type LiveState = { error?: string; ok?: string; isLive?: boolean } | undefined;
 
 /** Turn the "We are live" banner on or off (Site settings in Sanity). */
 export async function setLive(_: LiveState, form: FormData): Promise<LiveState> {
@@ -33,5 +34,7 @@ export async function setLive(_: LiveState, form: FormData): Promise<LiveState> 
   }
   updateTag('sanity');
   revalidatePath('/', 'layout');
-  return { ok: isLive ? 'The live banner is showing on every page.' : 'The live banner is off.' };
+  // A line in the change history: who switched it, and when.
+  if (admin.sb) await audit(admin.sb, admin.email, [{ action: 'changed', area: 'live', summary: isLive ? `Turned the live banner on${liveTitle ? ` (“${liveTitle}”)` : ''}` : 'Turned the live banner off' }]);
+  return { ok: isLive ? 'The live banner is showing on every page.' : 'The live banner is off.', isLive };
 }

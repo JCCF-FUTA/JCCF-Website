@@ -36,7 +36,7 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title="Programmes & Sermons" intro="Create a programme from its type: the sermon slots are made for you. After each day, add its sermon (audio, YouTube, Telegram) on the programme’s page." actions={<AdminButton href="/backoffice/programmes/new" icon="add">New programme</AdminButton>} />
+      <PageTitle title="Programmes & sermons" intro="Create a programme from its type: the sermon slots are made for you. After each day, add its sermon (audio, YouTube, Telegram) on the programme’s page." actions={<><AdminButton href="/backoffice/programmes/new" icon="add">New programme</AdminButton><AdminButton href="/backoffice/sermons" icon="mic" variant="outlined">All sermons</AdminButton><AdminButton href="/backoffice/programmes/import" icon="upload_file" variant="outlined">Import</AdminButton></>} />
       {list === null && <Notice tone="warn" title="Sanity isn’t connected">Add SANITY_API_WRITE_TOKEN to edit programmes.</Notice>}
       {sp.saved && <Notice>Saved.</Notice>}
       <section>

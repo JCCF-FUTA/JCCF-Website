@@ -1,3 +1,4 @@
+import { tooManyTries } from '@/lib/ip-limit';
 import { fail, isEmail, readJson, storeSubmission, str } from '@/lib/api';
 import { syncSubscriber } from '@/lib/brevo';
 import { clearContactUnsubscribed } from '@/lib/contacts/unsubscribe';
@@ -11,6 +12,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
  * (contacts.unsubscribed_at) for the same address: they've asked for JCCF emails again.
  */
 export async function POST(req: Request) {
+  const limited = await tooManyTries(req, 'newsletter');
+  if (limited) return limited;
   const body = await readJson(req);
   if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
   // The email address is the only field (plus Turnstile). No name: website sign-ups are greeted "Dear

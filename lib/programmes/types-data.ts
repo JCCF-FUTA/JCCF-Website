@@ -8,7 +8,7 @@ const TYPES_QUERY = `*[_type == "programmeType" && !(_id in path("drafts.**"))] 
   "id": _id, name, "slug": slug.current, "hasSermons": coalesce(hasSermons, true), "sermonModel": coalesce(sermonModel, "ministers"),
   "days": coalesce(days, 1), "sermonDays": coalesce(sermonDays, []), "offDays": coalesce(offDays[]{ day, label }, []),
   "livestreamAllowed": coalesce(livestreamAllowed, true), "defaultMinisters": coalesce(defaultMinisters, 1),
-  "defaultDescription": coalesce(defaultDescription, ""), "series": coalesce(series, "other"), "aliases": coalesce(aliases, []) }`;
+  "defaultDescription": coalesce(defaultDescription, ""), "series": coalesce(series, "other"), "aliases": coalesce(aliases, []), "retired": coalesce(retired, false) }`;
 
 /**
  * The programme types: those saved in Settings, plus any built-in default not saved yet (so the site works

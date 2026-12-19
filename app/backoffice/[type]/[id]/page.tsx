@@ -3,7 +3,8 @@ import { EDITABLE } from '@/lib/admin-content/specs';
 import { toRaw } from '@/lib/admin-content/values';
 import { integrations } from '@/lib/integrations';
 import { ConfirmButton } from '../../ConfirmButton';
-import { requireExecutive } from '../../guard';
+import { isAdvancedKey } from '@/lib/admin/permissions';
+import { requireAdmin, requireExecutive } from '../../guard';
 import { AdminButton, Notice, PageTitle, Panel } from '../../ui';
 import { deleteDoc } from '../actions';
 import { getDoc, specFor } from '../data';
@@ -13,6 +14,8 @@ export default async function EditDocPage({ params, searchParams }: { params: Pr
   await requireExecutive();
   const { type, id } = await params;
   const spec = specFor(type);
+  // Settings → Advanced (programme types, units, advisers & patrons): admins only.
+  if (isAdvancedKey(type)) await requireAdmin();
   if (!spec || !(EDITABLE as readonly string[]).includes(type)) notFound();
   const [doc, { error }] = await Promise.all([getDoc(spec, decodeURIComponent(id)), searchParams]);
   if (!doc) notFound();

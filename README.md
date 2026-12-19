@@ -53,7 +53,53 @@ Seed content marked **PLACEHOLDER** (`placeholder: true`) in `lib/content/seed.t
 
 ## Handover (each new executive)
 
-See the end of [SETUP.md](SETUP.md#handover-each-new-executive) and the PRD (“Handover checklist”).
+In the back office: Settings → New generation, an 8-step checklist that records who did each step and when (shown on Home from 1 June to 31 July). More in [SETUP.md](SETUP.md#handover-each-new-executive).
+
+## Back office map
+
+Six places, the same on a computer (sidebar) and a phone (bottom bar: Home, Inbox, Content, Messages, More).
+
+| Menu | Inside |
+| --- | --- |
+| Home | Greeting, quick actions, the live switch, 4 numbers, Needs you, next programme, Handing over? |
+| Inbox | Contact messages · Prayer requests (the badge counts unread ones) |
+| Content | Programmes & sermons · Testimonies · Opportunities · Fellowships · Blog |
+| Messages | Messages (All, Drafts, Scheduled, Sent, Recently deleted) · Automatic & sending (Automatic emails, Sending room, Saturday announcements) |
+| People | Subscribers · Lists (contact lists and email lists) · Birthdays |
+| Settings | New generation · Website · Give · Join guide · History; Advanced and System for admins only |
+
+Old addresses (`/backoffice/dashboard`, `/backoffice/people`, `/backoffice/drafts`, `/backoffice/system` and others) redirect; the list is in `next.config.ts`. `app/backoffice/sections.ts` decides which section and tab each page belongs to.
+
+### Admins
+
+`public.executives` is the only list of who can sign in. Admins are the rows with `is_admin = true`: they can open Settings → Advanced and Settings → System (Services, keys, sending) and remove back office access. Nobody is an admin until you set it, once, in the Supabase SQL editor after migration 0019:
+
+```sql
+update public.executives set is_admin = true where email in ('first admin email', 'second admin email');
+```
+
+The database keeps at least one admin and stops anyone removing their own access.
+
+### Checking permissions
+
+[docs/permissions-test.md](docs/permissions-test.md) is a 15-minute manual test with a non-admin account: what it can do, the admin-only addresses it must be refused, and removing access. Run it after migration 0019, and after any change to `app/backoffice/guard.ts`, `lib/admin/permissions.ts` or the executives policies.
+
+### Nothing is deleted
+
+Every delete in the back office is a soft delete: drafts, subscribers, opportunities, sources, the watchlist, announcements and email lists move to Recently deleted and can be restored for 30 days. The daily job also tidies drafts with no subject and no message that are over a day old, the same way.
+
+## Public form limits
+
+`/api/newsletter`, `/api/contact`, `/api/prayer` and `/api/testimonies` allow 10 tries a minute and 50 an hour from one address (stored as a hash, never the address itself). After that they answer 429, “Too many tries. Wait a minute and try again.”
+
+- With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set (Vercel → Settings → Environment Variables; a free Upstash Redis database), the count is shared by every server.
+- Without them the count is kept in memory **per server instance**: each Vercel instance counts on its own and forgets on restart, so it slows a flood down but is not exact. Set the Upstash keys before a busy launch.
+
+## Security headers
+
+`next.config.ts` and `lib/csp.ts` set the headers, including the content security policy (Supabase is allowed by its exact address, from `NEXT_PUBLIC_SUPABASE_URL`).
+
+**HSTS** is `max-age=63072000; includeSubDomains; preload` in production. It tells browsers to use HTTPS only, for two years, on this domain **and every subdomain**. Before submitting the domain to hstspreload.org, check that every subdomain (including any mail or old ones) serves HTTPS; once preloaded it is slow to undo.
 
 ---
 

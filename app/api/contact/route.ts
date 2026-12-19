@@ -1,3 +1,4 @@
+import { ipOf, tooManyTries } from '@/lib/ip-limit';
 import { fail, isEmail, isPhone, readJson, storeSubmission, str } from '@/lib/api';
 import { categoryOf, isCategory, isReachBy } from '@/lib/contact/categories';
 import { hashIp, tooManyMessages } from '@/lib/contact/rate-limit';
@@ -9,6 +10,8 @@ import { notifyContact } from '@/lib/email';
  * Nothing the sender wrote is logged, here or in the helpers.
  */
 export async function POST(req: Request) {
+  const limited = await tooManyTries(req, 'contact');
+  if (limited) return limited;
   const body = await readJson(req);
   if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
 
@@ -30,7 +33,7 @@ export async function POST(req: Request) {
   if (message.length < 5) fields.message = 'Write a short message.';
   if (Object.keys(fields).length) return fail('A few things need fixing. Check the boxes marked in red.', 400, fields);
 
-  const ipHash = hashIp(req.headers.get('x-forwarded-for')?.split(',')[0]?.trim());
+  const ipHash = hashIp(ipOf(req));
   const finalSubject = subject || categoryOf(category).label;
   const row = {
     category, name, email, contact: email, phone: phone || null, organisation, reach_by: reachBy,

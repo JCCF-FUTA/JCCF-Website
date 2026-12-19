@@ -30,31 +30,42 @@ export const SHOW_SAMPLES =
 
 export type NavItem = { href: string; label: string };
 
-/** Header shows these; the menu shows everything. */
-export const MAIN_NAV: NavItem[] = [
-  { href: '/about', label: 'About' },
-  { href: '/fellowships', label: 'Fellowships' },
-  { href: '/programmes', label: 'Programmes' },
-  { href: '/media', label: 'Media' },
-  { href: '/scholarships', label: 'Scholarships' },
-];
+export type NavGroup = { label: string; href: string; items?: NavItem[] };
 
-export const MENU_NAV: NavItem[] = [
-  { href: '/', label: 'Home' },
-  { href: '/about', label: 'About' },
-  { href: '/leadership', label: 'Leadership' },
-  { href: '/fellowships', label: 'Fellowships' },
-  { href: '/join-jccf', label: 'Join JCCF' },
-  { href: '/programmes', label: 'Programmes' },
-  { href: '/media', label: 'Media' },
-  { href: '/blog', label: 'Blog' },
-  { href: '/programmes/past', label: 'Past Programmes' },
-  { href: '/scholarships', label: 'Scholarships' },
-  { href: '/testimonies', label: 'Testimonies' },
-  { href: '/prayer', label: 'Prayer request' },
-  { href: '/give', label: 'Give' },
-  { href: '/contact', label: 'Contact' },
-];
+/** Blog stays out of the menu and the sitemap until it has this many published posts. */
+export const BLOG_MIN_POSTS = 3;
+export const showBlog = (published: number) => published >= BLOG_MIN_POSTS;
+
+/**
+ * The public menu (Group 9 B8): five groups. Wide screens show them across the header (a group opens a
+ * short list); phones show them in the menu, each group with its pages.
+ */
+export function navGroups(blog: boolean): NavGroup[] {
+  return [
+    { label: 'About', href: '/about', items: [
+      { href: '/about', label: 'About' },
+      { href: '/leadership', label: 'Leadership' },
+      { href: '/fellowships', label: 'Fellowships' },
+      { href: '/join-jccf', label: 'Join JCCF' },
+    ] },
+    { label: 'Programmes', href: '/programmes', items: [
+      { href: '/programmes', label: 'Programmes' },
+      { href: '/programmes/past', label: 'Past programmes' },
+      { href: '/media', label: 'Media' },
+      ...(blog ? [{ href: '/blog', label: 'Blog' }] : []),
+    ] },
+    { label: 'Opportunities', href: '/scholarships' },
+    { label: 'Get involved', href: '/testimonies', items: [
+      { href: '/testimonies', label: 'Testimonies' },
+      { href: '/prayer', label: 'Prayer request' },
+      { href: '/contact', label: 'Contact' },
+    ] },
+    { label: 'Give', href: '/give' },
+  ];
+}
+
+/** Every page in the menu, once. */
+export const navLinks = (groups: NavGroup[]): NavItem[] => groups.flatMap((g) => g.items ?? [{ href: g.href, label: g.label }]);
 
 export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
   {
@@ -65,7 +76,7 @@ export const FOOTER_NAV: { title: string; links: NavItem[] }[] = [
       { href: '/fellowships', label: 'Fellowships' },
       { href: '/join-jccf', label: 'Join JCCF' },
       { href: '/programmes', label: 'Programmes' },
-      { href: '/scholarships', label: 'Scholarships' },
+      { href: '/scholarships', label: 'Opportunities' },
     ],
   },
   {

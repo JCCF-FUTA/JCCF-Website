@@ -8,6 +8,7 @@ import { fetchSource } from './fetch';
 import { classify, type OpportunityType } from './filter';
 import { dedupeKey, excerpt, findDates, findDeadline, normaliseTitle } from './text';
 import { matchWatchlist, openingLabel, type WatchItem } from './watchlist';
+import { withoutDeleted } from '@/lib/soft-delete';
 
 /**
  * The scholarship finder, run by the daily job (lib/automations/job.ts) and by "Test this source now" in the
@@ -35,13 +36,13 @@ export function dueSources(sources: Source[], now: Date, limit = MAX_SOURCES_PER
 }
 
 export async function checkSources(db: SupabaseClient, { now = new Date(), only, dry = false, fetchImpl = fetch, limit = MAX_SOURCES_PER_RUN }: { now?: Date; only?: string; dry?: boolean; fetchImpl?: typeof fetch; limit?: number } = {}): Promise<SourceReport[]> {
-  const { data: rows, error } = await db.from('scholarship_sources').select('id, name, url, kind, active, check_every_days, last_checked_at');
+  const { data: rows, error } = await withoutDeleted((alive) => { const q = db.from('scholarship_sources').select('id, name, url, kind, active, check_every_days, last_checked_at'); return alive ? q.is('deleted_at', null) : q; });
   if (error) throw new Error(`Sources couldn’t be read: ${error.message}`);
   const all = (rows ?? []) as Source[];
   const picked = only ? all.filter((s) => s.id === only) : dueSources(all, now, limit);
   if (!picked.length) return [];
 
-  const { data: watch } = await db.from('scholarship_watchlist').select('id, name, aliases');
+  const { data: watch } = await withoutDeleted((alive) => { const q = db.from('scholarship_watchlist').select('id, name, aliases'); return alive ? q.is('deleted_at', null) : q; });
   const watchlist = (watch ?? []) as WatchItem[];
   const known = new Set<string>();
   const knownTitles = new Set<string>();
@@ -116,7 +117,7 @@ export async function nudgeWatchlist(db: SupabaseClient, today: Day, { dry = fal
   if (day !== 1 && day !== 15) return 0;
   const { data: settings } = await db.from('scholarship_settings').select('last_nudge_on').eq('id', true).maybeSingle();
   if (String((settings as { last_nudge_on?: string | Date | null } | null)?.last_nudge_on ?? '').slice(0, 10) === today) return 0;
-  const { data } = await db.from('scholarship_watchlist').select('id, name, usual_opening, opening_months, official_url').order('name');
+  const { data } = await withoutDeleted((alive) => { const q = db.from('scholarship_watchlist').select('id, name, usual_opening, opening_months, official_url'); return (alive ? q.is('deleted_at', null) : q).order('name'); });
   const due = opensIn((data ?? []) as WatchRow[], Number(today.slice(5, 7)));
   if (!due.length || dry) return due.length;
   const execs = (await executiveAccounts()).valid;

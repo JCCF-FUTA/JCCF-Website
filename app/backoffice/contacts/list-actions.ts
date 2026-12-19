@@ -1,5 +1,6 @@
 'use server';
 
+import { sessionLabel } from '@/lib/lists/sessions';
 import { revalidatePath } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cloudinaryConfig, destroyImage, signedUpload } from '@/lib/cloudinary';
@@ -386,8 +387,17 @@ export async function startSession(raw: NewSessionInput): Promise<StartResult> {
     name: text(raw?.name, 200)?.trim() ?? '', theme: text(raw?.theme, 400)?.trim() ?? '', copy: raw?.copy === true,
   };
   try {
+    const outgoing = s.ctx.sessions.find((x) => x.is_current) ?? null;
     const r = await startNewSession(s.sb, s.ctx, s.email, input);
-    if (r.ok) refresh();
+    if (r.ok) {
+      // Step 2 of Settings → New generation is done for the outgoing session (ignored before migration 0019).
+      if (outgoing) {
+        const { data: me } = await s.sb.from('executives').select('id').eq('email', s.email).maybeSingle();
+        const { error } = await s.sb.from('generation_handover_steps').insert({ session_id: outgoing.id, step_key: 'start-session', done_by: (me as { id?: string } | null)?.id ?? null, done_by_name: s.email, note: `Started ${sessionLabel(input.start ?? 0, input.end ?? 0)}` });
+        if (!error) await s.sb.from('audit_log').insert({ actor: s.email, action: 'changed', area: 'handover', summary: `Marked “Start the new session” done for ${outgoing.label}` });
+      }
+      refresh();
+    }
     return r;
   } catch (e) {
     return { ok: false, errors: {}, error: `The new session couldn’t be started: ${(e as Error).message}` };

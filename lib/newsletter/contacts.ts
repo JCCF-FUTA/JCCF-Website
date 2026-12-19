@@ -86,6 +86,9 @@ export async function addToNewsletter(sb: SupabaseClient, contacts: Contact[], s
       .update({ on_newsletter: true, consent_at: now, consent_note: consentNote })
       .in('id', rejoin.slice(i, i + 300).map((c) => known.get(c.email)!.id));
     if (error) throw new Error(error.message);
+    // Someone deleted from Subscribers and added again comes back from Recently deleted (ignored before migration 0019).
+    await sb.from('newsletter_subscribers').update({ deleted_at: null, deleted_by: null, on_newsletter_before_delete: null })
+      .in('id', rejoin.slice(i, i + 300).map((c) => known.get(c.email)!.id)).not('deleted_at', 'is', null);
   }
   return { added: fresh.length, rejoined: rejoin.length, already, blocked };
 }

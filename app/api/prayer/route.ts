@@ -1,3 +1,4 @@
+import { tooManyTries } from '@/lib/ip-limit';
 import { fail, isEmail, isPhone, readJson, storeSubmission, str } from '@/lib/api';
 import { notifyStaff } from '@/lib/email';
 
@@ -7,6 +8,8 @@ import { notifyStaff } from '@/lib/email';
  * The request text is NEVER put in an email: it is read signed in at /backoffice/prayer.
  */
 export async function POST(req: Request) {
+  const limited = await tooManyTries(req, 'prayer');
+  if (limited) return limited;
   const body = await readJson(req);
   if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
   const request = str(body.request, 2000);

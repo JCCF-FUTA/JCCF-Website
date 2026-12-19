@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { purgeExpired } from '@/lib/lists/delete';
+import { isEmptyDraft } from '@/lib/newsletter/drafts';
 import { processNewsletterQueue } from '@/lib/newsletter/queue';
 import { watchStep } from '@/lib/opportunities/digest';
 import { scholarshipsStep } from '@/lib/scholarships/run';
@@ -42,6 +43,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
     const purge = await purgeExpired(db).catch((e: Error) => ({ error: e.message }));
     if ('error' in purge) errors.push(`Clean-up of deleted contacts: ${purge.error}`);
     const testimoniesPurged = await purgeTestimonies(db, now);
+    const emptyDrafts = await tidyEmptyDrafts(db, now);
 
     const scholarships = await scholarshipsStep(db, now, fetchImpl);
     errors.push(...scholarships.errors);
@@ -67,7 +69,7 @@ export async function dailyJob({ db, now = new Date(), programmes, fetchImpl }: 
     await finishRun(db, runId, {
       planned: auto.planned, sent, dropped, error: errors.join(' · ') || null,
       details: {
-        testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'), testimoniesPurged,
+        testMode: auto.test, paused: auto.paused, testCopies, newsletters: run.sent, skipped: count('skipped'), failed: count('failed'), testimoniesPurged, emptyDrafts,
         scholarships: { expired: scholarships.expired, sourcesChecked: scholarships.checked, newSuggestions: scholarships.found, watchlistReminders: scholarships.nudged, results: scholarships.results },
         watch: { checked: watch.checked, opened: watch.opened, changed: watch.changed, byHand: watch.byHand, leftForTomorrow: watch.left, emailed: watch.emailed },
       },
@@ -93,4 +95,20 @@ async function purgeTestimonies(db: SupabaseClient, now: Date): Promise<number> 
   if (error || !data?.length) return 0;
   await db.from('audit_log').insert({ actor: 'daily clean-up', action: 'deleted permanently', area: 'testimonies', summary: `Removed ${data.length} testimon${data.length === 1 ? 'y' : 'ies'} that had been in Recently deleted for 30 days` });
   return data.length;
+}
+
+/**
+ * Drafts with no subject and no message, untouched for 24 hours, are soft-deleted (Recently deleted, 30
+ * days to restore). "New message" no longer saves an empty draft, so these are older leftovers.
+ * Before migration 0019 there is nothing to do.
+ */
+export async function tidyEmptyDrafts(db: SupabaseClient, now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - 86_400_000).toISOString();
+  const { data, error } = await db.from('campaigns').select('id, subject, content').in('status', ['draft', 'test_sent']).neq('template', 'automatic')
+    .is('deleted_at', null).lt('updated_at', cutoff).limit(200);
+  if (error || !data?.length) return 0;
+  const ids = (data as { id: string; subject: string | null; content: unknown }[]).filter(isEmptyDraft).map((d) => d.id);
+  if (!ids.length) return 0;
+  const { data: done } = await db.from('campaigns').update({ deleted_at: now.toISOString(), deleted_by: 'daily clean-up' }).in('id', ids).is('deleted_at', null).select('id');
+  return done?.length ?? 0;
 }

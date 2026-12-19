@@ -7,6 +7,7 @@ import { signedUpload, type SignedUpload } from '@/lib/cloudinary';
 import { slugify } from '@/lib/content/fellowship-sheet';
 import { sanityWriteClient } from '@/lib/sanity/write';
 import { audioProblem, parseDuration, youtubeIdFrom } from '@/lib/sermons/audio-rules';
+import { recordPublish } from '@/lib/admin-content/versions';
 import { getAdmin } from '../guard';
 
 export type AudioTicket = ({ ok: true } & SignedUpload) | { ok: false; error: string };
@@ -129,7 +130,10 @@ export async function deleteSermon(form: FormData) {
   const client = sanityWriteClient();
   const id = String(form.get('_id') ?? '');
   if (!admin || !client || !/^[\w.-]+$/.test(id) || id.startsWith('drafts.')) redirect('/backoffice/sermons');
+  const doc = await client.getDocument(id);
   await client.transaction().delete(id).delete(`drafts.${id}`).commit();
+  // A copy is kept: Settings → History can bring it back.
+  if (doc) await recordPublish(admin, { docId: id, docType: 'sermon', label: `sermon “${String(doc.title ?? id)}”`, before: doc, after: null, deleted: true });
   updateTag('sanity');
   revalidatePath('/', 'layout');
   redirect('/backoffice/sermons?deleted=1');

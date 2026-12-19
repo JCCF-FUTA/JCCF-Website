@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contentSecurityPolicy, STUDIO_CSP } from '@/lib/csp';
+import { contentSecurityPolicy, STUDIO_CSP, supabaseOrigin } from '@/lib/csp';
 import config from '../next.config';
 
 const directive = (csp: string, name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `))?.split(' ').slice(1) ?? [];
@@ -52,6 +52,8 @@ test('next.config sends the policy, DENY framing, and no X-Powered-By', async ()
   const get = (k: string) => all.headers.find((h) => h.key === k)?.value;
   assert.equal(get('X-Frame-Options'), 'DENY');
   assert.match(get('Content-Security-Policy')!, /frame-ancestors 'none'/);
+  assert.equal(get('Strict-Transport-Security'), 'max-age=63072000; includeSubDomains; preload');
+  assert.equal(get('Cross-Origin-Opener-Policy'), 'same-origin-allow-popups');
   const sermons = rules.find((r) => r.source === '/backoffice/sermons/:path*')!;
   assert.match(sermons.headers[0].value, /'wasm-unsafe-eval'/);
   assert.ok(rules.indexOf(sermons) > rules.indexOf(all), 'the sermon policy comes later, so it wins');
@@ -65,4 +67,14 @@ test('next.config sends the policy, DENY framing, and no X-Powered-By', async ()
   const programmes = rules.find((r) => r.source === '/backoffice/programmes/:path*')!;
   assert.match(programmes.headers[0].value, /'wasm-unsafe-eval'/, 'sermon slots on a programme use the same audio upload');
   assert.match(STUDIO_CSP, /frame-ancestors 'none'/);
+});
+
+test('Supabase: only the project’s own host, never *.supabase.co (Group 9 A4)', () => {
+  assert.equal(supabaseOrigin('https://abcd1234.supabase.co/'), 'https://abcd1234.supabase.co');
+  assert.equal(supabaseOrigin('not a url'), null);
+  assert.equal(supabaseOrigin(undefined), null);
+  const csp = contentSecurityPolicy({ supabase: 'https://abcd1234.supabase.co' });
+  assert.ok(!csp.includes('*.supabase.co'));
+  for (const d of ['connect-src', 'img-src', 'form-action']) assert.ok(directive(csp, d).includes('https://abcd1234.supabase.co'), d);
+  assert.ok(!contentSecurityPolicy().includes('supabase'), 'no Supabase host when none is set');
 });

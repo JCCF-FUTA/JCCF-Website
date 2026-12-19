@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { integrations } from '@/lib/integrations';
 import { formatDuration } from '@/lib/sermons/audio-rules';
 import { fieldClass } from '../form-kit';
@@ -49,7 +50,12 @@ export default async function SermonsAdminPage({ searchParams }: { searchParams:
             <li key={s._id} className="flex flex-col gap-3 p-4 medium:flex-row medium:items-center medium:gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{s.title}</p>
-                <p className="text-body-md text-on-surface-variant">{[day(shownSermonDate(s)), s.preacher, s.programmeTitle ?? s.series].filter(Boolean).join(' · ')}</p>
+                <p className="text-body-md text-on-surface-variant">{[day(shownSermonDate(s)), s.preacher, s.programmeId ? null : s.series].filter(Boolean).join(' · ')}</p>
+                {s.programmeId && (
+                  <p className="text-body-md">
+                    <Link href={`/backoffice/programmes/${s.programmeId}`} className="inline-flex min-h-12 items-center font-semibold text-primary underline-offset-4 hover:underline">{s.programmeTitle ?? 'Its programme'}</Link>
+                  </p>
+                )}
                 <p className="mt-1 flex flex-wrap gap-2">
                   {s.youtubeId && <StatusPill tone="neutral">Video</StatusPill>}
                   {s.audioUrl ? <StatusPill tone="ok">Audio{s.durationSec ? ` · ${formatDuration(s.durationSec)}` : ''}</StatusPill> : <StatusPill tone="off">No audio</StatusPill>}

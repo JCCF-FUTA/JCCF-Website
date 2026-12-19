@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { contentSecurityPolicy, STUDIO_CSP } from './lib/csp';
+import { contentSecurityPolicy, STUDIO_CSP, supabaseOrigin } from './lib/csp';
 
 const nextConfig: NextConfig = {
   // No X-Powered-By: Next.js header.
@@ -40,6 +40,22 @@ const nextConfig: NextConfig = {
       { source: '/backoffice/units/:path*', destination: '/backoffice/settings/units/:path*', permanent: false },
       { source: '/backoffice/programme-types', destination: '/backoffice/settings/programme-types', permanent: false },
       { source: '/backoffice/programme-types/:path*', destination: '/backoffice/settings/programme-types/:path*', permanent: false },
+      // Group 9: six places (Home, Inbox, Content, Messages, People, Settings).
+      { source: '/backoffice/home', destination: '/backoffice', permanent: false },
+      { source: '/backoffice/dashboard', destination: '/backoffice', permanent: false },
+      { source: '/backoffice/people', destination: '/backoffice/subscribers', permanent: false },
+      { source: '/backoffice/scholarships/overview', destination: '/backoffice/scholarships', permanent: false },
+      { source: '/backoffice/automatic', destination: '/backoffice/automations', permanent: false },
+      { source: '/backoffice/drafts', destination: '/backoffice/newsletters?filter=drafts', permanent: false },
+      { source: '/backoffice/sent', destination: '/backoffice/newsletters?filter=sent', permanent: false },
+      { source: '/backoffice/new-message', destination: '/backoffice/newsletters/new', permanent: false },
+      { source: '/backoffice/new-generation', destination: '/backoffice/settings/new-generation', permanent: false },
+      { source: '/backoffice/system', destination: '/backoffice/settings/system', permanent: false },
+      { source: '/backoffice/settings/overview', destination: '/backoffice/settings', permanent: false },
+      { source: '/backoffice/settings/fellowships', destination: '/backoffice/fellowships', permanent: false },
+      { source: '/backoffice/settings/blog', destination: '/backoffice/blog', permanent: false },
+      { source: '/backoffice/settings/leaders', destination: '/backoffice/leaders', permanent: false },
+      { source: '/backoffice/contacts/birthdays', destination: '/backoffice/birthdays', permanent: false },
     ];
   },
   async headers() {
@@ -48,6 +64,7 @@ const nextConfig: NextConfig = {
       dev: process.env.NODE_ENV === 'development',
       preview: process.env.VERCEL_ENV === 'preview',
       behold: Boolean(process.env.NEXT_PUBLIC_BEHOLD_FEED_ID),
+      supabase: supabaseOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL),
     };
     return [
       {
@@ -59,6 +76,10 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // Two years, every subdomain, preload list. Every subdomain must serve HTTPS first (README).
+          ...(csp.dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' }]),
+          // Our pages get their own browsing context group; Google sign-in and Telegram popups still work.
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         ],
       },
       {

@@ -40,7 +40,7 @@ export function TestimonyForm({ programmes, programme = '' }: { programmes: { sl
       noValidate
     >
       <div className="flex flex-col gap-3">
-        <TextField label="Your name" required={!anonymous} autoComplete="name" value={anonymous ? '' : name} disabled={anonymous} onChange={(e) => setName(e.target.value)} error={fieldErrors.name} />
+        <TextField label="Your name" helper="We won’t show it if you choose to stay anonymous." required={!anonymous} autoComplete="name" value={anonymous ? '' : name} disabled={anonymous} onChange={(e) => setName(e.target.value)} error={fieldErrors.name} />
         <Checkbox label="Keep me anonymous" description="We’ll show it as from “A JCCF member”." checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
       </div>
       <SelectField label="Programme" value={prog} onChange={(e) => setProg(e.target.value)}>

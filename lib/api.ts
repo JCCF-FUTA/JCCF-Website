@@ -1,5 +1,6 @@
 import 'server-only';
 import { after, NextResponse } from 'next/server';
+import { ipOf } from './ip-limit';
 import { overFormLimit, RATE_LIMITED } from './rate-limit';
 import { checkTurnstile } from './turnstile';
 import { TURNSTILE_ACTIONS } from './turnstile-config';
@@ -49,7 +50,7 @@ export async function storeSubmission(
     legacyRow?: Record<string, unknown>;
   } = {},
 ) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+  const ip = ipOf(req);
   // 1. Spam check, on the server, before anything is saved or sent (fails closed: lib/turnstile.ts).
   const human = await checkTurnstile(token, ip, TURNSTILE_ACTIONS[table as keyof typeof TURNSTILE_ACTIONS]);
   if (!human.ok) return fail(human.error, human.status);

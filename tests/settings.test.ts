@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { locate, SECTIONS } from '@/app/backoffice/sections';
+import { inboxLabel, locate, SECTIONS } from '@/app/backoffice/sections';
 import { SETTINGS } from '@/lib/admin-content/settings-specs';
 import { SPECS } from '@/lib/admin-content/specs';
 import { applyChanges, convert, toRaw } from '@/lib/admin-content/values';
@@ -20,23 +20,30 @@ before(async () => {
 
 test('sections: every page lands in the right section and tab; old addresses still belong somewhere', () => {
   const at = (p: string) => { const h = locate(p); return h && `${h.section.label} › ${h.tab.label}`; };
-  assert.equal(at('/backoffice'), 'Dashboard › Dashboard');
-  assert.equal(at('/backoffice/programmes/import'), 'Programmes & Sermons › Import');
-  assert.equal(at('/backoffice/programmes/programme-abc'), 'Programmes & Sermons › Programmes');
-  assert.equal(at('/backoffice/sermons/new'), 'Programmes & Sermons › Sermons');
-  assert.equal(at('/backoffice/automations'), 'Messages › Automatic emails');
-  assert.equal(at('/backoffice/sending'), 'Messages › Sending room');
-  assert.equal(at('/backoffice/lists/12'), 'Audience › Email lists');
-  assert.equal(at('/backoffice/messages/5'), 'Inbox › Contact form');
+  assert.equal(at('/backoffice'), 'Home › Home');
+  assert.equal(at('/backoffice/programmes/import'), 'Content › Programmes & sermons');
+  assert.equal(at('/backoffice/programmes/programme-abc'), 'Content › Programmes & sermons');
+  assert.equal(at('/backoffice/sermons/new'), 'Content › Programmes & sermons');
+  assert.equal(at('/backoffice/automations'), 'Messages › Automatic & sending');
+  assert.equal(at('/backoffice/sending'), 'Messages › Automatic & sending');
+  assert.equal(at('/backoffice/newsletters/new'), 'Messages › Messages');
+  assert.equal(at('/backoffice/lists/12'), 'People › Lists');
+  assert.equal(at('/backoffice/messages/5'), 'Inbox › Contact messages');
   assert.equal(at('/backoffice/prayer'), 'Inbox › Prayer requests');
-  assert.equal(at('/backoffice/leadership'), 'Contact lists › Lists');
-  assert.equal(at('/backoffice/scholarships'), 'Opportunities › Opportunities');
-  assert.equal(at('/backoffice/settings'), 'Settings › Overview');
-  assert.equal(at('/backoffice/settings/units/unit-1'), 'Settings › Units');
-  assert.equal(at('/backoffice/content'), 'Settings › Website');
+  assert.equal(at('/backoffice/leadership'), 'People › Lists');
+  assert.equal(at('/backoffice/birthdays'), 'People › Birthdays');
+  assert.equal(at('/backoffice/scholarships'), 'Content › Opportunities');
+  assert.equal(at('/backoffice/fellowships'), 'Content › Fellowships');
+  assert.equal(at('/backoffice/settings'), 'Settings › Settings');
+  assert.equal(at('/backoffice/settings/units/unit-1'), 'Settings › Settings');
+  assert.equal(at('/backoffice/settings/new-generation'), 'Settings › Settings');
+  assert.equal(at('/backoffice/content'), 'Settings › Settings');
   assert.equal(at('/backoffice/settingsx'), null, 'a look-alike address is no section');
   for (const s of SECTIONS) assert.equal(locate(s.href)?.section.key, s.key, `${s.label}'s menu link opens its own section`);
-  assert.deepEqual(SECTIONS.map((s) => s.label), ['Dashboard', 'Programmes & Sermons', 'Messages', 'Audience', 'Contact lists', 'Inbox', 'Testimonies', 'Opportunities', 'Settings']);
+  assert.deepEqual(SECTIONS.filter((s) => s.bar).map((s) => s.label), ['Home', 'Inbox', 'Content', 'Messages'], 'the phone bar holds four, plus More');
+  assert.equal(inboxLabel(2, 1), '2 unread messages · 1 prayer request');
+  assert.equal(inboxLabel(0, 0), 'Nothing waiting');
+  assert.deepEqual(SECTIONS.map((s) => s.label), ['Home', 'Inbox', 'Content', 'Messages', 'People', 'Settings']);
 });
 
 test('website settings: live times, numbers, social links and the featured programme go in and come back out the same', () => {

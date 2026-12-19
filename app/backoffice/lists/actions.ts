@@ -6,6 +6,7 @@ import { isEmail } from '@/lib/api';
 import { readContactsCsv, type Rejected } from '@/lib/newsletter/contacts';
 import { activeSubscribers, addMembers, LIST_KINDS, MAX_LIST_NAME, membersOf, readPasted, todayLagos } from '@/lib/newsletter/lists';
 import { getAdmin } from '../guard';
+import { missingColumn, NEEDS_0019 } from '@/lib/soft-delete';
 
 const NO_DB = 'Connect Supabase and run the migrations first (SETUP.md §4).';
 const SIGNED_OUT = 'Sign in with a backoffice Google account first.';
@@ -142,9 +143,19 @@ export async function renameList(listId: string, form: FormData) {
 export async function deleteList(listId: string) {
   const admin = await getAdmin();
   if (!admin?.sb || !isId(listId)) return;
-  await admin.sb.from('audiences').delete().eq('id', listId).in('kind', [...LIST_KINDS]);
+  // A soft delete (Group 9): the list and its members are kept and it can be restored for 30 days.
+  const { error } = await admin.sb.from('audiences').update({ deleted_at: new Date().toISOString(), deleted_by: admin.email }).eq('id', listId).in('kind', [...LIST_KINDS]).is('deleted_at', null);
+  if (missingColumn(error)) redirect(`/backoffice/lists?error=${encodeURIComponent(NEEDS_0019)}`);
   refresh();
-  redirect('/backoffice/lists');
+  redirect('/backoffice/lists?done=deleted');
+}
+
+export async function restoreList(listId: string) {
+  const admin = await getAdmin();
+  if (!admin?.sb || !isId(listId)) return;
+  await admin.sb.from('audiences').update({ deleted_at: null, deleted_by: null }).eq('id', listId).in('kind', [...LIST_KINDS]);
+  refresh(listId);
+  redirect(`/backoffice/lists/${listId}`);
 }
 
 export async function removeFromList(listId: string, email: string) {

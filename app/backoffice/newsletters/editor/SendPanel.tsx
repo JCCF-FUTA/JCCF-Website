@@ -44,17 +44,21 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
 
   async function onTest() {
     setTest({ busy: true });
-    if (s.dirty && !(await s.save())) { setTest({ busy: false, error: 'Couldn’t save the draft first. Check the message at the top of the page.' }); return; }
-    if (!id) return;
-    const res = await sendTest(id);
+    let draftId = id;
+    if (s.dirty || !id) {
+      const saved = await s.save();
+      if (!saved) { setTest({ busy: false, error: 'Couldn’t save the draft first. Check the message at the top of the page.' }); return; }
+      draftId = saved;
+    }
+    if (!draftId) { setTest({ busy: false, error: 'Write a subject and message first.' }); return; }
+    const res = await sendTest(draftId);
     if (res.ok) { s.markTested(); setTest({ busy: false, ok: `Test sent to ${res.to.join(', ')}. Open it on a phone and check every link.${res.skipped.length ? ` Skipped ${res.skipped.map((e) => `“${e}”`).join(', ')} in public.executives: not a real address, so fix or delete that row in Supabase.` : ''}` }); router.refresh(); }
     else setTest({ busy: false, error: res.error });
   }
 
   const count = info?.ok ? info.count : null;
   const picked = a.subscribers || a.lists.length > 0 || a.contactLists.length > 0 || a.emails.length > 0;
-  const why = !id ? 'Preview: sending needs Supabase.'
-    : !canSend ? 'Sending needs Brevo (BREVO_API_KEY).'
+  const why = !canSend ? 'Sending needs Supabase and Brevo (BREVO_API_KEY).'
     : count === 0 ? (a.subscribers && !a.lists.length && !a.contactLists.length && !a.emails.length
       ? 'Nobody to send to: there are no active newsletter subscribers yet. Under “Who gets it”, tick a list or add addresses.'
       : 'Nobody to send to. Under “Who gets it”, tick a list or add addresses.')
@@ -64,7 +68,7 @@ export function SendPanel({ id, s, lists, contactLists, subscribers, canSend }: 
 
   // Unsaved changes are saved first, so what's sent is exactly what's on screen.
   async function onSend() {
-    if (s.dirty) {
+    if (s.dirty || !id) {
       setOpening(true);
       const saved = await s.save();
       setOpening(false);

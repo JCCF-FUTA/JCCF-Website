@@ -7,30 +7,41 @@ import { cardOptions, type CardOptions } from '@/lib/newsletter/cards';
 import { FILE_TYPES, fileExt, MAX_FILE_BYTES, normaliseDraft, type Draft } from '@/lib/newsletter/content';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { draftHash } from '@/lib/newsletter/hash';
+import { hasWords } from '@/lib/newsletter/drafts';
+import { missingColumn, restoreCutoff } from '@/lib/soft-delete';
 import { getAdmin } from '../guard';
 
 const NO_DB = 'Connect Supabase and run migration 0003 first.';
 
-/** "New message": create an empty draft and open it. */
+/** "New message": opens the editor with nothing saved. The first save (or autosave) creates the draft. */
 export async function createCampaign() {
-  const admin = await getAdmin();
-  if (!admin) redirect('/backoffice/login');
-  if (!admin.sb) redirect('/backoffice/newsletters/preview');
-  const { data, error } = await admin.sb.from('campaigns').insert({ created_by: admin.email }).select('id').single();
-  if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(error.message)}`);
-  redirect(`/backoffice/newsletters/${data.id}`);
+  redirect('/backoffice/newsletters/new');
 }
 
-/** "Write to this list" (from a list's page): a new draft already addressed to that list only. */
+/** "Write to this list" (from a list's page): a new letter already addressed to that list only. Saved on the first edit. */
 export async function createCampaignFor(listId: string) {
+  redirect(/^[0-9a-f-]{36}$/i.test(listId) ? `/backoffice/newsletters/new?list=${listId}` : '/backoffice/newsletters/new');
+}
+
+export type CreateResult = { ok: true; id: string; savedAt: string } | { ok: false; error: string };
+
+/**
+ * The first save of a new message creates its row. Only once a subject or message has been typed
+ * (autosave), or when "Save draft" is pressed: opening New message and leaving creates nothing.
+ */
+export async function createDraft(input: Draft, manual = false): Promise<CreateResult> {
   const admin = await getAdmin();
-  if (!admin) redirect('/backoffice/login');
-  if (!admin.sb || !/^[0-9a-f-]{36}$/i.test(listId)) redirect('/backoffice/newsletters');
-  const { data, error } = await admin.sb.from('campaigns')
-    .insert({ created_by: admin.email, template: 'letter', audience: { subscribers: false, presidents: false, contactLists: [], lists: [listId], emails: [] } })
-    .select('id').single();
-  if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(error.message)}`);
-  redirect(`/backoffice/newsletters/${data.id}`);
+  if (!admin) return { ok: false, error: 'You were signed out. Sign in again in another tab, then press Save.' };
+  if (!admin.sb) return { ok: false, error: NO_DB };
+  const d = normaliseDraft({ ...input, signature_office: input.signatureOffice });
+  if (!manual && !hasWords(d)) return { ok: false, error: 'Nothing to save yet.' };
+  const { data, error } = await admin.sb.from('campaigns').insert({
+    created_by: admin.email, template: d.template, subject: d.subject.slice(0, 200), preheader: d.preheader.slice(0, 300),
+    content: d.content, signature_office: d.signatureOffice, audience: d.audience,
+  }).select('id, updated_at').single();
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/backoffice/newsletters');
+  return { ok: true, id: data.id as string, savedAt: data.updated_at as string };
 }
 
 /** "Duplicate": a new draft with the same template, subject, content and audience. It needs its own test. */
@@ -66,21 +77,51 @@ export async function saveDraft(id: string, input: Draft): Promise<SaveResult> {
     })
     .eq('id', id)
     .in('status', ['draft', 'test_sent'])
+    .is('deleted_at', null)
     .select('test_hash, updated_at')
     .maybeSingle();
+  if (error && missingColumn(error)) return saveDraftBefore0019(admin.sb, id, d);
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: 'This message has already been sent, so it can’t be changed. Duplicate it to send again.' };
   revalidatePath('/backoffice/newsletters');
   return { ok: true, savedAt: data.updated_at, tested: !!data.test_hash && data.test_hash === draftHash(d) };
 }
 
-/** Delete a draft that was never sent. */
+/** Until migration 0019 is in there is no deleted_at column: save without that check. */
+async function saveDraftBefore0019(sb: NonNullable<Awaited<ReturnType<typeof getAdmin>>>['sb'], id: string, d: Draft): Promise<SaveResult> {
+  const { data, error } = await sb!.from('campaigns').update({
+    template: d.template, subject: d.subject.slice(0, 200), preheader: d.preheader.slice(0, 300), content: d.content,
+    signature_office: d.signatureOffice, audience: d.audience, updated_at: new Date().toISOString(),
+  }).eq('id', id).in('status', ['draft', 'test_sent']).select('test_hash, updated_at').maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'This message has already been sent, so it can’t be changed. Duplicate it to send again.' };
+  return { ok: true, savedAt: data.updated_at, tested: !!data.test_hash && data.test_hash === draftHash(d) };
+}
+
+/**
+ * Delete a draft (or tested draft) that was never sent. A soft delete: it moves to Recently deleted
+ * and can be restored for 30 days.
+ */
 export async function deleteDraft(id: string) {
   const admin = await getAdmin();
-  if (!admin?.sb) return;
-  await admin.sb.from('campaigns').delete().eq('id', id).in('status', ['draft', 'test_sent']);
+  if (!admin?.sb) redirect('/backoffice/newsletters');
+  const { data, error } = await admin.sb.from('campaigns')
+    .update({ deleted_at: new Date().toISOString(), deleted_by: admin.email })
+    .eq('id', id).in('status', ['draft', 'test_sent']).is('deleted_at', null).select('id');
+  if (error) redirect(`/backoffice/newsletters?error=${encodeURIComponent(missingColumn(error) ? 'Deleting drafts needs migration 0019_soft_delete_admins_handover.sql. Run it in the Supabase SQL editor.' : error.message)}`);
   revalidatePath('/backoffice/newsletters');
-  redirect('/backoffice/newsletters');
+  redirect(data?.length ? '/backoffice/newsletters?done=deleted' : '/backoffice/newsletters');
+}
+
+/** Bring a deleted draft back (within 30 days). */
+export async function restoreDraft(id: string) {
+  const admin = await getAdmin();
+  if (!admin?.sb) redirect('/backoffice/newsletters');
+  const { error } = await admin.sb.from('campaigns').update({ deleted_at: null, deleted_by: null })
+    .eq('id', id).not('deleted_at', 'is', null).gte('deleted_at', restoreCutoff());
+  if (error) redirect(`/backoffice/newsletters?filter=deleted&error=${encodeURIComponent(error.message)}`);
+  revalidatePath('/backoffice/newsletters');
+  redirect(`/backoffice/newsletters/${id}`);
 }
 
 export type UploadTicket =

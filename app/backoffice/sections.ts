@@ -1,7 +1,7 @@
 /**
- * The backoffice's sections (Group 8): one menu item each, and the tabs inside it. Pages keep their
- * addresses (so links in emails and bookmarks still work); this file decides which section and tab a page
- * belongs to. Shared by the sidebar, the phone menu and the tabs above each page.
+ * The backoffice's sections: one menu item each, and the tabs inside it. Pages keep their addresses (so
+ * links in emails and bookmarks still work); this file decides which section and tab a page belongs to.
+ * Shared by the sidebar, the phone tab bar and the tabs above each page.
  */
 export type Tab = {
   label: string;
@@ -13,65 +13,50 @@ export type Tab = {
   /** Only this exact address (an overview whose children are other tabs) */
   exact?: boolean;
 };
-export type Badge = 'inbox' | 'testimonies';
-export type Section = { key: string; label: string; icon: string; href: string; tabs: Tab[]; badge?: Badge };
+export type Badge = 'inbox';
+export type Section = { key: string; label: string; icon: string; href: string; tabs: Tab[]; badge?: Badge; /** In the phone tab bar (the rest go under More). */ bar?: boolean };
 
+/**
+ * Group 9: six places. Each page belongs to one section and at most one tab; there is no third level
+ * (sub-pages use sections on the page, or a Back button on detail pages).
+ */
 export const SECTIONS: Section[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', href: '/backoffice', tabs: [{ label: 'Dashboard', href: '/backoffice', exact: true }] },
+  { key: 'home', label: 'Home', icon: 'home', href: '/backoffice', bar: true, tabs: [{ label: 'Home', href: '/backoffice', exact: true }] },
   {
-    key: 'programmes', label: 'Programmes & Sermons', icon: 'calendar_month', href: '/backoffice/programmes',
+    key: 'inbox', label: 'Inbox', icon: 'inbox', href: '/backoffice/messages', badge: 'inbox', bar: true,
     tabs: [
-      { label: 'Programmes', href: '/backoffice/programmes', not: ['/backoffice/programmes/import'] },
-      { label: 'Sermons', href: '/backoffice/sermons' },
-      { label: 'Import', href: '/backoffice/programmes/import' },
+      { label: 'Contact messages', href: '/backoffice/messages' },
+      { label: 'Prayer requests', href: '/backoffice/prayer' },
     ],
   },
   {
-    key: 'messages', label: 'Messages', icon: 'campaign', href: '/backoffice/newsletters',
+    key: 'content', label: 'Content', icon: 'edit_note', href: '/backoffice/programmes', bar: true,
     tabs: [
-      { label: 'Newsletters', href: '/backoffice/newsletters' },
-      { label: 'Automatic emails', href: '/backoffice/automations' },
-      { label: 'Announcements', href: '/backoffice/announcements' },
-      { label: 'Sending room', href: '/backoffice/sending' },
+      { label: 'Programmes & sermons', href: '/backoffice/programmes', also: ['/backoffice/sermons'] },
+      { label: 'Testimonies', href: '/backoffice/testimonies' },
+      { label: 'Opportunities', href: '/backoffice/scholarships' },
+      { label: 'Fellowships', href: '/backoffice/fellowships' },
+      { label: 'Blog', href: '/backoffice/blog' },
     ],
   },
   {
-    key: 'audience', label: 'Audience', icon: 'groups', href: '/backoffice/subscribers',
+    key: 'messages', label: 'Messages', icon: 'mail', href: '/backoffice/newsletters', bar: true,
+    tabs: [
+      { label: 'Messages', href: '/backoffice/newsletters' },
+      { label: 'Automatic & sending', href: '/backoffice/automations', also: ['/backoffice/sending', '/backoffice/announcements'] },
+    ],
+  },
+  {
+    key: 'people', label: 'People', icon: 'groups', href: '/backoffice/subscribers',
     tabs: [
       { label: 'Subscribers', href: '/backoffice/subscribers' },
-      { label: 'Email lists', href: '/backoffice/lists' },
-    ],
-  },
-  {
-    key: 'contacts', label: 'Contact lists', icon: 'contacts', href: '/backoffice/contacts',
-    tabs: [
-      { label: 'Lists', href: '/backoffice/contacts', also: ['/backoffice/leadership'] },
+      { label: 'Lists', href: '/backoffice/contacts', also: ['/backoffice/leadership', '/backoffice/lists'] },
       { label: 'Birthdays', href: '/backoffice/birthdays' },
     ],
   },
   {
-    key: 'inbox', label: 'Inbox', icon: 'inbox', href: '/backoffice/messages', badge: 'inbox',
-    tabs: [
-      { label: 'Contact form', href: '/backoffice/messages' },
-      { label: 'Prayer requests', href: '/backoffice/prayer' },
-    ],
-  },
-  { key: 'testimonies', label: 'Testimonies', icon: 'forum', href: '/backoffice/testimonies', badge: 'testimonies', tabs: [{ label: 'Testimonies', href: '/backoffice/testimonies' }] },
-  { key: 'opportunities', label: 'Opportunities', icon: 'school', href: '/backoffice/scholarships', tabs: [{ label: 'Opportunities', href: '/backoffice/scholarships' }] },
-  {
     key: 'settings', label: 'Settings', icon: 'settings', href: '/backoffice/settings',
-    tabs: [
-      { label: 'Overview', href: '/backoffice/settings', exact: true },
-      { label: 'Website', href: '/backoffice/settings/site', also: ['/backoffice/content'] },
-      { label: 'Give page', href: '/backoffice/settings/give' },
-      { label: 'Join guide', href: '/backoffice/settings/join' },
-      { label: 'Programme types', href: '/backoffice/settings/programme-types' },
-      { label: 'Fellowships', href: '/backoffice/fellowships' },
-      { label: 'Blog', href: '/backoffice/blog' },
-      { label: 'Advisers & patrons', href: '/backoffice/leaders' },
-      { label: 'Units', href: '/backoffice/settings/units' },
-      { label: 'History', href: '/backoffice/settings/history' },
-    ],
+    tabs: [{ label: 'Settings', href: '/backoffice/settings', also: ['/backoffice/content', '/backoffice/leaders'] }],
   },
 ];
 
@@ -93,3 +78,10 @@ export function locate(path: string): { section: Section; tab: Tab } | null {
   }
   return best && { section: best.section, tab: best.tab };
 }
+
+/** "2 unread messages · 1 prayer request": what the Inbox badge counts, in words. */
+export function inboxLabel(messages: number, prayer: number) {
+  const parts = [messages ? `${messages} unread message${messages === 1 ? '' : 's'}` : '', prayer ? `${prayer} prayer request${prayer === 1 ? '' : 's'}` : ''].filter(Boolean);
+  return parts.join(' · ') || 'Nothing waiting';
+}
+

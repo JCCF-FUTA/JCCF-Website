@@ -7,6 +7,7 @@ import { addToBrevo } from '@/lib/brevo';
 import { markSubscriberContactUnsubscribed } from '@/lib/contacts/unsubscribe';
 import { addToNewsletter, readContactsCsv, saveList, type Rejected } from '@/lib/newsletter/contacts';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { canRestore, missingColumn } from '@/lib/soft-delete';
 import { getAdmin } from '../guard';
 import { tidyFirstName } from '@/lib/newsletter/greeting';
 
@@ -81,13 +82,36 @@ export async function importContacts(_: ImportState, form: FormData): Promise<Im
   }
 }
 
-/** Delete someone completely. To stop emailing them but remember that, use Unsubscribe instead. */
+/**
+ * Delete: a soft delete. They come off the newsletter and the list, and show under Recently deleted for
+ * 30 days. The row stays, so an unsubscribed, bounced or spam address stays suppressed.
+ */
 export async function removeSubscriber(id: number, backToList = false) {
   const admin = await getAdmin();
   if (!admin?.sb) return;
-  await admin.sb.from('newsletter_subscribers').delete().eq('id', id);
+  const { data: was } = await admin.sb.from('newsletter_subscribers').select('on_newsletter').eq('id', id).maybeSingle();
+  if (!was) return;
+  const { error } = await admin.sb.from('newsletter_subscribers').update({
+    deleted_at: new Date().toISOString(), deleted_by: admin.email, on_newsletter_before_delete: (was as { on_newsletter: boolean }).on_newsletter, on_newsletter: false,
+  }).eq('id', id).is('deleted_at', null);
+  if (error) redirect(`/backoffice/subscribers?error=${encodeURIComponent(missingColumn(error) ? 'Deleting needs migration 0019_soft_delete_admins_handover.sql. Run it in the Supabase SQL editor.' : error.message)}`);
   refresh();
-  if (backToList) redirect('/backoffice/subscribers');
+  redirect(backToList ? '/backoffice/subscribers?done=deleted' : '/backoffice/subscribers?done=deleted');
+}
+
+/** Bring a deleted subscriber back as they were (within 30 days). */
+export async function restoreSubscriber(id: number) {
+  const admin = await getAdmin();
+  if (!admin?.sb) return;
+  const { data: was } = await admin.sb.from('newsletter_subscribers').select('on_newsletter_before_delete, deleted_at').eq('id', id).maybeSingle();
+  const row = was as { on_newsletter_before_delete: boolean | null; deleted_at: string | null } | null;
+  if (!row?.deleted_at || !canRestore(row.deleted_at)) redirect('/backoffice/subscribers?filter=deleted');
+  const { error } = await admin.sb.from('newsletter_subscribers').update({
+    deleted_at: null, deleted_by: null, on_newsletter_before_delete: null, ...(row.on_newsletter_before_delete != null ? { on_newsletter: row.on_newsletter_before_delete } : {}),
+  }).eq('id', id);
+  if (error) redirect(`/backoffice/subscribers?filter=deleted&error=${encodeURIComponent(error.message)}`);
+  refresh();
+  redirect(`/backoffice/subscribers/${id}`);
 }
 
 /** Mark someone unsubscribed (they are never emailed again unless they subscribe on the website). */

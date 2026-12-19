@@ -16,6 +16,7 @@ import { lagosDayOf, type Day } from '@/lib/automations/dates';
 import { robotsAllows } from '@/lib/scholarships/robots';
 import { HAND_CHECK_AFTER, nextCheckAt, type Cadence } from './schedule';
 import { aroundQuery, classifySignal, visibleText, type Signal } from './signal';
+import { withoutDeleted } from '@/lib/soft-delete';
 
 export const WATCH_UA = 'JCCFFUTA-OpportunityWatch/1.0 (+https://www.jccffuta.org)';
 const ROBOTS_TOKEN = 'JCCFFUTA-OpportunityWatch';
@@ -167,8 +168,9 @@ export async function runWatch(db: SupabaseClient | null, { now = new Date(), li
   let all = items;
   if (!all) {
     if (!db) throw new Error('No database.');
-    const read = (cols: string) => db.from('opportunities').select(cols).eq('watch_enabled', true).neq('status', 'rejected').limit(2000);
-    let { data, error } = await read(WATCH_COLUMNS_0018);
+    const read = (cols: string, alive = false) => { const q = db.from('opportunities').select(cols).eq('watch_enabled', true).neq('status', 'rejected'); return (alive ? q.is('deleted_at', null) : q).limit(2000); };
+    // Deleted ones (0019) aren't watched; before 0019, 0018 or 0015 the read falls back step by step.
+    let { data, error } = await withoutDeleted((alive) => read(WATCH_COLUMNS_0018, alive));
     if (error) ({ data, error } = await read(WATCH_COLUMNS));
     if (error) throw new Error(`Opportunities couldn’t be read (is migration 0015 in?): ${error.message}`);
     all = (data ?? []) as unknown as WatchItem[];

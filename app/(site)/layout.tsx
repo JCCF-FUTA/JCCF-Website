@@ -1,6 +1,6 @@
-import { getProgrammes, getSiteSettings } from '@/lib/data';
+import { getPosts, getProgrammes, getSiteSettings } from '@/lib/data';
 import { isPast } from '@/lib/format';
-import { FOOTER_PROGRAMMES } from '@/lib/site';
+import { FOOTER_PROGRAMMES, showBlog } from '@/lib/site';
 import { getLiveStatus } from '@/lib/live';
 import { MotionProvider } from '@/lib/motion/MotionProvider';
 import { NewsletterCard } from '@/components/engage/NewsletterCard';
@@ -11,7 +11,9 @@ import { PreviewBanner } from '@/components/site/PreviewBanner';
 import { SnackbarHost } from '@/components/ui/Snackbar';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [settings, live, programmes] = await Promise.all([getSiteSettings(), getLiveStatus(), getProgrammes()]);
+  const [settings, live, programmes, posts] = await Promise.all([getSiteSettings(), getLiveStatus(), getProgrammes(), getPosts()]);
+  // Blog joins the menu, the footer and the sitemap once it has 3 or more published posts.
+  const blog = showBlog(posts.length);
   // Footer: link each programme type to its next edition, or the most recent one.
   const now = Date.now();
   const programmeLinks = FOOTER_PROGRAMMES.map(({ label, kind }) => {
@@ -22,7 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   return (
     <>
       <a href="#main" className="skip-link">Skip to content</a>
-      <Header live={live} socials={{ ...settings.socials, whatsapp: settings.socials.whatsapp ?? settings.whatsappChannel }} />
+      <Header blog={blog} live={live} socials={{ ...settings.socials, whatsapp: settings.socials.whatsapp ?? settings.whatsappChannel }} />
       {/* Back: just under the fixed header, over the page's stage hero (heroes leave room with .hero-top).
           Pages with a breadcrumb show Back beside it instead (components/site/Crumbs.tsx), and this one hides. */}
       <div data-global-back className="pointer-events-none absolute inset-x-0 top-(--header-h) z-40">
@@ -32,7 +34,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         {children}
       </main>
       <NewsletterCard source="site-wide" variant="band" />
-      <Footer settings={settings} programmeLinks={programmeLinks} />
+      <Footer settings={settings} programmeLinks={programmeLinks} blog={blog} />
       <SnackbarHost />
       <PreviewBanner />
       <MotionProvider />

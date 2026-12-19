@@ -6,7 +6,8 @@ import { ConfirmButton } from '../../ConfirmButton';
 import { requireExecutive, when } from '../../guard';
 import { createCampaignFor } from '../../newsletters/actions';
 import { AdminButton, Empty, Panel, StatusPill } from '../../ui';
-import { deleteList, removeFromList, renameList } from '../actions';
+import { deleteList, removeFromList, renameList, restoreList } from '../actions';
+import { canRestore, restoreUntil, withoutDeleted } from '@/lib/soft-delete';
 import { AddPeople } from '../ListForms';
 
 type Member = { email: string; name: string | null; consent_note: string | null; created_at: string };
@@ -32,6 +33,22 @@ export default async function ListPage({ params, searchParams }: { params: Promi
 
   const { data: list } = await sb.from('audiences').select('id, name, kind, created_by, created_at, audience_members(count)').eq('id', id).in('kind', [...LIST_KINDS]).maybeSingle();
   if (!list) notFound();
+  // A deleted list (migration 0019) shows a notice and Restore instead of its people.
+  const { data: gone } = await sb.from('audiences').select('deleted_at, deleted_by').eq('id', id).not('deleted_at', 'is', null).maybeSingle();
+  if (gone) {
+    const g = gone as { deleted_at: string; deleted_by: string | null };
+    return (
+      <div className="flex flex-col gap-6">
+        <Panel title={list.name}>
+          <p className="text-body-md text-on-surface-variant">This list was deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''}. {canRestore(g.deleted_at) ? `You can restore it until ${restoreUntil(g.deleted_at)}.` : 'It can no longer be restored here.'}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {canRestore(g.deleted_at) && <form action={restoreList.bind(null, id)}><AdminButton icon="restore">Restore this list</AdminButton></form>}
+            <AdminButton href="/backoffice/lists" variant="text">Back to email lists</AdminButton>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
   const total = (list.audience_members as { count: number }[])[0]?.count ?? 0;
 
   // A search goes by rpc (migration 0007): what's typed may be an address, so it isn't put in a request URL.
@@ -40,7 +57,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
     : sb.from('audience_members').select('email, name, consent_note, created_at', { count: 'exact' }).eq('audience_id', id);
   const [membersRes, othersRes, subsRes] = await Promise.all([
     mq.order('created_at', { ascending: false }).order('email').range((page - 1) * PAGE, page * PAGE - 1),
-    sb.from('audiences').select('id, name, audience_members(count)').in('kind', [...LIST_KINDS]).neq('id', id).order('name'),
+    withoutDeleted((alive) => { const q = sb.from('audiences').select('id, name, audience_members(count)').in('kind', [...LIST_KINDS]).neq('id', id); return (alive ? q.is('deleted_at', null) : q).order('name'); }),
     sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true),
   ]);
   const members = (membersRes.data ?? []) as Member[];
@@ -146,7 +163,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
             <AdminButton variant="outlined">Rename</AdminButton>
           </form>
           <form action={deleteList.bind(null, id)}>
-            <ConfirmButton question={`Delete the list “${list.name}”? The people stay in your contacts, and anyone who unsubscribed stays unsubscribed.`} icon="delete" className="text-error">Delete this list</ConfirmButton>
+            <ConfirmButton question={`Delete the list “${list.name}”? The people stay in your contacts, and anyone who unsubscribed stays unsubscribed. You can restore it from Recently deleted for 30 days.`} icon="delete" className="text-error">Delete this list</ConfirmButton>
           </form>
         </div>
       </Panel>

@@ -1,3 +1,4 @@
+import { tooManyTries } from '@/lib/ip-limit';
 import { fail, readJson, storeSubmission } from '@/lib/api';
 import { getPastProgrammes } from '@/lib/data';
 import { executiveAccounts } from '@/lib/email';
@@ -12,6 +13,8 @@ import { ANONYMOUS_NAME, checkTestimony, readTestimony } from '@/lib/testimonies
  * testimony itself or the contact details.
  */
 export async function POST(req: Request) {
+  const limited = await tooManyTries(req, 'testimonies');
+  if (limited) return limited;
   const body = await readJson(req);
   if (!body) return fail('We couldn’t read that. Refresh the page and try again.');
   const past = await getPastProgrammes(Date.now()).catch(() => []);

@@ -29,11 +29,11 @@ function LinkColumn({ title, links }: { title: string; links: NavItem[] }) {
 }
 
 /** Site footer on stage (DESIGN §C23). The newsletter lives in the band above it, on every page. */
-export function Footer({ settings, programmeLinks }: { settings: SiteSettings; programmeLinks: NavItem[] }) {
+export function Footer({ settings, programmeLinks, blog = false }: { settings: SiteSettings; programmeLinks: NavItem[]; blog?: boolean }) {
   const socials = (['instagram', 'facebook', 'telegram', 'youtube', 'whatsapp'] as const)
     .map((k) => ({ key: k, href: k === 'whatsapp' ? settings.socials.whatsapp ?? settings.whatsappChannel : settings.socials[k] }))
     .filter((s): s is typeof s & { href: string } => Boolean(s.href));
-  const [explore, ...rest] = FOOTER_NAV;
+  const [explore, ...rest] = FOOTER_NAV.map((c) => ({ ...c, links: c.links.filter((l) => blog || l.href !== '/blog') }));
 
   return (
     <footer className="theme-stage">

@@ -22,6 +22,7 @@ import { loadSettings } from './settings';
 import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, renderScholarshipDigest, type DigestPerson, type GsAnnouncement, type Section } from './templates';
 import { finishRun, startRun } from './runs';
 import type { AutoProgramme, BirthdayPerson } from './types';
+import { withoutDeleted } from '@/lib/soft-delete';
 
 /**
  * THE daily dispatcher (AUTOMATIONS.md), run by /api/cron/daily between 6 and 7 AM Lagos, and by
@@ -533,7 +534,10 @@ function monthProgrammes(programmes: AutoProgramme[], from: Day, today: Day) {
 }
 
 export async function gsAnnouncements(db: SupabaseClient, today: Day): Promise<GsAnnouncement[]> {
-  const { data } = await db.from('announcements').select('title, body, starts_on').eq('include_in_gs_email', true).gte('ends_on', today).lte('starts_on', addDays(today, 7)).order('starts_on');
+  const { data } = await withoutDeleted((alive) => {
+    const q = db.from('announcements').select('title, body, starts_on').eq('include_in_gs_email', true).gte('ends_on', today).lte('starts_on', addDays(today, 7));
+    return (alive ? q.is('deleted_at', null) : q).order('starts_on');
+  });
   return ((data ?? []) as GsAnnouncement[]).map((a) => ({ title: a.title, body: a.body ?? '' }));
 }
 

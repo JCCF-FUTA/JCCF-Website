@@ -8,7 +8,8 @@ import { isPast } from '@/lib/format';
 import type { PostCategory } from '@/lib/types';
 import { ConfirmButton } from '../ConfirmButton';
 import { fieldClass } from '../form-kit';
-import { requireExecutive } from '../guard';
+import { isAdvancedKey } from '@/lib/admin/permissions';
+import { requireAdmin, requireExecutive } from '../guard';
 import { ImportPanel } from '../ImportPanel';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
 import { copySampleContent, turnIntoNewsletter } from './actions';
@@ -28,6 +29,8 @@ export default async function ContentListPage({ params, searchParams }: { params
   await requireExecutive();
   const { type } = await params;
   const spec = specFor(type);
+  // Settings → Advanced (programme types, units, advisers & patrons): admins only.
+  if (isAdvancedKey(type)) await requireAdmin();
   if (!spec || !(EDITABLE as readonly string[]).includes(type)) notFound();
   const [data, { q = '', saved, deleted, error }] = await Promise.all([listDocs(spec), searchParams]);
   const all = data?.list ?? [];

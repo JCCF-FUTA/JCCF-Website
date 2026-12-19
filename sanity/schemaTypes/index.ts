@@ -213,6 +213,7 @@ const programmeType = defineType({
     defineField({ name: 'defaultDescription', title: 'Default description', type: 'text', rows: 3 }),
     defineField({ name: 'series', type: 'string', options: { list: SERIES_OPTIONS } }),
     defineField({ name: 'aliases', title: 'Also called', type: 'array', of: [{ type: 'string' }] }),
+    defineField({ name: 'retired', title: 'Not offered for new programmes', type: 'boolean', initialValue: false, description: 'The type and its programmes stay; it just isn’t in the New programme list.' }),
   ],
   preview: { select: { title: 'name', subtitle: 'sermonModel' } },
 });

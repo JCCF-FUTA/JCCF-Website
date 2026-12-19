@@ -202,6 +202,7 @@ export function NewSessionWizard({ plan, sessions }: { plan: NewSessionPlan; ses
             <Link href="/backoffice/contacts/household-executives" className={primary}><Icon name="person_add" size={20} /> Household Executives</Link>
             <Link href="/backoffice/contacts/committee-of-presidents" className={outlined}>Committee of Presidents</Link>
             <Link href="/backoffice/contacts" className={outlined}>All lists</Link>
+            <Link href="/backoffice/settings/new-generation" className={outlined}>Back to the checklist</Link>
           </div>
         </section>
       )}

@@ -8,6 +8,7 @@ import { describeImport, importSeed, looksLikeOpportunities } from '@/lib/opport
 import { parseSeed } from '@/lib/opportunities/seed';
 import { checkSources, type SourceReport } from '@/lib/scholarships/run';
 import { deriveAliases, parseLevels, parseOpeningMonths } from '@/lib/scholarships/watchlist';
+import { missingColumn, NEEDS_0019 } from '@/lib/soft-delete';
 import { getAdmin } from '../guard';
 
 /**
@@ -87,13 +88,29 @@ export async function expireOpportunity(form: FormData) {
   done('?tab=expired&saved=expired');
 }
 
-/** Remove: deleted for good. Its dedupe key goes with it, so the finder could suggest it again later. */
+/**
+ * Delete: a soft delete (Group 9). It leaves the site and the lists and goes to Recently deleted for 30
+ * days. Its dedupe key stays, so the finder won't suggest it again.
+ */
 export async function removeOpportunity(form: FormData) {
   const a = await admin();
   const back = String(form.get('back') ?? 'live');
-  const { error } = await a.sb!.from('opportunities').delete().eq('id', id(form));
+  const { error } = await a.sb!.from('opportunities').update({ deleted_at: now(), deleted_by: a.email }).eq('id', id(form)).is('deleted_at', null);
+  if (missingColumn(error)) return fail(back, NEEDS_0019);
   if (error) return fail(back, error.message);
   done(`?tab=${back}&saved=removed`);
+}
+
+const TABLES = { opportunity: 'opportunities', source: 'scholarship_sources', watch: 'scholarship_watchlist' } as const;
+
+/** Restore from Recently deleted: an opportunity, a source or a watchlist entry. */
+export async function restoreDeleted(form: FormData) {
+  const a = await admin();
+  const kind = String(form.get('kind') ?? '') as keyof typeof TABLES;
+  if (!(kind in TABLES)) return fail('deleted', 'That can’t be restored.');
+  const { error } = await a.sb!.from(TABLES[kind]).update({ deleted_at: null, deleted_by: null }).eq('id', id(form));
+  if (error) return fail('deleted', error.message);
+  done('?tab=deleted&saved=restored');
 }
 
 // ───── Sources ─────
@@ -121,7 +138,8 @@ export async function setSourceActive(form: FormData) {
 
 export async function deleteSource(form: FormData) {
   const a = await admin();
-  const { error } = await a.sb!.from('scholarship_sources').delete().eq('id', id(form));
+  const { error } = await a.sb!.from('scholarship_sources').update({ deleted_at: now(), deleted_by: a.email, active: false }).eq('id', id(form)).is('deleted_at', null);
+  if (missingColumn(error)) return fail('sources', NEEDS_0019);
   if (error) return fail('sources', error.message);
   done('?tab=sources&saved=source-deleted');
 }
@@ -176,7 +194,8 @@ export async function saveWatch(form: FormData) {
 
 export async function deleteWatch(form: FormData) {
   const a = await admin();
-  const { error } = await a.sb!.from('scholarship_watchlist').delete().eq('id', id(form));
+  const { error } = await a.sb!.from('scholarship_watchlist').update({ deleted_at: now(), deleted_by: a.email }).eq('id', id(form)).is('deleted_at', null);
+  if (missingColumn(error)) return fail('watchlist', NEEDS_0019);
   if (error) return fail('watchlist', error.message);
   done('?tab=watchlist&saved=watch-deleted');
 }

@@ -9,7 +9,8 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, saveSource, saveWatch, setSourceActive } from './actions';
+import { restoreCutoff, restoreUntil } from '@/lib/soft-delete';
+import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, restoreDeleted, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
 
@@ -27,14 +28,14 @@ type Watch = { id: string; name: string; aliases: string[]; fields: string | nul
 
 const TABS = [
   { key: 'review', label: 'To review' }, { key: 'all', label: 'All opportunities' }, { key: 'live', label: 'Live' }, { key: 'expired', label: 'Expired' },
-  { key: 'add', label: 'Add manually' }, { key: 'sources', label: 'Sources' }, { key: 'watchlist', label: 'Watchlist' },
+  { key: 'add', label: 'Add manually' }, { key: 'sources', label: 'Sources' }, { key: 'watchlist', label: 'Watchlist' }, { key: 'deleted', label: 'Recently deleted' },
 ] as const;
 const SAVED: Record<string, string> = {
   'deadline-used': 'Deadline changed to the date the watcher found.', 'opps-imported': 'Opportunities file imported. New ones are drafts: nothing went live.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
   approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
-  removed: 'Removed.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
-  'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
-  'watch-deleted': 'Deleted from the watchlist.', imported: 'Imported.', };
+  removed: 'Deleted. You can restore it from Recently deleted for 30 days.', restored: 'Restored.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
+  'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted. You can restore it from Recently deleted for 30 days.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
+  'watch-deleted': 'Deleted from the watchlist. You can restore it from Recently deleted for 30 days.', imported: 'Imported.', };
 
 const day = (d: string | null) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${String(d).slice(0, 10)}T00:00:00Z`)) : '');
 const when = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : 'never');
@@ -72,9 +73,25 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const checksRes = sb && watchReady ? await sb.from('opportunity_checks').select('opportunity_id, deadline_found, checked_at').not('deadline_found', 'is', null).order('checked_at', { ascending: false }).limit(1000) : null;
   const foundDeadline = new Map<string, string>();
   for (const c of (checksRes?.data ?? []) as { opportunity_id: string; deadline_found: string }[]) if (!foundDeadline.has(c.opportunity_id)) foundDeadline.set(c.opportunity_id, d10(c.deadline_found));
-  const opps = (oppRes?.data ?? []) as unknown as Opp[];
-  const sources = (srcRes?.data ?? []) as Src[];
-  const watch = (watchRes?.data ?? []) as Watch[];
+  // Soft-deleted rows (migration 0019) leave every list and show under Recently deleted. Before 0019 these
+  // reads fail and nothing counts as deleted.
+  type Gone = { id: string; title?: string; name?: string; deleted_at: string; deleted_by: string | null };
+  const goneOf = async (table: string, label: string) => {
+    if (!sb) return [] as Gone[];
+    const { data, error } = await sb.from(table).select(`id, ${label}, deleted_at, deleted_by`).not('deleted_at', 'is', null).order('deleted_at', { ascending: false }).limit(1000);
+    return error ? [] : (data ?? []) as unknown as Gone[];
+  };
+  const [goneOpps, goneSrc, goneWatch] = await Promise.all([goneOf('opportunities', 'title'), goneOf('scholarship_sources', 'name'), goneOf('scholarship_watchlist', 'name')]);
+  const goneIds = new Set([...goneOpps, ...goneSrc, ...goneWatch].map((g) => g.id));
+  const cutoff = restoreCutoff();
+  const recentlyDeleted = [
+    ...goneOpps.map((g) => ({ ...g, kind: 'opportunity' as const, label: g.title ?? '', what: 'Opportunity' })),
+    ...goneSrc.map((g) => ({ ...g, kind: 'source' as const, label: g.name ?? '', what: 'Source' })),
+    ...goneWatch.map((g) => ({ ...g, kind: 'watch' as const, label: g.name ?? '', what: 'Watchlist' })),
+  ].filter((g) => g.deleted_at >= cutoff).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
+  const opps = ((oppRes?.data ?? []) as unknown as Opp[]).filter((o) => !goneIds.has(o.id));
+  const sources = ((srcRes?.data ?? []) as Src[]).filter((x) => !goneIds.has(x.id));
+  const watch = ((watchRes?.data ?? []) as Watch[]).filter((x) => !goneIds.has(x.id));
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
   const watchName = new Map(watch.map((w) => [w.id, w.name]));
 
@@ -84,7 +101,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const expired = opps.filter((o) => o.status === 'expired' || (o.status === 'approved' && o.deadline && d10(o.deadline) < today));
   const all = filterAll(opps, sp, today);
   const drafts = opps.filter((o) => o.status === 'suggested' && !o.found_at_url).length;
-  const counts: Record<string, number> = { review: review.length, all: opps.length, live: live.length, expired: expired.length, sources: sources.length, watchlist: watch.length };
+  const counts: Record<string, number> = { review: review.length, all: opps.length, live: live.length, expired: expired.length, sources: sources.length, watchlist: watch.length, deleted: recentlyDeleted.length };
 
   // The approve / add form: from a suggestion (?from=), a live item (?tab=edit&id=), or a watchlist entry (?watch=).
   const editing = sp.tab === 'edit' ? opps.find((o) => o.id === sp.id) : undefined;
@@ -99,7 +116,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   return (
     <div className="flex flex-col gap-6">
       <PageTitle
-        title="Scholarships"
+        title="Opportunities"
         intro="Scholarships, internships, fellowships and grants for FUTA students. Each morning the daily job checks your sources and suggests new ones here. Nothing appears on /scholarships until you approve it with the sponsor’s own link and a summary in your own words."
         actions={<AdminButton href="/scholarships" variant="outlined" icon="open_in_new" external>See the public page</AdminButton>}
       />
@@ -109,7 +126,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
         <Notice>{SAVED[sp.saved]}{sp.n ? ` (${sp.n})` : ''}{sp.added || sp.updated ? ` ${sp.added ?? 0} added, ${sp.updated ?? 0} updated.` : ''}{sp.note ? ` Note: ${sp.note}` : ''}</Notice>
       )}
 
-      <nav aria-label="Scholarships" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      <nav aria-label="Opportunities" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => (
           <Link key={t.key} href={`/backoffice/scholarships?tab=${t.key}`} aria-current={tab === t.key ? 'page' : undefined}
             className={cn('inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-label-lg font-semibold', tab === t.key ? 'bg-primary-container text-on-primary-container' : 'hover:bg-surface-container')}>
@@ -193,7 +210,29 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
             </form>
           </details>
           {!all.length ? <Empty>Nothing matches. Clear the filters, or import the seed file.</Empty> : (
-            <div className="overflow-x-auto rounded-2xl border border-outline-variant bg-surface">
+            <>
+            {/* Phones: one card each (the full table, with the watcher's details, is on wider screens). */}
+            <ul className="flex flex-col gap-2 min-[40rem]:hidden">
+              {all.map((o) => {
+                const st = statusOf(o, today);
+                return (
+                  <li key={o.id} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words font-semibold">{o.title}</p>
+                      <StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill>
+                    </div>
+                    <p className="text-body-sm text-on-surface-variant">{[TYPE_LABEL[o.type], o.sponsor, o.rolling ? 'Rolling' : o.deadline ? `deadline ${day(o.deadline)}` : null].filter(Boolean).join(' · ')}</p>
+                    {!o.official_url && <p className="text-body-sm font-semibold text-error">Needs a link</p>}
+                    <div>
+                      {o.status === 'suggested'
+                        ? <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="outlined">Publish</AdminButton>
+                        : <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="outlined">Edit</AdminButton>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-2xl border border-outline-variant bg-surface min-[40rem]:block">
               <table className="w-full min-w-[60rem] text-left text-body-md">
                 <thead><tr className="border-b border-outline-variant text-on-surface-variant">
                   {['Opportunity', 'Status', 'FUTA', 'Watcher', 'Deadline', 'Checked', ''].map((h) => <th key={h} className="p-3 text-label-lg font-semibold whitespace-nowrap">{h}</th>)}
@@ -250,6 +289,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </>
       )}
@@ -274,7 +314,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                     <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} variant="outlined" icon="edit">Edit</AdminButton>
                     {o.official_url && <a href={o.official_url} {...EXT} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-label-lg font-semibold text-primary"><Icon name="open_in_new" size={20} />Official site</a>}
                     {tab === 'live' && <form action={expireOpportunity}><input type="hidden" name="id" value={o.id} /><ConfirmButton question={`Take “${o.title}” off the site now, as expired?`} icon="event_busy">Mark as expired</ConfirmButton></form>}
-                    <form action={removeOpportunity}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value={tab} /><ConfirmButton question={`Delete “${o.title}” for good? It comes off the site and out of the backoffice.`} icon="delete">Remove</ConfirmButton></form>
+                    <form action={removeOpportunity}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value={tab} /><ConfirmButton question={`Delete “${o.title}”? It comes off the site. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
                   </div>
                 </li>
               );
@@ -317,7 +357,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                       <div className="mt-2"><SourceFields s={s} /></div>
                     </details>
                     <form action={setSourceActive}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={String(!s.active)} /><AdminButton variant="text" icon={s.active ? 'pause' : 'play_arrow'}>{s.active ? 'Switch off' : 'Switch on'}</AdminButton></form>
-                    <form action={deleteSource}><input type="hidden" name="id" value={s.id} /><ConfirmButton question={`Delete the source “${s.name}” (${s.url})? Suggestions already found from it stay.`} icon="delete">Delete</ConfirmButton></form>
+                    <form action={deleteSource}><input type="hidden" name="id" value={s.id} /><ConfirmButton question={`Delete the source “${s.name}” (${s.url})? Suggestions already found from it stay. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
                   </div>
                 </li>
               ))}
@@ -358,7 +398,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                       <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Edit</summary>
                       <div className="mt-2"><WatchFields x={x} /></div>
                     </details>
-                    <form action={deleteWatch}><input type="hidden" name="id" value={x.id} /><ConfirmButton question={`Delete “${x.name}” from the watchlist? Opportunities already added stay.`} icon="delete">Delete</ConfirmButton></form>
+                    <form action={deleteWatch}><input type="hidden" name="id" value={x.id} /><ConfirmButton question={`Delete “${x.name}” from the watchlist? Opportunities already added stay. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
                   </div>
                 </li>
               ))}
@@ -375,6 +415,22 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
             </div>
           </Panel>
         </>
+      )}
+
+      {tab === 'deleted' && (
+        !recentlyDeleted.length ? <Empty>Nothing deleted in the last 30 days.</Empty> : (
+          <ul className="flex flex-col gap-2">
+            {recentlyDeleted.map((g) => (
+              <li key={`${g.kind}-${g.id}`} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4 min-[40rem]:flex-row min-[40rem]:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-title-sm font-semibold">{g.label}</p>
+                  <p className="text-body-sm text-on-surface-variant">{g.what} · deleted {when(g.deleted_at)}{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
+                </div>
+                <form action={restoreDeleted}><input type="hidden" name="kind" value={g.kind} /><input type="hidden" name="id" value={g.id} /><AdminButton variant="outlined" icon="restore">Restore</AdminButton></form>
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </div>
   );

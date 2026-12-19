@@ -32,6 +32,8 @@ export type ProgrammeTypeDef = {
   series: ProgrammeSeries;
   /** Other names it goes by, for matching spreadsheets and older programmes. */
   aliases: string[];
+  /** Kept, with its programmes, but no longer offered for new programmes (e.g. a type that stopped running). */
+  retired?: boolean;
 };
 
 export const DEFAULT_TYPES: ProgrammeTypeDef[] = [
@@ -60,7 +62,19 @@ export const DEFAULT_TYPES: ProgrammeTypeDef[] = [
     livestreamAllowed: false, defaultMinisters: 0, series: 'other', aliases: ['Pulpit Rotation', 'Change of Pulpit'],
     defaultDescription: 'For one day, the presidents of our fellowships swap pulpits and minister in one another’s fellowships.',
   },
+  {
+    // A monthly evening of prayer: no sermons, so no slots, no "sermons to add" and no sermon filter on /media.
+    name: 'FUTA Prays', slug: 'futa-prays', hasSermons: false, sermonModel: 'none', days: 1, sermonDays: [], offDays: [],
+    livestreamAllowed: false, defaultMinisters: 0, series: 'other', aliases: ['FUTA Prays'],
+    defaultDescription: 'The Household prays together for the Federal University of Technology, Akure: its students, staff and management.',
+  },
 ];
+
+/** The types offered when creating a programme: every type except retired ones. */
+export const typesForNewProgramme = (types: ProgrammeTypeDef[]) => types.filter((t) => !t.retired);
+
+/** Whether sermons belong to programmes of this type (no type known: yes, as before types existed). */
+export const takesSermons = (t: ProgrammeTypeDef | null | undefined) => !t || (t.hasSermons && t.sermonModel !== 'none');
 
 const norm = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
 

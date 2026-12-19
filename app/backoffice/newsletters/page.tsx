@@ -2,84 +2,159 @@ import Link from 'next/link';
 import { integrations } from '@/lib/integrations';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { requireExecutive, when } from '../guard';
+import { cn } from '@/lib/cn';
+import { missingColumn, restoreCutoff, restoreUntil } from '@/lib/soft-delete';
+import { ConfirmButton } from '../ConfirmButton';
+import { RowMenu } from '../RowMenu';
 import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
-import { createCampaign } from './actions';
+import { deleteDraft, restoreDraft } from './actions';
 import { Budget } from './Budget';
 import { subscriberCounts } from './data';
 import { EMPTY_STATS, pct, STATS_COLUMNS, STATUS, type Stats } from './status';
 
-type Row = { id: string; subject: string; template: Template; status: string; created_at: string; updated_at: string; sent_started_at: string | null; total_recipients: number | null };
+type Row = {
+  id: string; subject: string; template: Template; status: string; created_at: string; updated_at: string; sent_started_at: string | null;
+  total_recipients: number | null; deleted_at?: string | null; deleted_by?: string | null;
+};
 
-/** Every newsletter, letter and announcement: drafts first, then the sent history. */
-const field = 'h-10 rounded-lg border border-outline bg-surface px-3 text-body-md text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px]';
+/** The filters across the top. "Sent" includes sending, cancelled and failed: everything that went out or tried to. */
+const FILTERS = [
+  { key: '', label: 'All' },
+  { key: 'drafts', label: 'Drafts' },
+  { key: 'scheduled', label: 'Scheduled' },
+  { key: 'sent', label: 'Sent' },
+  { key: 'deleted', label: 'Recently deleted' },
+] as const;
+type Filter = (typeof FILTERS)[number]['key'];
+const STATUSES_FOR: Record<Exclude<Filter, '' | 'deleted'>, string[]> = {
+  drafts: ['draft', 'test_sent'],
+  scheduled: ['scheduled'],
+  sent: ['sending', 'sent', 'cancelled', 'failed'],
+};
+const isDraft = (status: string) => status === 'draft' || status === 'test_sent';
+const COLUMNS = 'id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients';
 
-export default async function NewslettersPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string }> }) {
+/** Messages: every newsletter, letter and announcement, newest first. Automatic emails live under Automatic & sending. */
+export default async function NewslettersPage({ searchParams }: { searchParams: Promise<{ error?: string; filter?: string; status?: string; done?: string }> }) {
   const { sb, preview } = await requireExecutive();
-  const { error: createError, status: rawStatus } = await searchParams;
-  const status = rawStatus && rawStatus in STATUS ? rawStatus : '';
-  // Automatic emails are campaigns too (for Brevo's stats) but live under Automations, not here.
-  let cq = sb?.from('campaigns').select('id, subject, template, status, created_at, updated_at, sent_started_at, total_recipients').neq('template', 'automatic');
-  if (cq && status) cq = cq.eq('status', status);
-  const [{ total }, res] = await Promise.all([
-    subscriberCounts(sb),
-    cq ? cq.order('created_at', { ascending: false }).limit(100) : null,
-  ]);
-  const rows = (res?.data ?? []) as Row[];
+  const sp = await searchParams;
+  // Old links used ?status=draft etc.
+  const legacy = sp.status === 'draft' || sp.status === 'test_sent' ? 'drafts' : sp.status === 'scheduled' ? 'scheduled' : sp.status ? 'sent' : '';
+  const filter = (FILTERS.find((f) => f.key === sp.filter)?.key ?? legacy) as Filter;
+
+  // Automatic emails are campaigns too (for Brevo's stats) but live under Automatic & sending, not here.
+  const read = (withDeleted: boolean) => {
+    let q = sb!.from('campaigns').select(withDeleted ? `${COLUMNS}, deleted_at, deleted_by` : COLUMNS).neq('template', 'automatic');
+    if (withDeleted) q = filter === 'deleted' ? q.not('deleted_at', 'is', null).gte('deleted_at', restoreCutoff()) : q.is('deleted_at', null);
+    if (filter && filter !== 'deleted') q = q.in('status', STATUSES_FOR[filter]);
+    return q.order(filter === 'deleted' ? 'deleted_at' : 'created_at', { ascending: false }).limit(100);
+  };
+  let res = sb ? await read(true) : null;
+  // Before migration 0019 there's no deleted_at: list everything, and Recently deleted is empty.
+  const softDeleteReady = !res?.error || !missingColumn(res.error);
+  if (sb && !softDeleteReady) res = filter === 'deleted' ? null : await read(false);
+  const { total } = await subscriberCounts(sb);
+  const rows = (res?.data ?? []) as unknown as Row[];
   const started = rows.filter((c) => c.sent_started_at).map((c) => c.id);
   const statsRes = sb && started.length ? await sb.from('campaign_stats').select(STATS_COLUMNS).in('campaign_id', started) : null;
   const stats = new Map(((statsRes?.data ?? []) as Stats[]).map((s) => [s.campaign_id, s]));
+  const emptyText: Record<Filter, string> = {
+    '': preview ? 'Preview: messages appear here once Supabase is connected. “New message” opens the editor to try.' : 'No messages yet. Press “New message” to write the first one.',
+    drafts: 'No drafts.',
+    scheduled: 'Nothing scheduled.',
+    sent: 'Nothing sent yet.',
+    deleted: softDeleteReady ? 'Nothing deleted in the last 30 days.' : 'Recently deleted needs migration 0019_soft_delete_admins_handover.sql.',
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <PageTitle
-        title="Newsletters"
+        title="Messages"
         intro={`Write, test and send emails to the ${total} active subscriber${total === 1 ? '' : 's'}, or a letter to a smaller group.`}
-        actions={<><Budget sb={sb} /><form action={createCampaign}><AdminButton icon="add" disabled={!sb && !preview}>New message</AdminButton></form></>}
+        actions={<><Budget sb={sb} /><AdminButton href="/backoffice/newsletters/new" icon="add">New message</AdminButton></>}
       />
       {!integrations.brevo && <Notice tone="warn" title="Brevo isn’t connected yet">You can write and preview messages. Sending needs <code>BREVO_API_KEY</code> (SETUP.md, Brevo).</Notice>}
       {res?.error && <Notice tone="warn" title="Messages couldn’t be loaded">{res.error.message}. Run <code>supabase/migrations/0003_newsletter_tool.sql</code> in the Supabase SQL editor.</Notice>}
-      {createError && <Notice tone="warn" title="Couldn’t start a new message">{createError}</Notice>}
+      {sp.error && <Notice tone="warn" title="That didn’t work">{sp.error}</Notice>}
+      {sp.done === 'deleted' && <Notice title="Draft deleted">It’s under Recently deleted for 30 days if you need it back.</Notice>}
 
-      <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter messages">
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
-          Status
-          <select name="status" defaultValue={status} className={field}>
-            <option value="">All messages</option>
-            {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l.label}</option>)}
-          </select>
-        </label>
-        <AdminButton icon="filter_list" variant="outlined">Filter</AdminButton>
-        {status && <AdminButton href="/backoffice/newsletters" variant="text">Clear</AdminButton>}
-      </form>
+      <nav aria-label="Filter messages" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        {FILTERS.map((f) => (
+          <Link key={f.key} href={f.key ? `/backoffice/newsletters?filter=${f.key}` : '/backoffice/newsletters'} aria-current={filter === f.key ? 'page' : undefined}
+            className={cn('inline-flex h-12 shrink-0 items-center rounded-full border px-4 text-label-lg font-semibold', filter === f.key ? 'border-transparent bg-primary-container text-on-primary-container' : 'border-outline-variant hover:bg-surface-container')}>
+            {f.label}
+          </Link>
+        ))}
+      </nav>
 
-      {!rows.length && status ? (
-        <Empty>No {STATUS[status].label.toLowerCase()} messages.</Empty>
-      ) : !rows.length ? (
-        <Empty>{preview ? 'Preview: messages appear here once Supabase is connected. “New message” opens the editor to try.' : 'No messages yet. Press “New message” to write the first one.'}</Empty>
+      {!rows.length ? (
+        <Empty>{emptyText[filter]}</Empty>
+      ) : filter === 'deleted' ? (
+        <ul className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface">
+          {rows.map((c) => (
+            <li key={c.id} className="flex flex-col gap-2 p-4 medium:flex-row medium:items-center medium:gap-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-semibold break-words">{c.subject.trim() || 'Untitled message'}</span>
+                <span className="text-body-sm text-on-surface-variant">Deleted {when(c.deleted_at!)}{c.deleted_by ? ` by ${c.deleted_by}` : ''} · restore until {restoreUntil(c.deleted_at!)}</span>
+              </div>
+              <form action={restoreDraft.bind(null, c.id)}><AdminButton icon="restore_from_trash" variant="outlined">Restore</AdminButton></form>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface">
-          <table className="w-full text-left text-body-md">
-            <thead>
-              <tr className="border-b border-outline-variant text-on-surface-variant">
-                {['Subject', 'Template', 'Status', 'Date', 'Sent', 'Delivered', 'Est. views', 'Clicked', 'Bounced', 'Unsubscribed'].map((h) => <th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id} className="border-b border-outline-variant last:border-0">
-                  <td className="p-3"><Link href={`/backoffice/newsletters/${c.id}`} className="font-semibold text-primary">{c.subject.trim() || 'Untitled message'}</Link></td>
-                  <td className="p-3">{TEMPLATES[c.template]?.label ?? c.template}</td>
-                  <td className="p-3"><StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill></td>
-                  <td className="p-3 whitespace-nowrap">{when(c.sent_started_at ?? c.updated_at)}</td>
-                  <td className="p-3 whitespace-nowrap tabular-nums"><SentCell total={c.total_recipients} s={stats.get(c.id)} /></td>
-                  <Rates s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} />
+        <>
+          {/* Phones: one card per message; tap for the full numbers. */}
+          <ul className="flex flex-col gap-3 min-[40rem]:hidden">
+            {rows.map((c) => (
+              <li key={c.id} className="relative flex items-start gap-2 rounded-xl border border-outline-variant bg-surface p-4">
+                <Link href={`/backoffice/newsletters/${c.id}`} className="flex min-w-0 flex-1 flex-col gap-1.5 after:absolute after:inset-0 after:rounded-xl">
+                  <span className="font-semibold break-words text-on-surface">{c.subject.trim() || 'Untitled message'}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-on-surface-variant">
+                    <StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill>
+                    <span>{when(c.sent_started_at ?? c.updated_at)}</span>
+                    <span>{c.total_recipients == null ? 'Draft' : `Sent to ${stats.get(c.id)?.sent ?? 0}`}</span>
+                  </span>
+                </Link>
+                {isDraft(c.status) && softDeleteReady && <div className="relative z-10 -my-2 -mr-2"><DraftMenu id={c.id} /></div>}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-outline-variant bg-surface min-[40rem]:block">
+            <table className="w-full text-left text-body-md">
+              <thead>
+                <tr className="border-b border-outline-variant text-on-surface-variant">
+                  {['Subject', 'Template', 'Status', 'Date', 'Sent', 'Delivered', 'Est. views', 'Clicked', 'Bounced', 'Unsubscribed'].map((h) => <th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}
+                  <th className="p-3"><span className="sr-only">More</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((c) => (
+                  <tr key={c.id} className="border-b border-outline-variant last:border-0">
+                    <td className="p-3"><Link href={`/backoffice/newsletters/${c.id}`} className="font-semibold text-primary">{c.subject.trim() || 'Untitled message'}</Link></td>
+                    <td className="p-3">{TEMPLATES[c.template]?.label ?? c.template}</td>
+                    <td className="p-3"><StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill></td>
+                    <td className="p-3 whitespace-nowrap">{when(c.sent_started_at ?? c.updated_at)}</td>
+                    <td className="p-3 whitespace-nowrap tabular-nums"><SentCell total={c.total_recipients} s={stats.get(c.id)} /></td>
+                    <Rates s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} />
+                    <td className="p-1 text-right">{isDraft(c.status) && softDeleteReady && <DraftMenu id={c.id} />}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
+  );
+}
+
+function DraftMenu({ id }: { id: string }) {
+  return (
+    <RowMenu label="More for this draft">
+      <form action={deleteDraft.bind(null, id)}>
+        <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" className="text-error">Delete draft</ConfirmButton>
+      </form>
+    </RowMenu>
   );
 }
 

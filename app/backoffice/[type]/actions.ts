@@ -13,6 +13,7 @@ import { convert, type Raw } from '@/lib/admin-content/values';
 import { sanityWriteClient } from '@/lib/sanity/write';
 import { recordPublish } from '@/lib/admin-content/versions';
 import { SITE } from '@/lib/site';
+import { ADMINS_ONLY, isAdvancedKey } from '@/lib/admin/permissions';
 import { getAdmin } from '../guard';
 
 /** What a save tells the form: problems, or (Settings) that a draft was saved and where its preview opens. */
@@ -49,6 +50,7 @@ async function slugClash(spec: ContentSpec, slug: string, id: string) {
 export async function saveDoc(key: string, _: DocFormState, form: FormData): Promise<DocFormState> {
   const admin = await getAdmin();
   if (!admin) return { errors: ['Sign in with a backoffice Google account first.'] };
+  if (isAdvancedKey(key) && !admin.isAdmin) return { errors: [ADMINS_ONLY] };
   const spec = specOf(key);
   const client = sanityWriteClient();
   if (!spec) return { errors: ['Unknown content type.'] };
@@ -91,6 +93,7 @@ export async function deleteDoc(form: FormData) {
   const admin = await getAdmin();
   const client = sanityWriteClient();
   if (!spec || !admin || !client || !/^[\w.-]+$/.test(id) || id.startsWith('drafts.')) redirect(spec ? adminHref(spec) : '/backoffice');
+  if (isAdvancedKey(key) && !admin.isAdmin) redirect(`/backoffice/settings?error=${encodeURIComponent(ADMINS_ONLY)}`);
   const doc = await client.getDocument(id);
   try {
     await client.transaction().delete(id).delete(`drafts.${id}`).commit();
@@ -164,7 +167,9 @@ function checkInput(key: string, rows: unknown): { spec: ContentSpec; rows: Raw[
 
 /** What importing these rows would do, row by row. Changes nothing. */
 export async function checkImport(key: string, rows: Raw[]): Promise<{ ok: true; rows: ImportCheck[] } | { ok: false; error: string }> {
-  if (!(await getAdmin())) return { ok: false, error: 'Sign in again.' };
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: 'Sign in again.' };
+  if (isAdvancedKey(key) && !admin.isAdmin) return { ok: false, error: ADMINS_ONLY };
   if (!sanityWriteClient()) return { ok: false, error: NO_SANITY };
   const input = checkInput(key, rows);
   if (typeof input === 'string') return { ok: false, error: input };
@@ -177,7 +182,9 @@ export async function checkImport(key: string, rows: Raw[]): Promise<{ ok: true;
  * address (or name); blank cells leave the existing value as it is. Nothing is deleted.
  */
 export async function commitImport(key: string, rows: Raw[]): Promise<ImportResult> {
-  if (!(await getAdmin())) return { ok: false, error: 'Sign in again.' };
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: 'Sign in again.' };
+  if (isAdvancedKey(key) && !admin.isAdmin) return { ok: false, error: ADMINS_ONLY };
   const client = sanityWriteClient();
   if (!client) return { ok: false, error: NO_SANITY };
   const input = checkInput(key, rows);

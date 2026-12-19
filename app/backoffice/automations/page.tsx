@@ -11,6 +11,7 @@ import { EMPTY_STATS, pct, STATS_COLUMNS, type Stats } from '../newsletters/stat
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
 import { isStale, STALE_HOURS, type RunRow } from '@/lib/automations/runs';
 import { editMessage, planNow, saveSwitches, saveTexts, sendTestNow, skipMessage, unskipMessage } from './actions';
+import { AutoNav } from './AutoNav';
 
 type Msg = { id: number; kind: Kind; ref: string; offset_days: number; due_date: string; send_at: string; status: string; title: string | null; subject_override: string | null; body_override: string | null; audience_size: number | null; sent_count: number; dropped_count: number; test: boolean; error: string | null };
 type SettingsRow = Record<string, boolean | string | null>;
@@ -93,6 +94,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const on = (k: string) => settings?.[k] === true;
   return (
     <div className="flex flex-col gap-6">
+      <AutoNav current="automatic" />
       <PageTitle
         title="Automatic emails"
         intro="Reminders, recaps, birthdays, greetings and the Saturday email to General Secretaries. One daily job plans them between 6 and 7 AM and sends each at its time."

@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import { EDITABLE } from '@/lib/admin-content/specs';
 import { integrations } from '@/lib/integrations';
-import { requireExecutive } from '../../guard';
+import { isAdvancedKey } from '@/lib/admin/permissions';
+import { requireAdmin, requireExecutive } from '../../guard';
 import { PageTitle } from '../../ui';
 import { specFor } from '../data';
 import { DocForm } from '../DocForm';
@@ -10,6 +11,8 @@ export default async function NewDocPage({ params }: { params: Promise<{ type: s
   await requireExecutive();
   const { type } = await params;
   const spec = specFor(type);
+  // Settings → Advanced (programme types, units, advisers & patrons): admins only.
+  if (isAdvancedKey(type)) await requireAdmin();
   if (!spec || !(EDITABLE as readonly string[]).includes(type)) notFound();
   return (
     <div className="flex flex-col gap-6">

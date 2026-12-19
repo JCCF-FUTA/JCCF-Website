@@ -8,8 +8,11 @@ import { ConfirmButton } from '../../ConfirmButton';
 import { requireExecutive, when } from '../../guard';
 import { addPersonToList, removePersonFromList } from '../../lists/actions';
 import { RECIPIENT_STATUS } from '../../newsletters/status';
-import { AdminButton, Empty, Panel, StatusPill } from '../../ui';
+import { canRestore, missingColumn } from '@/lib/soft-delete';
+import { AdminButton, Empty, Notice, Panel, StatusPill } from '../../ui';
 import { RowActions } from '../RowActions';
+import { restoreSubscriber } from '../actions';
+import { withoutDeleted } from '@/lib/soft-delete';
 
 type Person = {
   id: number; email: string; name: string | null; status: string; on_newsletter: boolean; source: string | null;
@@ -36,16 +39,17 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const id = Number(raw);
   if (!sb || !Number.isInteger(id) || id <= 0) notFound();
 
-  const { data: p } = await sb.from('newsletter_subscribers')
-    .select('id, email, name, status, on_newsletter, source, created_at, consent_at, consent_note, unsubscribed_at').eq('id', id).maybeSingle();
+  const COLS = 'id, email, name, status, on_newsletter, source, created_at, consent_at, consent_note, unsubscribed_at';
+  let { data: p, error: pErr } = await sb.from('newsletter_subscribers').select(`${COLS}, deleted_at, deleted_by`).eq('id', id).maybeSingle();
+  if (pErr && missingColumn(pErr)) ({ data: p } = await sb.from('newsletter_subscribers').select(COLS).eq('id', id).maybeSingle());
   if (!p) notFound();
-  const person = p as Person;
+  const person = p as unknown as Person & { deleted_at?: string | null; deleted_by?: string | null };
 
   // Anything looked up by their address goes by rpc (migration 0007), so it isn't in a request URL.
   const [history, memberRes, listsRes, clicksRes] = await Promise.all([
     emailHistory(sb, person.email),
     sb.rpc('audience_members_by_email', { p_emails: [person.email] }).select('audience_id, created_at'),
-    sb.from('audiences').select('id, name').in('kind', [...LIST_KINDS]).order('name'),
+    withoutDeleted((alive) => { const q = sb.from('audiences').select('id, name').in('kind', [...LIST_KINDS]); return (alive ? q.is('deleted_at', null) : q).order('name'); }),
     sb.rpc('email_events_by_email', { p_email: person.email }).select('link, occurred_at, campaign_id').eq('event', 'click').order('occurred_at', { ascending: false }).limit(20),
   ]);
   const received = history as unknown as Received[];
@@ -74,8 +78,16 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <h1 className="text-headline-sm font-semibold break-all">{person.email}</h1>
           {person.name && <p className="text-body-lg text-on-surface-variant">{person.name}</p>}
         </div>
-        <RowActions id={person.id} email={person.email} active={person.status === 'active'} backToList />
+        {!person.deleted_at && <RowActions id={person.id} email={person.email} active={person.status === 'active'} backToList />}
       </div>
+      {person.deleted_at && (
+        <Notice tone="warn" title="Deleted">
+          {canRestore(person.deleted_at)
+            ? <>Deleted {when(person.deleted_at)}{person.deleted_by ? ` by ${person.deleted_by}` : ''}. They get no newsletters.{' '}</>
+            : <>Deleted {when(person.deleted_at)}, more than 30 days ago. Kept for the record.</>}
+          {canRestore(person.deleted_at) && <form action={restoreSubscriber.bind(null, person.id)} className="mt-2"><AdminButton icon="restore_from_trash" variant="outlined">Restore</AdminButton></form>}
+        </Notice>
+      )}
 
       <Panel title="Details">
         <dl className="grid gap-x-6 gap-y-3 medium:grid-cols-[10rem_1fr]">

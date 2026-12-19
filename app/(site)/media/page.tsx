@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getSermons, getSiteSettings } from '@/lib/data';
 import { Suspense } from 'react';
 import { SermonLibrary } from '@/components/media/SermonLibrary';
-import { findType } from '@/lib/programmes/programme-types';
+import { findType, takesSermons } from '@/lib/programmes/programme-types';
 import { getProgrammeTypes } from '@/lib/programmes/types-data';
 import { toLibrary } from '@/lib/sermons/library';
 import { getLiveStatus } from '@/lib/live';
@@ -26,7 +26,9 @@ export const metadata: Metadata = {
 export default async function MediaPage() {
   const settings = await getSiteSettings();
   const [live, videos, playlists, sermons, types] = await Promise.all([getLiveStatus(), getLatestVideos(48, settings.pinnedVideoId), getPlaylists(), getSermons(), getProgrammeTypes()]);
-  const library = toLibrary(sermons, (s) => s.programme?.typeName ?? findType(s.programme?.kind, types)?.name ?? null);
+  // Programmes whose type has no sermons (FUTA Prays, Pulpit Rotation) never appear in the sermon filters.
+  const typeName = (s: (typeof sermons)[number]) => s.programme?.typeName ?? findType(s.programme?.kind, types)?.name ?? null;
+  const library = toLibrary(sermons.filter((s) => takesSermons(types.find((t) => t.name === typeName(s)) ?? null)), typeName);
   // Videos that have a sermon page (audio, notes) link there instead of straight to YouTube
   const sermonByVideo = new Map(sermons.filter((s) => s.youtubeId).map((s) => [s.youtubeId!, s.slug]));
   videos.forEach((v) => { v.sermonSlug = sermonByVideo.get(v.id); });

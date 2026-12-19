@@ -23,7 +23,15 @@ export type CspOptions = {
   behold?: boolean;
   /** The sermon upload pages: ffmpeg.wasm converts audio in a Web Worker. */
   wasm?: boolean;
+  /** The Supabase project's own origin (https://<ref>.supabase.co), from NEXT_PUBLIC_SUPABASE_URL at build time. */
+  supabase?: string | null;
 };
+
+/** https://<ref>.supabase.co from the project URL, or null when it isn't set or isn't a web address. */
+export function supabaseOrigin(url: string | undefined | null): string | null {
+  if (!url) return null;
+  try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : null; } catch { return null; }
+}
 
 const BEHOLD = {
   script: ['https://w.behold.so'],
@@ -35,8 +43,12 @@ const BEHOLD = {
 export function contentSecurityPolicy(o: CspOptions = {}): string {
   const behold = (k: keyof typeof BEHOLD) => (o.behold ? BEHOLD[k] : []);
   const vercel = o.preview ? ['https://vercel.live'] : [];
+  // Only this project's Supabase host, never every *.supabase.co project.
+  const supabase = o.supabase ? [o.supabase] : [];
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
+    // TODO: drop 'unsafe-inline' with per-request nonces from proxy.ts (node_modules/next/dist/docs/01-app/
+    // 02-guides/content-security-policy.md, "Nonces"). It needs every page rendered per request, so it waits.
     'script-src': [
       "'self'", "'unsafe-inline'",
       ...(o.dev ? ["'unsafe-eval'"] : []),
@@ -46,13 +58,13 @@ export function contentSecurityPolicy(o: CspOptions = {}): string {
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', ...vercel],
     'img-src': [
       "'self'", 'data:', 'blob:',
-      'https://cdn.sanity.io', 'https://res.cloudinary.com', 'https://i.ytimg.com', 'https://*.supabase.co',
+      'https://cdn.sanity.io', 'https://res.cloudinary.com', 'https://i.ytimg.com', ...supabase,
       ...behold('img'), ...vercel, ...(o.preview ? ['https://vercel.com'] : []),
     ],
     'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com', ...(o.preview ? ['https://vercel.live', 'https://assets.vercel.com'] : [])],
     'connect-src': [
       "'self'",
-      'https://*.supabase.co', 'https://api.cloudinary.com', 'https://res.cloudinary.com', 'https://challenges.cloudflare.com',
+      ...supabase, 'https://api.cloudinary.com', 'https://res.cloudinary.com', 'https://challenges.cloudflare.com',
       ...behold('connect'), ...vercel, ...(o.preview ? ['wss://ws-us3.pusher.com'] : []),
       ...(o.dev ? ['ws:', 'wss:'] : []),
     ],
@@ -66,7 +78,7 @@ export function contentSecurityPolicy(o: CspOptions = {}): string {
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     // Signing in posts to our own server action, which sends the browser on to Supabase and Google.
-    'form-action': ["'self'", 'https://*.supabase.co', 'https://accounts.google.com'],
+    'form-action': ["'self'", ...supabase, 'https://accounts.google.com'],
     'frame-ancestors': ["'none'"],
   };
   const parts = Object.entries(directives).map(([k, v]) => `${k} ${[...new Set(v)].join(' ')}`);

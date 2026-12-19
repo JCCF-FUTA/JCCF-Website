@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { MAIN_NAV, MENU_NAV } from '@/lib/site';
+import { navGroups, navLinks, type NavGroup } from '@/lib/site';
 import type { LiveStatus, SiteSettings } from '@/lib/types';
 import { LinkButton } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -16,12 +16,13 @@ type Socials = SiteSettings['socials'];
 
 /**
  * Top app bar + live banner + navigation (DESIGN §C01, C02, C24). Always stays at the top; turns solid once scrolled.
- * From 1024px the links sit across the header, with the less-used ones under "More"; the menu button (and its
- * full-screen drawer) is only for narrower screens.
+ * From 1024px the five menu groups sit across the header (a group opens a short list; Give is the button);
+ * the menu button (and its full-screen drawer) is only for narrower screens.
  */
-const MORE_NAV = MENU_NAV.filter((n) => n.href !== '/' && n.href !== '/give' && !MAIN_NAV.some((m) => m.href === n.href));
-export function Header({ live, socials }: { live: LiveStatus; socials: Socials }) {
+export function Header({ live, socials, blog = false }: { live: LiveStatus; socials: Socials; blog?: boolean }) {
   const pathname = useSitePath();
+  const groups = navGroups(blog);
+  const links = navLinks(groups);
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -45,7 +46,7 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
   // The most specific link wins: on /programmes/past only "Past Programmes" is current, not "Programmes" too.
   const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const isActive = (href: string) =>
-    href === '/' ? pathname === '/' : under(href) && ![...MAIN_NAV, ...MENU_NAV].some((n) => n.href.length > href.length && n.href.startsWith(`${href}/`) && under(n.href));
+    href === '/' ? pathname === '/' : under(href) && !links.some((n) => n.href.length > href.length && n.href.startsWith(`${href}/`) && under(n.href));
   const watchHref = live.live ? '/media#live' : '/media';
 
   return (
@@ -74,32 +75,30 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
 
             <nav aria-label="Main" className="hidden min-[64rem]:block">
               <ul className="flex items-center gap-1">
-                {MAIN_NAV.map((item) => {
-                  const active = isActive(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={active ? 'page' : undefined}
+                {groups.filter((g) => g.href !== '/give').map((g) => g.items ? (
+                  <li key={g.label}><GroupMenu group={g} isActive={isActive} solid={solid} pathname={pathname} /></li>
+                ) : (
+                  <li key={g.label}>
+                    <Link
+                      href={g.href}
+                      aria-current={isActive(g.href) ? 'page' : undefined}
+                      className={cn(
+                        'state-layer relative inline-flex h-12 items-center rounded-full px-4 text-title-sm font-semibold',
+                        isActive(g.href) && (solid ? 'text-primary' : 'text-white'),
+                      )}
+                    >
+                      {g.label}
+                      <span
+                        aria-hidden="true"
                         className={cn(
-                          'state-layer relative inline-flex h-12 items-center rounded-full px-4 text-title-sm font-semibold',
-                          active && (solid ? 'text-primary' : 'text-white'),
+                          'absolute inset-x-4 bottom-2 h-0.5 origin-left rounded-full transition-transform duration-500 ease-emphasized-decelerate',
+                          solid ? 'bg-primary' : 'bg-stage-accent',
+                          isActive(g.href) ? 'scale-x-100' : 'scale-x-0',
                         )}
-                      >
-                        {item.label}
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'absolute inset-x-4 bottom-2 h-0.5 origin-left rounded-full transition-transform duration-500 ease-emphasized-decelerate',
-                            solid ? 'bg-primary' : 'bg-stage-accent',
-                            active ? 'scale-x-100' : 'scale-x-0',
-                          )}
-                        />
-                      </Link>
-                    </li>
-                  );
-                })}
-                <li><MoreMenu isActive={isActive} solid={solid} pathname={pathname} /></li>
+                      />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </nav>
 
@@ -130,15 +129,16 @@ export function Header({ live, socials }: { live: LiveStatus; socials: Socials }
         </header>
       </div>
 
-      <NavDrawer open={open} onClose={() => setOpen(false)} isActive={isActive} watchHref={watchHref} live={live.live} socials={socials} />
+      <NavDrawer open={open} onClose={() => setOpen(false)} groups={groups} isActive={isActive} watchHref={watchHref} live={live.live} socials={socials} />
     </>
   );
 }
 
-/** "More": the rest of the site's pages, as a small dropdown on wide screens (never a hamburger there). */
-function MoreMenu({ isActive, solid, pathname }: { isActive: (h: string) => boolean; solid: boolean; pathname: string }) {
+/** One menu group (About, Programmes, Get involved) as a small dropdown on wide screens (never a hamburger there). */
+function GroupMenu({ group, isActive, solid, pathname }: { group: NavGroup; isActive: (h: string) => boolean; solid: boolean; pathname: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const id = `menu-${group.label.toLowerCase().replace(/\W+/g, '-')}`;
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -148,21 +148,22 @@ function MoreMenu({ isActive, solid, pathname }: { isActive: (h: string) => bool
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
-  const current = MORE_NAV.some((n) => isActive(n.href));
+  const items = group.items ?? [];
+  const current = items.some((n) => isActive(n.href));
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-controls="more-menu"
+        aria-controls={id}
         className={cn('state-layer inline-flex h-12 items-center gap-1 rounded-full pr-3 pl-4 text-title-sm font-semibold', current && (solid ? 'text-primary' : 'text-white'))}
       >
-        More <Icon name="keyboard_arrow_down" size={20} className={cn('transition-transform duration-200', open && 'rotate-180')} />
+        {group.label} <Icon name="keyboard_arrow_down" size={20} className={cn('transition-transform duration-200', open && 'rotate-180')} />
       </button>
       {open && (
-        <ul id="more-menu" className="theme-light absolute right-0 top-full mt-2 w-60 rounded-2xl bg-surface p-2 text-on-surface shadow-elev-3">
-          {MORE_NAV.map((n) => (
+        <ul id={id} className="theme-light absolute left-0 top-full mt-2 w-60 rounded-2xl bg-surface p-2 text-on-surface shadow-elev-3">
+          {items.map((n) => (
             <li key={n.href}>
               <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}
                 className={cn('flex min-h-12 items-center rounded-xl px-4 text-body-lg hover:bg-surface-container', isActive(n.href) && 'font-semibold text-primary')}>
@@ -177,9 +178,9 @@ function MoreMenu({ isActive, solid, pathname }: { isActive: (h: string) => bool
 }
 
 function NavDrawer({
-  open, onClose, isActive, watchHref, live, socials,
+  open, onClose, groups, isActive, watchHref, live, socials,
 }: {
-  open: boolean; onClose: () => void; isActive: (h: string) => boolean; watchHref: string; live: boolean; socials: Socials;
+  open: boolean; onClose: () => void; groups: NavGroup[]; isActive: (h: string) => boolean; watchHref: string; live: boolean; socials: Socials;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -232,26 +233,37 @@ function NavDrawer({
         </div>
 
         <nav aria-label="Menu" className="mt-6 flex-1">
-          <ol className="grid gap-x-10 expanded:grid-cols-2">
-            {MENU_NAV.map((item, i) => {
-              const active = isActive(item.href);
-              return (
-                <li key={item.href} className="border-b border-stage-outline">
-                  <Link
-                    href={item.href}
-                    onClick={onClose}
-                    aria-current={active ? 'page' : undefined}
-                    className="group flex min-h-16 items-baseline gap-4 py-3"
-                    style={{ animation: `rise-in 400ms cubic-bezier(.05,.7,.1,1) ${80 + i * 40}ms both` }}
-                  >
-                    <span className={cn('font-display text-[2.25rem] leading-tight uppercase transition-colors group-hover:text-stage-accent', active && 'text-stage-accent')}>
-                      {item.label}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
+          <ul className="grid gap-x-10 gap-y-6 expanded:grid-cols-2">
+            <li className="border-b border-stage-outline">
+              <Link href="/" onClick={onClose} aria-current={isActive('/') ? 'page' : undefined} className="group flex min-h-14 items-center">
+                <span className={cn('font-display text-[2rem] leading-tight uppercase transition-colors group-hover:text-stage-accent', isActive('/') && 'text-stage-accent')}>Home</span>
+              </Link>
+            </li>
+            {groups.filter((g) => g.href !== '/give').map((g, gi) => (
+              <li key={g.label} style={{ animation: `rise-in 400ms cubic-bezier(.05,.7,.1,1) ${80 + gi * 60}ms both` }}>
+                {g.items ? (
+                  <>
+                    <h2 className="text-label-lg font-semibold uppercase tracking-wide text-on-stage-variant">{g.label}</h2>
+                    <ul>
+                      {g.items.map((item) => (
+                        <li key={item.href} className="border-b border-stage-outline">
+                          <Link href={item.href} onClick={onClose} aria-current={isActive(item.href) ? 'page' : undefined} className="group flex min-h-14 items-center">
+                            <span className={cn('font-display text-[2rem] leading-tight uppercase transition-colors group-hover:text-stage-accent', isActive(item.href) && 'text-stage-accent')}>{item.label}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <div className="border-b border-stage-outline">
+                    <Link href={g.href} onClick={onClose} aria-current={isActive(g.href) ? 'page' : undefined} className="group flex min-h-14 items-center">
+                      <span className={cn('font-display text-[2rem] leading-tight uppercase transition-colors group-hover:text-stage-accent', isActive(g.href) && 'text-stage-accent')}>{g.label}</span>
+                    </Link>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </nav>
 
         <div className="mt-10 flex flex-wrap items-center gap-3">

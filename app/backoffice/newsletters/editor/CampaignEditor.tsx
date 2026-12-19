@@ -10,7 +10,10 @@ import {
   OFFICES, PREHEADER_WARN, SUBJECT_WARN, TEMPLATES,
   type Announcement, type Draft, type Hero, type Office, type Template,
 } from '@/lib/newsletter/content';
-import { saveDraft } from '../actions';
+import { hasWords } from '@/lib/newsletter/drafts';
+import { ConfirmButton } from '../../ConfirmButton';
+import { RowMenu } from '../../RowMenu';
+import { createDraft, deleteDraft, saveDraft } from '../actions';
 import { CopyWhatsApp } from '../CopyWhatsApp';
 import { AttachFiles } from './AttachFiles';
 import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockDialog';
@@ -21,16 +24,22 @@ import { uploadImage } from './upload';
 const AUTOSAVE_MS = 10_000;
 
 export type SendState = {
+  /** The saved draft's id; null until the first save of a new message. */
+  id: string | null;
   draft: Draft;
   dirty: boolean;
   tested: boolean;
-  save: () => Promise<boolean>;
+  /** Saves now; resolves to the draft's id, or false if it couldn't be saved. */
+  save: () => Promise<string | false>;
   setAudience: (a: Draft['audience']) => void;
   markTested: () => void;
 };
 
 type Props = {
-  id: string | null; // null: preview mode (no database), nothing is saved
+  /** The saved draft; null for a new message (not saved yet) or in preview mode. */
+  id: string | null;
+  /** Saving is possible (a database). False in preview mode. Defaults to whether there is an id. */
+  canSave?: boolean;
   initial: Draft;
   initialTested: boolean;
   canUpload: boolean;
@@ -42,7 +51,10 @@ type Props = {
 };
 
 /** Writing a campaign: template, subject, the template's own fields, and the message body. */
-export function CampaignEditor({ id, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra }: Props) {
+export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra }: Props) {
+  const canSave = canSaveProp ?? !!savedIdProp;
+  // A new message has no id until its first save creates the draft.
+  const [id, setId] = useState<string | null>(savedIdProp);
   const [draft, setDraft] = useState<Draft>(initial);
   const [dirty, setDirty] = useState(false);
   const [tested, setTested] = useState(initialTested);
@@ -61,31 +73,49 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
     setTested(false);
   }, []);
 
-  const doSave = useCallback(async () => {
-    if (!id) return false;
+  const creating = useRef(false);
+  const doSave = useCallback(async (manual = false): Promise<string | false> => {
+    if (!canSave) return false;
     const v = version.current;
+    const body = JSON.parse(JSON.stringify(draftRef.current)) as Draft;
+    if (!id) {
+      // The first save creates the draft (once, even if autosave and the button race).
+      if (creating.current) return false;
+      creating.current = true;
+      setSave({ state: 'saving' });
+      const res = await createDraft(body, manual);
+      creating.current = false;
+      if (!res.ok) { setSave({ state: 'error', error: res.error }); return false; }
+      setId(res.id);
+      // Same page, its own address now (no reload, so the editor keeps its place).
+      window.history.replaceState(null, '', `/backoffice/newsletters/${res.id}`);
+      if (version.current === v) setDirty(false);
+      setSave({ state: 'saved', at: res.savedAt });
+      return res.id;
+    }
     setSave({ state: 'saving' });
-    const res = await saveDraft(id, JSON.parse(JSON.stringify(draftRef.current)) as Draft);
+    const res = await saveDraft(id, body);
     if (!res.ok) { setSave({ state: 'error', error: res.error }); return false; }
     if (version.current === v) { setDirty(false); setTested(res.tested); }
     setSave({ state: 'saved', at: res.savedAt });
-    return true;
-  }, [id]);
+    return id;
+  }, [id, canSave]);
 
-  // Autosave every 10 seconds while there are unsaved changes.
+  // Autosave every 10 seconds while there are unsaved changes. A new message waits for a subject or message.
+  const worthSaving = !!id || hasWords(draft);
   useEffect(() => {
-    if (!id || !dirty) return;
-    const t = setTimeout(doSave, AUTOSAVE_MS);
+    if (!canSave || !dirty || !worthSaving) return;
+    const t = setTimeout(() => doSave(), AUTOSAVE_MS);
     return () => clearTimeout(t);
-  }, [id, dirty, draft, doSave]);
+  }, [canSave, dirty, worthSaving, draft, doSave]);
 
-  // Warn before leaving with unsaved changes.
+  // Warn before leaving with unsaved changes (a new message only once there's something worth keeping).
   useEffect(() => {
-    if (!dirty || !id) return;
+    if (!dirty || !canSave || !worthSaving) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, id]);
+  }, [dirty, canSave, worthSaving]);
 
   const editor = useEditor({
     extensions: [...extensions, Placeholder.configure({ placeholder: 'Write your message. Start with “Dear Household,”' })],
@@ -112,12 +142,19 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
         <div className="flex flex-wrap items-center gap-3">
           {headerExtra}
           <CopyWhatsApp draft={draft} />
-          <SaveStatus id={id} dirty={dirty} save={save} />
-          {id && (
-            <button type="button" onClick={doSave} disabled={!dirty || save.state === 'saving'}
-              className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold disabled:opacity-50">
+          <SaveStatus canSave={canSave} saved={!!id} dirty={dirty} save={save} />
+          {canSave && (
+            <button type="button" onClick={() => doSave(true)} disabled={(!dirty && !!id) || save.state === 'saving'}
+              className="state-layer inline-flex h-12 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold disabled:opacity-50">
               <Icon name="drafts" size={20} /> Save draft
             </button>
+          )}
+          {id && (
+            <RowMenu label="More for this draft">
+              <form action={deleteDraft.bind(null, id)}>
+                <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" className="text-error">Delete draft</ConfirmButton>
+              </form>
+            </RowMenu>
           )}
         </div>
       </div>
@@ -222,7 +259,7 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
           )}
 
           {renderSend?.({
-            draft, dirty, tested, save: doSave,
+            id, draft, dirty, tested, save: () => doSave(true),
             // Who it goes to doesn't change the email, so it doesn't need a new test.
             setAudience: (audience) => { version.current++; setDraft((d) => (draftRef.current = { ...d, audience })); setDirty(true); },
             markTested: () => setTested(true),
@@ -235,8 +272,9 @@ export function CampaignEditor({ id, initial, initialTested, canUpload, renderPr
   );
 }
 
-function SaveStatus({ id, dirty, save }: { id: string | null; dirty: boolean; save: { state: string; at?: string; error?: string } }) {
-  if (!id) return <span className="text-body-md text-on-surface-variant">Preview: nothing is saved</span>;
+function SaveStatus({ canSave, saved, dirty, save }: { canSave: boolean; saved: boolean; dirty: boolean; save: { state: string; at?: string; error?: string } }) {
+  if (!canSave) return <span className="text-body-md text-on-surface-variant">Preview: nothing is saved</span>;
+  if (!saved && save.state !== 'saving' && save.state !== 'error') return <span role="status" className="text-body-md text-on-surface-variant">Not saved yet. It saves once you write a subject or message.</span>;
   const time = save.at ? new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', timeStyle: 'short' }).format(new Date(save.at)) : '';
   return (
     <span role="status" className={cn('text-body-md', save.state === 'error' ? 'text-error' : 'text-on-surface-variant')}>

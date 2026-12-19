@@ -6,6 +6,7 @@ import { requireExecutive } from '../guard';
 import { Budget } from '../newsletters/Budget';
 import { forecast, SendingRoom } from '../automations/SendingRoom';
 import { Empty, Notice, PageTitle, Panel } from '../ui';
+import { AutoNav } from '../automations/AutoNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,7 @@ export default async function SendingRoomPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <AutoNav current="sending" />
       <PageTitle
         title="Sending room"
         intro="Newsletters, automatic emails, announcements and tests all share one daily limit. This shows what’s planned against it, so a big newsletter and a busy day of reminders don’t collide."
