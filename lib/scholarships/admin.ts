@@ -13,12 +13,16 @@ export const FIELDS = [{ value: 'stem', label: 'STEM' }, { value: 'all', label: 
 export type OpportunityInput = {
   type: string; title: string; sponsor: string; official_url: string; found_at_url: string; deadline: string; rolling: boolean;
   opens_on: string; levels: string[]; fields: string; min_cgpa: string; amount: string; summary: string; eligibility_notes: string;
+  key_requirements: string; documents_required: string; how_to_apply: string;
   confirm_same_site: boolean; confirm_past: boolean;
 };
 export type OpportunityRow = {
   type: OpportunityType; title: string; sponsor: string | null; official_url: string; deadline: string | null; rolling: boolean; opens_on: string | null;
   levels: string[]; fields: 'stem' | 'all' | null; min_cgpa: string | null; amount: string | null; summary: string; eligibility_notes: string | null;
+  /** Migration 0018's columns: left out of the write when they aren't in yet (see REQUIREMENT_FIELDS). */
+  key_requirements: string | null; documents_required: string | null; how_to_apply: string | null;
 };
+export const REQUIREMENT_FIELDS = ['key_requirements', 'documents_required', 'how_to_apply'] as const;
 export type Checked = { row: OpportunityRow | null; errors: string[]; sameSiteWarning: boolean; pastWarning: boolean };
 
 const isUrl = (s: string) => { try { return /^https?:$/.test(new URL(s).protocol); } catch { return false; } };
@@ -34,6 +38,7 @@ export function formInput(form: FormData): OpportunityInput {
     deadline: g('deadline'), rolling: form.get('rolling') === 'on', opens_on: g('opens_on'),
     levels: form.getAll('levels').map(String).filter((l) => (LEVELS as readonly string[]).includes(l)),
     fields: g('fields'), min_cgpa: g('min_cgpa'), amount: g('amount'), summary: g('summary'), eligibility_notes: g('eligibility_notes'),
+    key_requirements: g('key_requirements'), documents_required: g('documents_required'), how_to_apply: g('how_to_apply'),
     confirm_same_site: form.get('confirm_same_site') === 'on', confirm_past: form.get('confirm_past') === 'on',
   };
 }
@@ -71,6 +76,7 @@ export function checkOpportunity(i: OpportunityInput, today: string): Checked {
       deadline: i.rolling ? null : i.deadline, rolling: i.rolling, opens_on: i.opens_on || null, levels: i.levels.includes('Any') ? ['Any'] : i.levels,
       fields: (i.fields || null) as 'stem' | 'all' | null, min_cgpa: opt(i.min_cgpa, 120), amount: opt(i.amount, 200),
       summary: i.summary.trim(), eligibility_notes: opt(i.eligibility_notes, 700),
+      key_requirements: opt(i.key_requirements ?? '', 900), documents_required: opt(i.documents_required ?? '', 1200), how_to_apply: opt(i.how_to_apply ?? '', 600),
     },
     errors, sameSiteWarning, pastWarning,
   };

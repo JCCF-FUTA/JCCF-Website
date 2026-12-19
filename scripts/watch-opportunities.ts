@@ -24,7 +24,7 @@ function fromCsv(): WatchItem[] {
   return parseSeed(readFileSync(file, 'utf8')).rows.map((r, i) => ({
     id: `seed-${i + 2}`, title: r.title, status: 'suggested', watch_enabled: r.watch_enabled, watch_url: r.watch_url, official_url: r.official_url,
     deadline: r.deadline, rolling: r.rolling, usual_window: r.usual_window, last_content_hash: null, last_signal: null, fail_count: 0,
-    last_etag: null, last_modified_header: null, next_check_at: null,
+    last_etag: null, last_modified_header: null, next_check_at: null, watch_mode: r.watch_mode ?? null, watch_query: r.watch_query ?? null,
   }));
 }
 

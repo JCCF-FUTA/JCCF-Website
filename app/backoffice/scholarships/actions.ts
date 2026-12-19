@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { lagosDayOf } from '@/lib/automations/dates';
-import { checkOpportunity, formInput, manualKey, parseSourcesCsv, parseWatchlistCsv } from '@/lib/scholarships/admin';
+import { checkOpportunity, formInput, manualKey, REQUIREMENT_FIELDS, parseSourcesCsv, parseWatchlistCsv } from '@/lib/scholarships/admin';
 import { describeImport, importSeed, looksLikeOpportunities } from '@/lib/opportunities/import';
 import { parseSeed } from '@/lib/opportunities/seed';
 import { checkSources, type SourceReport } from '@/lib/scholarships/run';
@@ -43,14 +43,19 @@ export async function saveOpportunity(_prev: FormState, form: FormData): Promise
   const existing = id(form);
   const watch = String(form.get('watchlist_id') ?? '');
   let error: { message: string; code?: string } | null = null;
+  // Before migration 0018 the requirement columns don't exist: save again without them.
+  const missingColumn = (e: typeof error) => !!e && (e.code === 'PGRST204' || e.code === '42703') && REQUIREMENT_FIELDS.some((f) => e.message.includes(f));
+  const without = <T extends Record<string, unknown>>(r: T) => Object.fromEntries(Object.entries(r).filter(([k]) => !(REQUIREMENT_FIELDS as readonly string[]).includes(k)));
   if (existing && isUuid(existing)) {
     const { data: was } = await a.sb!.from('opportunities').select('status, approved_at').eq('id', existing).maybeSingle();
     const first = !(was as { approved_at?: string | null } | null)?.approved_at;
-    ({ error } = await a.sb!.from('opportunities').update({ ...row, ...(first ? { approved_by: a.email, approved_at: now() } : {}) }).eq('id', existing));
+    const patch = { ...row, ...(first ? { approved_by: a.email, approved_at: now() } : {}) };
+    ({ error } = await a.sb!.from('opportunities').update(patch).eq('id', existing));
+    if (missingColumn(error)) ({ error } = await a.sb!.from('opportunities').update(without(patch)).eq('id', existing));
   } else {
-    ({ error } = await a.sb!.from('opportunities').insert({
-      ...row, found_at_url: null, watchlist_id: isUuid(watch) ? watch : null, approved_by: a.email, approved_at: now(), dedupe_key: manualKey(checked.row),
-    }));
+    const insert = { ...row, found_at_url: null, watchlist_id: isUuid(watch) ? watch : null, approved_by: a.email, approved_at: now(), dedupe_key: manualKey(checked.row) };
+    ({ error } = await a.sb!.from('opportunities').insert(insert));
+    if (missingColumn(error)) ({ error } = await a.sb!.from('opportunities').insert(without(insert)));
   }
   if (error) return { errors: [error.code === '23505' ? 'This opportunity is already on the list (same official link and title).' : error.message], sameSite: false, past: false };
   done(`?tab=live&saved=${existing ? 'approved' : 'added'}`);

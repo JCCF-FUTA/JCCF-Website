@@ -4,8 +4,8 @@ import { before, beforeEach, test } from 'node:test';
 import { digestSubject, digestText } from '@/lib/opportunities/digest';
 import { cadence, nextCheckAt } from '@/lib/opportunities/schedule';
 import { fieldsOf, mapSeedRow, parseSeed, seedChanges } from '@/lib/opportunities/seed';
-import { classifySignal, visibleText } from '@/lib/opportunities/signal';
-import { pickDue, runWatch, WATCH_UA, worthTelling, type WatchItem } from '@/lib/opportunities/watch';
+import { aroundQuery, classifySignal, visibleText } from '@/lib/opportunities/signal';
+import { checkOne, pickDue, runWatch, WATCH_UA, worthTelling, type WatchItem } from '@/lib/opportunities/watch';
 import { daysToWindowStart, inWindow, parseWindow } from '@/lib/opportunities/window';
 import { freshDb } from './helpers/db';
 import { fakeSupabase } from './helpers/fake-supabase';
@@ -77,7 +77,7 @@ test('the real seed file maps every row', () => {
   try { csv = readFileSync('jccf-opportunities-seed.csv', 'utf8'); } catch { return; }
   const { rows, problems } = parseSeed(csv);
   assert.deepEqual(problems, []);
-  assert.equal(rows.length, 96);
+  assert.equal(rows.length, 88);
   assert.ok(rows.filter((r) => r.open_to_futa === 'No').every((r) => !r.watch_enabled));
 });
 
@@ -175,4 +175,24 @@ test('the digest: one email only when something opened, changed or needs a hand 
   assert.match(digestText(t), /• NLNG: looks open now\n {2}What we saw: Applications are open\n {2}Official page: https:\/\/nlng\.com\n {2}In the backoffice: .*scholarships\?tab=all&open=1/);
   const none = worthTelling([r({ previousSignal: 'open' }), r({ signal: 'closed' })]);
   assert.equal(none.opened.length + none.changed.length + none.byHand.length, 0, 'nothing to tell: no email');
+});
+
+test('aggregator mode: only the text around the award counts', async () => {
+  const listing = `Other awards. Shell scholarship applications are now open, apply now. ${'Filler about many awards. '.repeat(40)} BOVAS Scholarship 2027: the deadline is 20 January 2027 for students. ${'More filler. '.repeat(80)}`;
+  const near = aroundQuery(listing, 'BOVAS scholarship');
+  assert.ok(near.includes('20 January 2027'));
+  assert.ok(!near.includes('Shell'), 'another award’s “apply now” is out of range');
+  assert.equal(aroundQuery('Nothing about it here.', 'BOVAS scholarship'), '');
+  assert.ok(aroundQuery('The Bovas Foundation award…', 'BOVAS scholarship').includes('Bovas'), 'falls back to the first word');
+
+  const robots = new Map<string, string | null | { error: string }>([['https://agg.example', '']]);
+  const page = (html: string) => (async () => new Response(html, { status: 200 })) as unknown as typeof fetch;
+  const agg = item({ watch_url: 'https://agg.example/?s=bovas', watch_mode: 'aggregator', watch_query: 'BOVAS scholarship' });
+  const now = new Date(`${TODAY}T08:00:00Z`);
+  const open = await checkOne(agg, { now, fetchImpl: page(`<main>${listing}</main>`), robots });
+  assert.equal(open.signal, 'open');
+  assert.equal(open.deadlineFound, '2027-01-20');
+  const none = await checkOne(agg, { now, fetchImpl: page(`<main>Shell scholarship: apply now. ${'Filler. '.repeat(60)}</main>`), robots });
+  assert.equal(none.signal, 'unknown');
+  assert.match(none.detail, /No post about “BOVAS scholarship”/);
 });

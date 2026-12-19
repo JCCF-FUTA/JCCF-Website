@@ -8,7 +8,7 @@ import { checkOpportunity, parseSourcesCsv, parseWatchlistCsv, sentenceCount, ty
 const ok: OpportunityInput = {
   type: 'scholarship', title: 'NLNG Undergraduate Scholarship 2026', sponsor: 'Nigeria LNG', official_url: 'https://nlng.com/scholarships', found_at_url: 'https://blog.example/nlng',
   deadline: '2026-12-31', rolling: false, opens_on: '', levels: ['100L'], fields: 'all', min_cgpa: '', amount: '₦300,000 per year',
-  summary: 'For first-year students in Nigerian universities. It pays ₦300,000 a year until graduation.', eligibility_notes: '', confirm_same_site: false, confirm_past: false,
+  summary: 'For first-year students in Nigerian universities. It pays ₦300,000 a year until graduation.', eligibility_notes: '', key_requirements: '', documents_required: '', how_to_apply: '', confirm_same_site: false, confirm_past: false,
 };
 const TODAY = '2026-12-15';
 

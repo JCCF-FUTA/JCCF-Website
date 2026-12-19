@@ -12,6 +12,7 @@ import { saveOpportunity, type FormState } from './actions';
 export type OpportunityValues = {
   id?: string; type: string; title: string; sponsor: string; official_url: string; found_at_url: string; deadline: string; rolling: boolean;
   opens_on: string; levels: string[]; fields: string; min_cgpa: string; amount: string; summary: string; eligibility_notes: string; watchlist_id?: string;
+  key_requirements: string; documents_required: string; how_to_apply: string;
 };
 
 /**
@@ -97,7 +98,10 @@ export function OpportunityForm({ initial, today, submitLabel }: { initial: Oppo
       <Field label="Summary in your own words" required hint={<>2 or 3 sentences: who it’s for and what it gives. Never paste the sponsor’s or the blog’s text. {sentences ? <span className={sentences < 2 || sentences > 3 ? 'font-semibold text-error' : ''}>({sentences} sentence{sentences === 1 ? '' : 's'})</span> : null}</>}>
         <textarea name="summary" rows={3} value={v.summary} onChange={(e) => set('summary', e.target.value)} maxLength={700} required className={fieldClass} />
       </Field>
-      <Field label="Eligibility notes" hint="Optional: age limits, who may apply, documents."><textarea name="eligibility_notes" rows={2} value={v.eligibility_notes} onChange={(e) => set('eligibility_notes', e.target.value)} maxLength={700} className={fieldClass} /></Field>
+      <Field label="Who can apply" hint="Optional: the main requirements, as read on the sponsor’s page."><textarea name="key_requirements" rows={2} value={v.key_requirements} onChange={(e) => set('key_requirements', e.target.value)} maxLength={900} className={fieldClass} /></Field>
+      <Field label="Documents" hint="Optional: what applicants upload or bring."><textarea name="documents_required" rows={2} value={v.documents_required} onChange={(e) => set('documents_required', e.target.value)} maxLength={1200} className={fieldClass} /></Field>
+      <Field label="How to apply" hint="Optional: the steps, in a sentence or two."><textarea name="how_to_apply" rows={2} value={v.how_to_apply} onChange={(e) => set('how_to_apply', e.target.value)} maxLength={600} className={fieldClass} /></Field>
+      <Field label="Other notes" hint="Optional: age limits or anything else."><textarea name="eligibility_notes" rows={2} value={v.eligibility_notes} onChange={(e) => set('eligibility_notes', e.target.value)} maxLength={700} className={fieldClass} /></Field>
 
       <div className="flex flex-wrap items-center gap-3">
         <AdminButton icon="check" disabled={pending}>{pending ? 'Saving…' : submitLabel}</AdminButton>

@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { lagosDayOf, type Day } from '@/lib/automations/dates';
 import { robotsAllows } from '@/lib/scholarships/robots';
 import { HAND_CHECK_AFTER, nextCheckAt, type Cadence } from './schedule';
-import { classifySignal, visibleText, type Signal } from './signal';
+import { aroundQuery, classifySignal, visibleText, type Signal } from './signal';
 
 export const WATCH_UA = 'JCCFFUTA-OpportunityWatch/1.0 (+https://www.jccffuta.org)';
 const ROBOTS_TOKEN = 'JCCFFUTA-OpportunityWatch';
@@ -31,6 +31,8 @@ export type WatchItem = {
   id: string; title: string; status: string; watch_enabled: boolean; watch_url: string | null; official_url: string | null;
   deadline: string | null; rolling: boolean; usual_window: string | null; last_content_hash: string | null; last_signal: Signal | null;
   fail_count: number | null; last_etag: string | null; last_modified_header: string | null; next_check_at: string | null;
+  /** After migration 0018. 'aggregator': watch_url is a listing site, and only the text around watch_query counts. */
+  watch_mode?: 'official' | 'aggregator' | null; watch_query?: string | null;
 };
 export type CheckResult = {
   id: string; title: string; url: string; http: number | null; signal: Signal; detail: string; deadlineFound: Day | null;
@@ -39,6 +41,8 @@ export type CheckResult = {
 };
 
 export const WATCH_COLUMNS = 'id, title, status, watch_enabled, watch_url, official_url, deadline, rolling, usual_window, last_content_hash, last_signal, fail_count, last_etag, last_modified_header, next_check_at';
+/** With migration 0018's columns; the watcher falls back to WATCH_COLUMNS until it's in. */
+export const WATCH_COLUMNS_0018 = `${WATCH_COLUMNS}, watch_mode, watch_query`;
 
 const urlOf = (i: Pick<WatchItem, 'watch_url' | 'official_url'>) => i.watch_url || i.official_url || null;
 const hostOf = (u: string) => { try { return new URL(u).host.toLowerCase(); } catch { return ''; } };
@@ -139,9 +143,14 @@ export async function checkOne(item: WatchItem, { now, fetchImpl, robots }: { no
     const page = await getPage(url, item, fetchImpl);
     if (page.status === 304) return finish({ http: 304, signal: item.last_signal && item.last_signal !== 'unreachable' ? item.last_signal : 'unknown', detail: 'Not changed since the last check.' });
     if (page.status >= 400) return finish({ http: page.status, signal: 'unreachable', detail: `The site answered with an error (${page.status}).` });
-    const text = visibleText(page.body);
+    let text = visibleText(page.body);
+    const aggregator = item.watch_mode === 'aggregator' && !!item.watch_query?.trim();
+    if (aggregator) {
+      text = aroundQuery(text, item.watch_query!);
+      if (!text) return finish({ http: page.status, signal: 'unknown', detail: `No post about “${item.watch_query!.trim()}” on this page yet.`, etag: page.etag, lastModified: page.lastModified });
+    }
     const hash = createHash('sha256').update(text).digest('hex');
-    const v = classifySignal({ text, today, hash, previousHash: item.last_content_hash });
+    const v = classifySignal({ text, today, hash, previousHash: item.last_content_hash, minText: aggregator ? 0 : undefined });
     return finish({ http: page.status, signal: v.signal, detail: v.detail, deadlineFound: v.deadlineFound, hash, etag: page.etag, lastModified: page.lastModified });
   } catch (e) {
     return finish({ http: null, signal: 'unreachable', detail: `Not checked: ${unreachableWhy(e)}.` });
@@ -158,9 +167,11 @@ export async function runWatch(db: SupabaseClient | null, { now = new Date(), li
   let all = items;
   if (!all) {
     if (!db) throw new Error('No database.');
-    const { data, error } = await db.from('opportunities').select(WATCH_COLUMNS).eq('watch_enabled', true).neq('status', 'rejected').limit(2000);
+    const read = (cols: string) => db.from('opportunities').select(cols).eq('watch_enabled', true).neq('status', 'rejected').limit(2000);
+    let { data, error } = await read(WATCH_COLUMNS_0018);
+    if (error) ({ data, error } = await read(WATCH_COLUMNS));
     if (error) throw new Error(`Opportunities couldn’t be read (is migration 0015 in?): ${error.message}`);
-    all = (data ?? []) as WatchItem[];
+    all = (data ?? []) as unknown as WatchItem[];
   }
   const due = pickDue(all, now, limit);
   const started = Date.now();

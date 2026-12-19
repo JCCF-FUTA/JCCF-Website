@@ -16,7 +16,7 @@ import { TestSource } from './TestSource';
 type Opp = {
   id: string; type: OpportunityType; title: string; sponsor: string | null; levels: string[]; fields: string | null; min_cgpa: string | null; amount: string | null;
   opens_on: string | null; deadline: string | null; rolling: boolean; official_url: string | null; found_at_url: string | null; summary: string | null;
-  eligibility_notes: string | null; excerpt: string | null; dates_found: string | null; status: string; reject_reason: string | null; watchlist_id: string | null;
+  eligibility_notes: string | null; key_requirements?: string | null; documents_required?: string | null; how_to_apply?: string | null; excerpt: string | null; dates_found: string | null; status: string; reject_reason: string | null; watchlist_id: string | null;
   source_id: string | null; found_at: string; approved_by: string | null; approved_at: string | null;
   // Migration 0015 (the seed import and the watcher); missing before it's run.
   reference_link?: string | null; usual_window?: string | null; field_of_study?: string | null; open_to_futa?: string | null; checked_note?: string | null;
@@ -41,10 +41,11 @@ const when = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { t
 const d10 = (v: string | null) => (v ? String(v).slice(0, 10) : '');
 const EXT = { target: '_blank', rel: 'noopener nofollow noreferrer' } as const;
 
-const blank: OpportunityValues = { type: 'scholarship', title: '', sponsor: '', official_url: '', found_at_url: '', deadline: '', rolling: false, opens_on: '', levels: [], fields: '', min_cgpa: '', amount: '', summary: '', eligibility_notes: '' };
+const blank: OpportunityValues = { type: 'scholarship', title: '', sponsor: '', official_url: '', found_at_url: '', deadline: '', rolling: false, opens_on: '', levels: [], fields: '', min_cgpa: '', amount: '', summary: '', eligibility_notes: '', key_requirements: '', documents_required: '', how_to_apply: '' };
 const valuesOf = (o: Opp): OpportunityValues => ({
   id: o.id, type: o.type, title: o.title, sponsor: o.sponsor ?? '', official_url: o.official_url ?? '', found_at_url: o.found_at_url ?? '', deadline: d10(o.deadline), rolling: o.rolling,
   opens_on: d10(o.opens_on), levels: o.levels ?? [], fields: o.fields ?? '', min_cgpa: o.min_cgpa ?? '', amount: o.amount ?? '', summary: o.summary ?? '', eligibility_notes: o.eligibility_notes ?? '',
+  key_requirements: o.key_requirements ?? '', documents_required: o.documents_required ?? '', how_to_apply: o.how_to_apply ?? '',
 });
 
 /** Scholarships and internships: review what the daily job found, keep the live list, and manage sources and the watchlist. */
@@ -57,12 +58,14 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
   const BASE = 'id, type, title, sponsor, levels, fields, min_cgpa, amount, opens_on, deadline, rolling, official_url, found_at_url, summary, eligibility_notes, excerpt, dates_found, status, reject_reason, watchlist_id, source_id, found_at, approved_by, approved_at';
   const WATCHED = ', reference_link, usual_window, field_of_study, open_to_futa, checked_note, watch_enabled, watch_url, last_checked_at, last_signal, last_signal_detail, fail_count';
   const readOpps = (cols: string) => sb!.from('opportunities').select(cols).in('status', ['suggested', 'approved', 'expired']).order('found_at', { ascending: false }).limit(1000);
-  const [oppFull, srcRes, watchRes] = sb ? await Promise.all([
-    readOpps(BASE + WATCHED),
+  const REQS = ', key_requirements, documents_required, how_to_apply';
+  const [oppAll, srcRes, watchRes] = sb ? await Promise.all([
+    readOpps(BASE + WATCHED + REQS),
     sb.from('scholarship_sources').select('id, name, url, kind, active, check_every_days, last_checked_at, last_result, notes').order('name'),
     sb.from('scholarship_watchlist').select('id, name, aliases, fields, levels, min_cgpa, usual_opening, opening_months, amount, other_requirements, official_url, source').order('name'),
   ]) : [null, null, null];
-  // Before migration 0015 the watcher's columns don't exist: read without them.
+  // Before migration 0018 the requirement columns don't exist, and before 0015 the watcher's: read without them.
+  const oppFull = oppAll && oppAll.error ? await readOpps(BASE + WATCHED) : oppAll;
   const watchReady = !!oppFull && !oppFull.error;
   const oppRes = oppFull && oppFull.error ? await readOpps(BASE) : oppFull;
   // The latest deadline the watcher saw on each page (a suggestion: never copied over by itself).
@@ -181,7 +184,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
           <details className="rounded-2xl border border-outline-variant bg-surface p-4" open={!opps.length}>
             <summary className="cursor-pointer text-title-sm font-semibold">Import opportunities (CSV)</summary>
             <p className="mt-2 text-body-md text-on-surface-variant">
-              The opportunities file, with the columns type, title, sponsor, official_link, reference_link, deadline, rolling, opens_on, usual_window, levels, field_of_study, min_cgpa, amount, summary, eligibility_notes, open_to_futa, status_15_dec_2026, checked.
+              The opportunities file, with the columns type, title, sponsor, official_link, reference_link, deadline, rolling, opens_on, usual_window, levels, field_of_study, min_cgpa, amount, summary, eligibility_notes, open_to_futa, status_15_dec_2026, checked. Optional: watch_mode, watch_query, watch_urls, documents_required, how_to_apply, key_requirements, requirements_source.
               Everything new goes in as a draft. Rows already here are matched by type and title, so importing the same file again changes nothing; published ones are never touched.
             </p>
             <form action={importOpportunities} className="mt-3 flex flex-col gap-3 medium:flex-row medium:items-end">

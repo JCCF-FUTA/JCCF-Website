@@ -48,8 +48,8 @@ export function deadlineDates(text: string): { date: Day; at: number; word: stri
   return out;
 }
 
-export function classifySignal({ text, today, hash, previousHash }: { text: string; today: Day; hash: string; previousHash?: string | null }): Verdict {
-  if (text.length < MIN_TEXT) return { signal: 'unreachable', detail: 'The page has almost no text (it may need JavaScript). Check by hand.', deadlineFound: null };
+export function classifySignal({ text, today, hash, previousHash, minText = MIN_TEXT }: { text: string; today: Day; hash: string; previousHash?: string | null; minText?: number }): Verdict {
+  if (text.length < minText) return { signal: 'unreachable', detail: 'The page has almost no text (it may need JavaScript). Check by hand.', deadlineFound: null };
   const near = deadlineDates(text);
   const future = near.filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (future) return { signal: 'open', detail: around(text, future.at, 40), deadlineFound: future.date };
@@ -62,4 +62,26 @@ export function classifySignal({ text, today, hash, previousHash }: { text: stri
   if (closed) return { signal: 'closed', detail: around(text, closed.index, closed[0].length), deadlineFound: null };
   if (previousHash && previousHash !== hash) return { signal: 'changed', detail: 'The page changed since the last check, with no clear “open” or “closed” words.', deadlineFound: null };
   return { signal: 'unknown', detail: previousHash ? 'No change since the last check.' : 'First check: no clear “open” or “closed” words.', deadlineFound: null };
+}
+
+/**
+ * On a scholarship aggregator (a search or listing page about many awards), only the text around the
+ * award's name counts: the whole phrase if it appears, else its first word (usually the sponsor). Each
+ * mention gives 300 characters before and 600 after; overlapping windows are merged, at most 4,000
+ * characters in all. Empty when the award isn't mentioned.
+ */
+export function aroundQuery(text: string, query: string): string {
+  const q = query.replace(/\s+/g, ' ').trim();
+  if (!q) return '';
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const first = q.split(' ')[0];
+  let hits = [...text.matchAll(new RegExp(esc(q).replace(/ /g, '\\s+'), 'gi'))];
+  if (!hits.length && first.length >= 3) hits = [...text.matchAll(new RegExp(`\\b${esc(first)}\\b`, 'gi'))];
+  const spans: [number, number][] = [];
+  for (const h of hits) {
+    const a = Math.max(0, (h.index ?? 0) - 300), b = Math.min(text.length, (h.index ?? 0) + h[0].length + 600);
+    const last = spans.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else spans.push([a, b]);
+  }
+  return spans.map(([a, b]) => text.slice(a, b).trim()).join(' … ').slice(0, 4000);
 }

@@ -1,6 +1,8 @@
 /**
  * npx tsx scripts/import-opportunities.ts            → dry run: shows what would change, writes nothing
  * npx tsx scripts/import-opportunities.ts --apply    → writes
+ * npx tsx scripts/import-opportunities.ts --replace [--apply]  → replace the whole list with the file:
+ *   rows not in the file are retired (hidden, not watched, kept in the database: nothing is deleted)
  * Add --file=path/to.csv for another file (default: data/opportunities-seed.csv, else jccf-opportunities-seed.csv).
  *
  * Imports the opportunities seed file into public.opportunities (needs migration 0015). The same rules as
@@ -14,11 +16,12 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { importSeed } from '../lib/opportunities/import';
+import { importSeed, replaceAll } from '../lib/opportunities/import';
 import { parseSeed } from '../lib/opportunities/seed';
 
 try { process.loadEnvFile('.env.local'); } catch { /* the variables may already be set */ }
 const apply = process.argv.includes('--apply');
+const replace = process.argv.includes('--replace');
 const fileArg = process.argv.find((a) => a.startsWith('--file='))?.slice(7);
 const file = fileArg ?? ['data/opportunities-seed.csv', 'jccf-opportunities-seed.csv'].find((f) => existsSync(f));
 if (!file || !existsSync(file)) { console.error('[import] No seed file: put it at data/opportunities-seed.csv or pass --file=…'); process.exit(1); }
@@ -33,6 +36,15 @@ for (const p of problems) console.log(`  ! ${p}`);
 // tsx runs this file as CommonJS (the package isn't "type": "module"), so no top-level await.
 async function main() {
   const db = createClient(url, key, { auth: { persistSession: false } });
+  if (replace) {
+    const r = await replaceAll(db, rows, { apply });
+    if (r.error) { console.error(`[import] ${r.error}`); process.exit(1); }
+    if (!r.extras) console.log('  (Migration 0018 isn’t in yet: requirements and watch mode are left out. Run it, then run this again.)');
+    for (const l of r.lines) console.log(`  ${l.action.padEnd(9)} ${l.title}${l.changed ? ` (${l.changed.join(', ')})` : ''}`);
+    console.log(`[import] ${apply ? 'Done' : 'Would do'}: ${r.inserted} added as drafts, ${r.updated} updated, ${r.unchanged} unchanged, ${r.retired} retired (hidden, kept).`);
+    if (!apply) console.log('[import] Dry run only. Run again with --apply to write.');
+    return;
+  }
   const r = await importSeed(db, rows, { apply });
   if (r.error) { console.error(`[import] ${r.error}`); process.exit(1); }
   if (!r.ready) console.log('  (Migration 0015 isn’t in yet, so drafts already there can’t be compared.)');

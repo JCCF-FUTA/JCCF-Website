@@ -36,6 +36,12 @@ export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: str
     ['Minimum CGPA', o.min_cgpa],
     ['Amount', o.amount],
   ].filter((f): f is [string, string] => !!f[1]);
+  const needs = [
+    ['Who can apply', o.key_requirements?.trim() || null],
+    ['Documents', o.documents_required?.trim() || null],
+    ['How to apply', o.how_to_apply?.trim() || null],
+    ['Notes', o.eligibility_notes?.trim() || null],
+  ].filter((f): f is [string, string] => !!f[1]);
   return (
     <article className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -57,9 +63,18 @@ export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: str
         </dl>
       )}
       <p className="text-body-lg">{o.summary}</p>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         <h4 className="text-label-lg font-semibold">What you’ll need</h4>
-        {o.eligibility_notes && <p className="text-body-md text-on-surface-variant">{o.eligibility_notes}</p>}
+        {needs.length > 0 && (
+          <dl className="flex flex-col gap-3">
+            {needs.map(([k, v]) => (
+              <div key={k} className="flex flex-col gap-0.5">
+                <dt className="text-label-md font-semibold text-on-surface-variant">{k}</dt>
+                <dd className="text-body-md text-on-surface-variant">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <p className="text-body-md text-on-surface-variant">Always check the sponsor’s page before you apply. Requirements can change.</p>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

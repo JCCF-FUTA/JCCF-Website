@@ -3,6 +3,8 @@
  *
  * Columns: type, title, sponsor, official_link, reference_link, deadline, rolling, opens_on, usual_window,
  * levels, field_of_study, min_cgpa, amount, summary, eligibility_notes, open_to_futa, status_15_dec_2026, checked
+ * Optional (19 Dec 2026 file, migration 0018): watch_mode, watch_query, watch_urls (separated by |),
+ * documents_required, how_to_apply, key_requirements, requirements_source.
  *
  * Every row goes in as a draft (status 'suggested': not on the site). Rows not open to FUTA students are
  * reference only: never watched. The summaries are already in our own words.
@@ -20,7 +22,14 @@ export type SeedRow = {
   fields: 'stem' | 'all' | null; field_of_study: string | null; min_cgpa: string | null; amount: string | null;
   summary: string | null; eligibility_notes: string | null; open_to_futa: 'Yes' | 'No' | 'Maybe' | null; checked_note: string | null;
   watch_enabled: boolean; watch_url: string | null; dedupe_key: string;
+  /** Migration 0018 (left out when the file doesn't have these columns) */
+  documents_required?: string | null; how_to_apply?: string | null; key_requirements?: string | null; requirements_source?: string | null;
+  watch_mode?: 'official' | 'aggregator'; watch_query?: string | null; watch_urls?: string[];
 };
+
+/** The 0018 columns, set only when the file has them. */
+export const EXTRA_COLUMNS = ['watch_mode', 'watch_query', 'watch_urls', 'documents_required', 'how_to_apply', 'key_requirements', 'requirements_source'] as const;
+export const EXTRA_FIELDS = ['documents_required', 'how_to_apply', 'key_requirements', 'requirements_source', 'watch_mode', 'watch_query', 'watch_urls'] as const;
 
 const url = (s: string) => (/^https?:\/\/\S+$/.test(s.trim()) ? s.trim().slice(0, 500) : null);
 const date = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s.trim()) ? s.trim() : null);
@@ -43,6 +52,9 @@ export function mapSeedRow(r: Record<string, string>): { row: SeedRow | null; pr
   const official = url(g('official_link'));
   const open = (['Yes', 'No', 'Maybe'] as const).find((x) => x.toLowerCase() === g('open_to_futa').toLowerCase()) ?? null;
   const note = [g('checked'), g('status_15_dec_2026') ? `Status on 15 Dec 2026: ${g('status_15_dec_2026')}` : ''].filter(Boolean).join(' · ');
+  const has = (k: string) => Object.hasOwn(r, k);
+  const aggregator = /^aggregator$/i.test(g('watch_mode'));
+  const watchUrls = g('watch_urls').split('|').map((u) => url(u)).filter((u): u is string => !!u).slice(0, 5);
   return {
     row: {
       type: type as SeedRow['type'], title: title.slice(0, 200), sponsor: text(g('sponsor'), 200), official_url: official, reference_link: url(g('reference_link')),
@@ -50,9 +62,18 @@ export function mapSeedRow(r: Record<string, string>): { row: SeedRow | null; pr
       levels: parseLevels(g('levels')), fields: fieldsOf(g('field_of_study')), field_of_study: text(g('field_of_study'), 200),
       min_cgpa: text(g('min_cgpa'), 120), amount: text(g('amount'), 200), summary: text(g('summary'), 700), eligibility_notes: text(g('eligibility_notes'), 700),
       open_to_futa: open, checked_note: note ? note.slice(0, 300) : null,
-      // Not for FUTA students: reference only, never watched. No official link: nothing to watch yet.
-      watch_enabled: open !== 'No' && !!official, watch_url: open !== 'No' ? official : null,
+      // Not for FUTA students: reference only, never watched. No official link: nothing to watch yet,
+      // unless the file says to watch it through opportunity sites (aggregator).
+      watch_enabled: open !== 'No' && (!!official || (aggregator && watchUrls.length > 0)),
+      watch_url: open === 'No' ? null : aggregator ? (watchUrls[0] ?? null) : official,
       dedupe_key: dedupeKey(title, official ?? url(g('reference_link'))),
+      ...(has('watch_mode') ? {
+        watch_mode: aggregator ? 'aggregator' as const : 'official' as const, watch_query: text(g('watch_query'), 120), watch_urls: watchUrls,
+      } : {}),
+      ...(has('documents_required') ? {
+        documents_required: text(g('documents_required'), 1200), how_to_apply: text(g('how_to_apply'), 600),
+        key_requirements: text(g('key_requirements'), 900), requirements_source: text(g('requirements_source'), 300),
+      } : {}),
     },
   };
 }
