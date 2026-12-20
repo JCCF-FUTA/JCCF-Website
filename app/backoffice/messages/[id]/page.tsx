@@ -28,7 +28,7 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link href={back} className="inline-flex min-h-12 items-center gap-2 self-start text-label-lg font-semibold text-primary">
+      <Link href={back} className="inline-flex min-h-12 items-center gap-2 self-start text-bo-nav font-semibold text-bo-brand-strong">
         <Icon name="arrow_back" size={20} /> All messages
       </Link>
 
@@ -39,8 +39,8 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
           {m.archivedAt && <StatusPill tone="off">Archived</StatusPill>}
           {m.attendedAt && <StatusPill tone="ok">Attended to</StatusPill>}
         </div>
-        <h1 className="text-headline-sm font-semibold">{m.subject}</h1>
-        <p className="text-body-md text-on-surface-variant">{when(m.createdAt)}</p>
+        <h1 className="text-bo-title-lg font-semibold">{m.subject}</h1>
+        <p className="text-bo-body text-bo-ink-muted">{when(m.createdAt)}</p>
       </header>
 
       {overdue && (
@@ -50,27 +50,27 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
       )}
 
       <Panel title="From">
-        <dl className="grid gap-x-6 gap-y-3 text-body-lg medium:grid-cols-[auto_1fr]">
-          <dt className="text-on-surface-variant">Name</dt>
+        <dl className="grid gap-x-6 gap-y-3 text-bo-body medium:grid-cols-[auto_1fr]">
+          <dt className="text-bo-ink-muted">Name</dt>
           <dd className="font-semibold">{m.name}</dd>
-          {email && (<><dt className="text-on-surface-variant">Email</dt><dd><a className="text-primary underline-offset-4 hover:underline" href={`mailto:${email}`}>{email}</a></dd></>)}
+          {email && (<><dt className="text-bo-ink-muted">Email</dt><dd><a className="text-bo-brand-strong underline-offset-4 hover:underline" href={`mailto:${email}`}>{email}</a></dd></>)}
           {m.phone && (
             <>
-              <dt className="text-on-surface-variant">Phone</dt>
+              <dt className="text-bo-ink-muted">Phone</dt>
               <dd className="flex flex-wrap gap-x-4">
-                <a className="text-primary underline-offset-4 hover:underline" href={`tel:${m.phone.replace(/\s/g, '')}`}>{m.phone}</a>
-                <a className="text-primary underline-offset-4 hover:underline" href={whatsappLink(m.phone)} target="_blank" rel="noopener noreferrer">WhatsApp<span className="sr-only"> (opens in a new tab)</span></a>
+                <a className="text-bo-brand-strong underline-offset-4 hover:underline" href={`tel:${m.phone.replace(/\s/g, '')}`}>{m.phone}</a>
+                <a className="text-bo-brand-strong underline-offset-4 hover:underline" href={whatsappLink(m.phone)} target="_blank" rel="noopener noreferrer">WhatsApp<span className="sr-only"> (opens in a new tab)</span></a>
               </dd>
             </>
           )}
-          {!email && !m.phone && m.contact && (<><dt className="text-on-surface-variant">Contact</dt><dd>{m.contact}</dd></>)}
-          {m.organisation && (<><dt className="text-on-surface-variant">Organisation</dt><dd>{m.organisation}</dd></>)}
-          {counselling && (<><dt className="text-on-surface-variant">Reach them by</dt><dd className="font-semibold">{reach?.label ?? 'Email'}</dd></>)}
+          {!email && !m.phone && m.contact && (<><dt className="text-bo-ink-muted">Contact</dt><dd>{m.contact}</dd></>)}
+          {m.organisation && (<><dt className="text-bo-ink-muted">Organisation</dt><dd>{m.organisation}</dd></>)}
+          {counselling && (<><dt className="text-bo-ink-muted">Reach them by</dt><dd className="font-semibold">{reach?.label ?? 'Email'}</dd></>)}
         </dl>
       </Panel>
 
       <Panel title="Message">
-        <p className="whitespace-pre-wrap text-body-lg">{m.message}</p>
+        <p className="whitespace-pre-wrap text-bo-body">{m.message}</p>
       </Panel>
 
       <div className="flex flex-wrap gap-2">
@@ -88,7 +88,7 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
         )}
       </div>
       {m.attendedAt && (
-        <p className="text-body-md text-on-surface-variant">Attended to {when(m.attendedAt)}{m.attendedBy ? ` by ${m.attendedBy}` : ''}.</p>
+        <p className="text-bo-body text-bo-ink-muted">Attended to {when(m.attendedAt)}{m.attendedBy ? ` by ${m.attendedBy}` : ''}.</p>
       )}
 
       {counselling && (
@@ -96,18 +96,18 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
           {notes?.length ? (
             <ol className="mb-5 flex flex-col gap-4">
               {notes.map((n) => (
-                <li key={n.id} className="border-l-2 border-outline-variant pl-4">
-                  <p className="whitespace-pre-wrap text-body-lg">{n.body}</p>
-                  <p className="mt-1 text-body-sm text-on-surface-variant">{n.author} · {when(n.created_at)}</p>
+                <li key={n.id} className="border-l-2 border-bo-line pl-4">
+                  <p className="whitespace-pre-wrap text-bo-body">{n.body}</p>
+                  <p className="mt-1 text-bo-small text-bo-ink-muted">{n.author} · {when(n.created_at)}</p>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="mb-5 text-body-md text-on-surface-variant">No notes yet. Notes can’t be edited or deleted, and are never emailed.</p>
+            <p className="mb-5 text-bo-body text-bo-ink-muted">No notes yet. Notes can’t be edited or deleted, and are never emailed.</p>
           )}
           <form action={addNote.bind(null, m.id)} className="flex flex-col gap-3">
-            <label htmlFor="note" className="text-label-lg font-semibold">Add note</label>
-            <textarea id="note" name="body" required maxLength={2000} rows={3} className="w-full rounded-md border border-outline bg-transparent p-3 text-body-lg outline-none focus:border-2 focus:border-primary focus:p-[11px]" />
+            <label htmlFor="note" className="text-bo-nav font-semibold">Add note</label>
+            <textarea id="note" name="body" required maxLength={2000} rows={3} className="w-full min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted p-3 text-bo-body focus:bg-bo-surface focus:border-2 focus:border-bo-ink focus:p-[11px]" />
             <AdminButton icon="add" className="self-start">Add note</AdminButton>
           </form>
         </Panel>

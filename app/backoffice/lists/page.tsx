@@ -44,30 +44,30 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         <ul className="flex flex-col gap-2 min-[40rem]:hidden">
           {rows.map((l) => (
             <li key={l.id}>
-              <Link href={`/backoffice/lists/${l.id}`} className="flex min-h-12 flex-col rounded-xl border border-outline-variant bg-surface p-4">
-                <span className="break-words font-semibold text-primary">{l.name}</span>
-                <span className="text-body-sm text-on-surface-variant">{l.audience_members[0]?.count ?? 0} people · {l.kind === 'imported' ? 'imported from a CSV' : 'made here'} · {when(l.created_at)}</span>
+              <Link href={`/backoffice/lists/${l.id}`} className="flex min-h-12 flex-col rounded-bo-md border border-bo-line bg-bo-surface p-4">
+                <span className="break-words font-semibold text-bo-brand-strong">{l.name}</span>
+                <span className="text-bo-small text-bo-ink-muted">{l.audience_members[0]?.count ?? 0} people · {l.kind === 'imported' ? 'imported from a CSV' : 'made here'} · {when(l.created_at)}</span>
               </Link>
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto rounded-xl border border-outline-variant bg-surface min-[40rem]:block">
-          <table className="w-full text-left text-body-md">
-            <thead>
-              <tr className="border-b border-outline-variant text-on-surface-variant">
+        <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface shadow-bo-card min-[40rem]:block">
+          <table className="w-full text-left text-bo-body">
+            <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
+              <tr>
                 {['List', 'People', 'Made', 'By'].map((h) => <th key={h} className="p-3 font-semibold">{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((l) => (
-                <tr key={l.id} className="border-b border-outline-variant last:border-0">
+                <tr key={l.id} className="border-b border-bo-line last:border-0">
                   <td className="p-3">
-                    <Link href={`/backoffice/lists/${l.id}`} className="font-semibold text-primary">{l.name}</Link>
-                    <span className="block text-body-sm text-on-surface-variant">{l.kind === 'imported' ? 'Imported from a CSV' : 'Made here'}</span>
+                    <Link href={`/backoffice/lists/${l.id}`} className="font-semibold text-bo-brand-strong">{l.name}</Link>
+                    <span className="block text-bo-small text-bo-ink-muted">{l.kind === 'imported' ? 'Imported from a CSV' : 'Made here'}</span>
                   </td>
                   <td className="p-3 tabular-nums">{l.audience_members[0]?.count ?? 0}</td>
                   <td className="p-3 whitespace-nowrap">{when(l.created_at)}</td>
-                  <td className="p-3 break-all text-on-surface-variant">{l.created_by ?? '–'}</td>
+                  <td className="p-3 break-all text-bo-ink-muted">{l.created_by ?? '–'}</td>
                 </tr>
               ))}
             </tbody>
@@ -77,16 +77,16 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
       )}
 
       {gone.length > 0 && (
-        <details className="rounded-2xl border border-outline-variant">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-title-sm font-semibold">Recently deleted ({gone.length})</summary>
-          <ul className="flex flex-col divide-y divide-outline-variant">
+        <details className="rounded-bo-xl border border-bo-line">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-bo-body-strong font-semibold">Recently deleted ({gone.length})</summary>
+          <ul className="flex flex-col divide-y divide-bo-line">
             {gone.map((g) => (
               <li key={g.id} className="flex flex-col gap-2 px-4 py-3 min-[40rem]:flex-row min-[40rem]:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-semibold">{g.name}</p>
-                  <p className="text-body-sm text-on-surface-variant">Deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
+                  <p className="text-bo-small text-bo-ink-muted">Deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
                 </div>
-                <form action={restoreList.bind(null, g.id)}><AdminButton variant="outlined" icon="restore">Restore</AdminButton></form>
+                <form action={restoreList.bind(null, g.id)}><AdminButton variant="outlined" icon="restore_from_trash">Restore</AdminButton></form>
               </li>
             ))}
           </ul>

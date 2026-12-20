@@ -64,14 +64,14 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
   if (skipped) {
     return (
       <Modal title={`${people(skipped.length)} not changed`} onClose={onClose}>
-        <p className="text-body-md">The others were changed. These were left as they were; use Change on each to settle them.</p>
-        <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto text-body-md">
+        <p className="text-bo-body">The others were changed. These were left as they were; use Change on each to settle them.</p>
+        <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto text-bo-body">
           {skipped.map((s, i) => (
-            <li key={i} className="rounded-lg bg-surface-container p-3"><span className="font-semibold">{s.name}</span>: {s.why}.</li>
+            <li key={i} className="rounded-bo-sm bg-bo-surface-muted p-3"><span className="font-semibold">{s.name}</span>: {s.why}.</li>
           ))}
         </ul>
         <div>
-          <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary">Done</button>
+          <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink">Done</button>
         </div>
       </Modal>
     );
@@ -80,10 +80,10 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
   return (
     <Modal title={`Change ${people(chosen.length)}`} onClose={onClose}>
       <form ref={ref} onSubmit={(e) => { e.preventDefault(); void submit(); }} className="flex flex-col gap-4" noValidate>
-        <p className="text-body-md text-on-surface-variant">Only what you choose changes; everything else stays as each person has it.</p>
+        <p className="text-bo-body text-bo-ink-muted">Only what you choose changes; everything else stays as each person has it.</p>
         {r.usesSession && (
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Session</span>
+            <span className="text-bo-nav font-semibold">Session</span>
             <select value={session} onChange={(e) => setSession(e.target.value)} className={field}>
               <option value={KEEP}>Leave as it is</option>
               {o.sessions.map((s) => <option key={s.id} value={s.id}>{s.label} · {s.generation}{s.isCurrent ? ' (current)' : ''}</option>)}
@@ -93,7 +93,7 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
         )}
         {r.usesFellowship && (
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Fellowship</span>
+            <span className="text-bo-nav font-semibold">Fellowship</span>
             <select value={fellowship} onChange={(e) => setFellowship(e.target.value)} className={field}>
               <option value={KEEP}>Leave as it is</option>
               {fellowshipOptions.map((f) => <option key={f.id} value={f.id}>{f.short === f.name ? f.name : `${f.short} · ${f.name}`}</option>)}
@@ -103,14 +103,14 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
         )}
         {r.usesPosition && !r.fixedPosition && (
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">{o.slug === 'alumni' ? 'Position held' : 'Position'} <span className="font-normal text-on-surface-variant">(leave empty to keep)</span></span>
+            <span className="text-bo-nav font-semibold">{o.slug === 'alumni' ? 'Position held' : 'Position'} <span className="font-normal text-bo-ink-muted">(leave empty to keep)</span></span>
             <input value={position} onChange={(e) => setPosition(e.target.value)} list={`${o.slug}-bulk-positions`} maxLength={LIMITS.position} autoComplete="off" className={field} />
             <datalist id={`${o.slug}-bulk-positions`}>{o.positions.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
         )}
         {r.ownCurrentFlag && (
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">{o.slug === 'school-officials' ? 'Holds the position now' : 'Current or past'}</span>
+            <span className="text-bo-nav font-semibold">{o.slug === 'school-officials' ? 'Holds the position now' : 'Current or past'}</span>
             <select value={current} onChange={(e) => setCurrent(e.target.value)} className={field}>
               <option value={KEEP}>Leave as it is</option>
               <option value="current">Current</option>
@@ -119,20 +119,20 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
           </label>
         )}
         {seatNote && (
-          <p className="flex gap-2 text-body-sm text-on-surface-variant">
+          <p className="flex gap-2 text-bo-small text-bo-ink-muted">
             <Icon name="info" size={16} className="mt-0.5 shrink-0" />
             This list has {seatNote}. Anyone whose new seat is already taken is skipped and listed; nobody is replaced.
           </p>
         )}
-        {error && <p role="alert" className="text-body-md text-error">{error}</p>}
+        {error && <p role="alert" className="text-bo-body text-bo-danger">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <button disabled={pending || !picked}
-            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
             <Icon name={pending ? 'progress_activity' : 'check'} size={20} className={pending ? 'animate-spin' : undefined} />
             Change {people(chosen.length)}
           </button>
           <button type="button" onClick={(e) => closeModal(e.currentTarget)}
-            className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+            className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
         </div>
       </form>
     </Modal>

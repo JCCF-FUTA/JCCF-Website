@@ -28,7 +28,7 @@ export default async function NewSessionPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title="Start new session"
-        intro={<>Hand over to the next generation of the Household Executive. You’ll see exactly what changes before anything is saved. <Link href="/backoffice/settings/new-generation" className="font-semibold text-primary">Back to the checklist</Link></>} />
+        intro={<>Hand over to the next generation of the Household Executive. You’ll see exactly what changes before anything is saved. <Link href="/backoffice/settings/new-generation" className="font-semibold text-bo-brand-strong">Back to the checklist</Link></>} />
       {!sb && <Notice title="Supabase isn’t connected">Sessions need Supabase and migration 0009 (SETUP.md §4).</Notice>}
       {problem && <Notice tone="warn" title="The sessions couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}
       {plan && <NewSessionWizard plan={plan} sessions={sessions} />}

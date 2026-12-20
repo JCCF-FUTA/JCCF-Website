@@ -20,7 +20,7 @@ export function CopyWhatsApp({ draft, text }: { draft?: Draft; text?: string }) 
   }
   return (
     <button type="button" onClick={copy}
-      className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold">
+      className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-4 text-bo-nav font-semibold">
       <Icon name={state === 'copied' ? 'check' : 'content_copy'} size={20} />
       <span aria-live="polite">{state === 'copied' ? 'Copied for WhatsApp' : state === 'failed' ? 'Couldn’t copy: allow clipboard access' : 'Copy as WhatsApp text'}</span>
     </button>

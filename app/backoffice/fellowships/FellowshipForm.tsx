@@ -5,7 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import type { EditableFellowship } from '@/lib/types';
 import { saveFellowship, type FellowshipFormState } from './actions';
 
-const field = 'w-full rounded-lg border border-outline bg-surface px-4 py-3 text-body-lg text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[15px] disabled:opacity-60';
+const field = 'w-full min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-4 py-3 text-bo-body text-bo-ink disabled:opacity-60';
 
 /** Shrink a photo in the browser so several fit in one upload (Vercel caps a request at 4.5 MB). */
 async function shrink(file: File, max: number): Promise<File> {
@@ -31,20 +31,20 @@ const meetingLines = (m: EditableFellowship['meetings']) =>
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-label-lg font-semibold">{label}</span>
+      <span className="text-bo-nav font-semibold">{label}</span>
       {children}
-      {hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+      {hint && <span className="text-bo-small text-bo-ink-muted">{hint}</span>}
     </label>
   );
 }
 
 function Section({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+    <fieldset className="flex flex-col gap-5 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
       <legend className="sr-only">{title}</legend>
       <div>
-        <h2 className="text-title-md font-semibold">{title}</h2>
-        {intro && <p className="text-body-md text-on-surface-variant">{intro}</p>}
+        <h2 className="text-bo-title font-semibold">{title}</h2>
+        {intro && <p className="text-bo-body text-bo-ink-muted">{intro}</p>}
       </div>
       {children}
     </fieldset>
@@ -107,21 +107,21 @@ export function FellowshipForm({ f, canSave }: { f?: EditableFellowship; canSave
         </div>
         <div className="grid gap-5 medium:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Kind</span>
+            <span className="text-bo-nav font-semibold">Kind</span>
             <div className="flex flex-wrap gap-2">
               {[['fellowship', 'Fellowship'], ['group', 'Christian group']].map(([value, label]) => (
-                <label key={value} className="state-layer inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-outline-variant px-4 has-checked:border-primary has-checked:bg-primary-container">
-                  <input type="radio" name="type" value={value} defaultChecked={(f?.type ?? 'fellowship') === value} disabled={off} className="accent-primary" /> {label}
+                <label key={value} className="state-layer inline-flex h-12 cursor-pointer items-center gap-2 rounded-bo-pill border border-bo-line px-4 has-checked:border-bo-ink has-checked:bg-bo-brand-tint">
+                  <input type="radio" name="type" value={value} defaultChecked={(f?.type ?? 'fellowship') === value} disabled={off} className="accent-bo-brand" /> {label}
                 </label>
               ))}
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">On the website</span>
+            <span className="text-bo-nav font-semibold">On the website</span>
             <div className="flex flex-wrap gap-2">
               {[['active', 'Shown'], ['inactive', 'Hidden']].map(([value, label]) => (
-                <label key={value} className="state-layer inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-outline-variant px-4 has-checked:border-primary has-checked:bg-primary-container">
-                  <input type="radio" name="status" value={value} defaultChecked={(f?.status ?? 'active') === value} disabled={off} className="accent-primary" /> {label}
+                <label key={value} className="state-layer inline-flex h-12 cursor-pointer items-center gap-2 rounded-bo-pill border border-bo-line px-4 has-checked:border-bo-ink has-checked:bg-bo-brand-tint">
+                  <input type="radio" name="status" value={value} defaultChecked={(f?.status ?? 'active') === value} disabled={off} className="accent-bo-brand" /> {label}
                 </label>
               ))}
             </div>
@@ -156,8 +156,8 @@ export function FellowshipForm({ f, canSave }: { f?: EditableFellowship; canSave
             <input name="email" type="email" maxLength={120} defaultValue={v('email')} disabled={off} className={field} />
           </Field>
         </div>
-        <details className="rounded-lg bg-surface-container p-4" open={LINKS.some((l) => v(l.key))}>
-          <summary className="cursor-pointer text-label-lg font-semibold">Social links and website</summary>
+        <details className="rounded-bo-sm bg-bo-surface-muted p-4" open={LINKS.some((l) => v(l.key))}>
+          <summary className="cursor-pointer text-bo-nav font-semibold">Social links and website</summary>
           <div className="mt-4 grid gap-5 medium:grid-cols-2">
             {LINKS.map((l) => (
               <Field key={l.name} label={l.label}>
@@ -171,27 +171,27 @@ export function FellowshipForm({ f, canSave }: { f?: EditableFellowship; canSave
       <Section title="Logo and photos" intro="Large photos are made smaller before they upload. Add a few at a time.">
         <div className="flex flex-wrap items-center gap-4">
           {f?.logoUrl && (
-            <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-outline-variant bg-white">
+            <span data-bo="" data-theme="light" className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-bo-pill border border-bo-line bg-bo-surface">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.logoUrl} alt={`Current ${f.shortName ?? f.name} logo`} className="size-full object-contain p-1" />
             </span>
           )}
           <Field label={f?.logoUrl ? 'Replace logo' : 'Logo'} hint="Square works best. PNG, JPG or WebP.">
-            <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={off} className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
+            <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={off} className="text-bo-body file:mr-3 file:h-11 file:rounded-bo-pill file:border file:border-bo-line file:bg-bo-surface file:px-4 file:font-semibold" />
           </Field>
         </div>
 
         {photos.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-label-lg font-semibold">Current photos</p>
+            <p className="text-bo-nav font-semibold">Current photos</p>
             <ul className="grid grid-cols-2 gap-3 medium:grid-cols-4">
               {photos.map((p) => (
                 <li key={p._key} className="flex flex-col gap-1.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.url} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
+                  <img src={p.url} alt="" className="aspect-[4/3] w-full rounded-bo-sm object-cover" />
                   {f?._id ? (
-                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-body-sm">
-                      <input type="checkbox" name="remove_photo" value={p._key} disabled={off} className="size-4 accent-primary" />
+                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-bo-small">
+                      <input type="checkbox" name="remove_photo" value={p._key} disabled={off} className="size-4 accent-bo-brand" />
                       Remove{p.main ? ' (main photo)' : ''}
                     </label>
                   ) : null}
@@ -201,23 +201,23 @@ export function FellowshipForm({ f, canSave }: { f?: EditableFellowship; canSave
           </div>
         )}
         <Field label="Add photos" hint="Shown on the fellowship’s page. The first one is used on its card if there’s no main photo.">
-          <input name="photos" type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={off} className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
+          <input name="photos" type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={off} className="text-bo-body file:mr-3 file:h-11 file:rounded-bo-pill file:border file:border-bo-line file:bg-bo-surface file:px-4 file:font-semibold" />
         </Field>
       </Section>
 
       {state?.errors?.length ? (
-        <div role="alert" className="flex items-start gap-2 rounded-lg bg-error-container p-4 text-body-md text-on-error-container">
+        <div role="alert" className="flex items-start gap-2 rounded-bo-sm bg-bo-danger-tint p-4 text-bo-body text-bo-danger">
           <Icon name="error" size={20} className="mt-px shrink-0" />
           <ul className="flex flex-col gap-1">{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       ) : null}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-outline-variant bg-surface-container-low/95 py-4 backdrop-blur">
-        <button type="submit" disabled={busy || off} className="state-layer inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] min-[48rem]:bottom-0 flex flex-wrap items-center gap-3 border-t border-bo-line bg-bo-surface-muted py-4 ">
+        <button type="submit" disabled={busy || off} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill bg-bo-ink px-6 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
           {busy ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="check" size={20} />}
           {preparing ? 'Preparing photos…' : pending ? 'Saving…' : f ? 'Save changes' : 'Add fellowship'}
         </button>
-        <p className="text-body-sm text-on-surface-variant">
+        <p className="text-bo-small text-bo-ink-muted">
           {off ? 'Saving is off until the Sanity write token is added.' : 'Goes live on the website within a few seconds.'}
         </p>
       </div>

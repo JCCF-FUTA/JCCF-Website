@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { cn } from '@/lib/cn';
+import { Tabs } from '@/components/backoffice/ui/Tabs';
 import { ANONYMOUS_NAME, BODY_MAX } from '@/lib/testimonies';
 import { ConfirmButton } from '../ConfirmButton';
 import { fieldClass } from '../form-kit';
@@ -33,38 +32,31 @@ export default async function TestimoniesAdmin({ searchParams }: { searchParams:
       {sp.error && <Notice tone="error" title="That didn’t work">{sp.error}</Notice>}
       {sp.saved && SAVED[sp.saved] && <Notice>{SAVED[sp.saved]}</Notice>}
 
-      <nav aria-label="Testimonies" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-        {TABS.map((t) => (
-          <Link key={t.key} href={`/backoffice/testimonies?tab=${t.key}`} aria-current={tab === t.key ? 'page' : undefined}
-            className={cn('inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-label-lg font-semibold', tab === t.key ? 'bg-primary-container text-on-primary-container' : 'hover:bg-surface-container')}>
-            {t.label}{lists[t.key].length ? <span className="tabular-nums text-on-surface-variant">{lists[t.key].length}</span> : null}
-          </Link>
-        ))}
-      </nav>
+      <Tabs label="Testimonies" items={TABS.map((t) => ({ label: t.label, href: `/backoffice/testimonies?tab=${t.key}`, current: tab === t.key, count: lists[t.key].length }))} />
 
       {!list.length ? <Empty>{tab === 'pending' ? 'Nothing waiting. New testimonies appear here.' : tab === 'deleted' ? 'Nothing in Recently deleted.' : 'None here.'}</Empty> : (
         <ul className="flex flex-col gap-3">
           {list.map((t) => (
-            <li key={t.id} className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
+            <li key={t.id} className="flex flex-col gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                <h2 className="text-title-md font-semibold">{t.is_anonymous ? `${ANONYMOUS_NAME} (anonymous)` : t.name}</h2>
+                <h2 className="text-bo-title font-semibold">{t.is_anonymous ? `${ANONYMOUS_NAME} (anonymous)` : t.name}</h2>
                 {tab !== 'deleted' && <StatusPill tone={t.status === 'approved' ? 'ok' : t.status === 'hidden' ? 'off' : 'warn'}>{t.status === 'approved' ? 'On the site' : t.status === 'hidden' ? 'Hidden' : 'Waiting'}</StatusPill>}
               </div>
-              <p className="text-body-sm text-on-surface-variant">
+              <p className="text-bo-small text-bo-ink-muted">
                 {[t.programme_title ?? (t.programme_other ? `Other: ${t.programme_other}` : 'No programme'), `sent ${when(t.created_at)}`, t.approved_at && t.status === 'approved' ? `approved by ${t.approved_by} ${when(t.approved_at)}` : null, t.deleted_at ? `moved to Recently deleted by ${t.deleted_by} ${when(t.deleted_at)}` : null].filter(Boolean).join(' · ')}
               </p>
-              <p className="text-body-md"><span className="font-semibold">Contact (private):</span> {t.contact}</p>
+              <p className="text-bo-body"><span className="font-semibold">Contact (private):</span> {t.contact}</p>
               {tab === 'deleted' ? (
                 <>
-                  <p className="whitespace-pre-line text-body-md text-on-surface-variant">{t.body}</p>
+                  <p className="whitespace-pre-line text-bo-body text-bo-ink-muted">{t.body}</p>
                   <form action={restoreTestimony}><input type="hidden" name="id" value={t.id} /><AdminButton variant="outlined" icon="undo">Restore</AdminButton></form>
                 </>
               ) : (
                 <>
                   <form action={saveTestimony} className="flex flex-col gap-3">
                     <input type="hidden" name="id" value={t.id} /><input type="hidden" name="tab" value={tab} />
-                    {!t.is_anonymous && <label className="flex flex-col gap-1.5"><span className="text-label-lg font-semibold">Name</span><input name="name" defaultValue={t.name ?? ''} maxLength={100} className={fieldClass} /></label>}
-                    <label className="flex flex-col gap-1.5"><span className="text-label-lg font-semibold">Testimony</span><textarea name="body" rows={6} defaultValue={t.body} maxLength={BODY_MAX} className={fieldClass} /></label>
+                    {!t.is_anonymous && <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">Name</span><input name="name" defaultValue={t.name ?? ''} maxLength={100} className={fieldClass} /></label>}
+                    <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">Testimony</span><textarea name="body" rows={6} defaultValue={t.body} maxLength={BODY_MAX} className={fieldClass} /></label>
                     <div><AdminButton variant="text" icon="check">Save changes</AdminButton></div>
                   </form>
                   <div className="flex flex-wrap items-center gap-1">

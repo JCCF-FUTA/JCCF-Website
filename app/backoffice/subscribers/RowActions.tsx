@@ -11,12 +11,12 @@ export function RowActions({ id, email, active, backToList = false }: { id: numb
     <div className="flex items-center justify-end gap-1">
       {active && (
         <form action={unsubscribeSubscriber.bind(null, id)}>
-          <ConfirmButton question={`Unsubscribe ${email}? They won’t get any more emails unless they subscribe again on the website.`} className="h-12">Unsubscribe</ConfirmButton>
+          <ConfirmButton question={`Unsubscribe ${email}? They won’t get any more emails unless they subscribe again on the website.`}>Unsubscribe</ConfirmButton>
         </form>
       )}
       <RowMenu label={`More for ${email}`}>
         <form action={removeSubscriber.bind(null, id, backToList)}>
-          <ConfirmButton question={`Delete ${email}? They come off the newsletter. If they unsubscribed or bounced, that stays recorded so they’re never emailed by mistake. You can restore them from Recently deleted for 30 days.`} icon="delete" className="text-error">Delete</ConfirmButton>
+          <ConfirmButton question={`Delete ${email}? They come off the newsletter. If they unsubscribed or bounced, that stays recorded so they’re never emailed by mistake. You can restore them from Recently deleted for 30 days.`} icon="delete" variant="danger-text">Delete</ConfirmButton>
         </form>
       </RowMenu>
     </div>

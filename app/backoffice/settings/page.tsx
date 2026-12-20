@@ -33,11 +33,11 @@ function Cards({ places, notes = {} }: { places: Place[]; notes?: Record<string,
     <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
       {places.map((p) => (
         <li key={p.href}>
-          <Link href={p.href} className="flex h-full min-h-12 items-start gap-3 rounded-2xl border border-outline-variant bg-surface p-5 transition-colors hover:bg-surface-container">
-            <Icon name={p.icon} size={24} className="mt-0.5 shrink-0 text-on-surface-variant" />
+          <Link href={p.href} className="flex h-full min-h-12 items-start gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-5 transition-colors hover:bg-bo-surface-muted">
+            <Icon name={p.icon} size={24} className="mt-0.5 shrink-0 text-bo-ink-muted" />
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold">{p.title}</span>
-              <span className="text-body-md text-on-surface-variant">{p.where}</span>
+              <span className="text-bo-body text-bo-ink-muted">{p.where}</span>
               {notes[p.href]}
             </span>
           </Link>
@@ -53,7 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const changed = await joinDatesChanged(sb).catch(() => undefined);
   const stale = changed !== undefined && (!changed || Date.now() - Date.parse(changed) > JOIN_DATES_STALE_DAYS * 86_400_000);
   const joinNote = changed === undefined ? null : (
-    <span className={stale ? 'text-body-sm font-semibold text-on-tertiary-container' : 'text-body-sm text-on-surface-variant'}>
+    <span className={stale ? 'text-bo-small font-semibold text-bo-warning' : 'text-bo-small text-bo-ink-muted'}>
       {changed ? `Semester dates last changed ${day(changed)}` : 'Semester dates not filled in yet'}{stale ? ' · check this semester’s dates' : ''}
     </span>
   );
@@ -72,23 +72,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {isAdmin && (
         <>
-          <details className="group rounded-2xl border border-outline-variant bg-surface">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-title-sm font-semibold">
-              <Icon name="tune" size={20} className="text-on-surface-variant" /> Advanced
-              <span className="text-body-md font-normal text-on-surface-variant">Programme types, units, advisers & patrons</span>
-              <Icon name="expand_more" size={20} className="ml-auto transition-transform group-open:rotate-180" />
+          <details className="group rounded-bo-xl border border-bo-line bg-bo-surface">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-bo-body-strong font-semibold">
+              <Icon name="tune" size={20} className="text-bo-ink-muted" /> Advanced
+              <span className="text-bo-body font-normal text-bo-ink-muted">Programme types, units, advisers & patrons</span>
+              <Icon name="keyboard_arrow_down" size={20} className="ml-auto transition-transform group-open:rotate-180" />
             </summary>
             <div className="px-5 pb-5"><Cards places={ADVANCED} /></div>
           </details>
-          <details className="group rounded-2xl border border-outline-variant bg-surface">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-title-sm font-semibold">
-              <Icon name="dns" size={20} className="text-on-surface-variant" /> System
-              <span className="text-body-md font-normal text-on-surface-variant">Services, keys and sending setup</span>
-              <Icon name="expand_more" size={20} className="ml-auto transition-transform group-open:rotate-180" />
+          <details className="group rounded-bo-xl border border-bo-line bg-bo-surface">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 text-bo-body-strong font-semibold">
+              <Icon name="dns" size={20} className="text-bo-ink-muted" /> System
+              <span className="text-bo-body font-normal text-bo-ink-muted">Services, keys and sending setup</span>
+              <Icon name="keyboard_arrow_down" size={20} className="ml-auto transition-transform group-open:rotate-180" />
             </summary>
             <div className="flex flex-col gap-3 px-5 pb-5">
-              <p className="text-body-md text-on-surface-variant">Which services are connected, what each key does, and how sending is set up. Admins only.</p>
-              <Link href="/backoffice/settings/system" className="inline-flex h-12 items-center gap-1 self-start text-label-lg font-semibold text-primary">Open System <Icon name="arrow_forward" size={20} /></Link>
+              <p className="text-bo-body text-bo-ink-muted">Which services are connected, what each key does, and how sending is set up. Admins only.</p>
+              <Link href="/backoffice/settings/system" className="inline-flex h-12 items-center gap-1 self-start text-bo-nav font-semibold text-bo-brand-strong">Open System <Icon name="arrow_forward" size={20} /></Link>
             </div>
           </details>
         </>

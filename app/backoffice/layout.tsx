@@ -1,18 +1,22 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
-import { BackButton } from '@/components/site/BackButton';
-import { Icon } from '@/components/ui/Icon';
+import { getSiteSettings } from '@/lib/data';
+import { Notice } from '@/components/backoffice/ui/Notice';
+import { PhoneBar } from '@/components/backoffice/shell/PhoneBar';
+import { SectionTabs } from '@/components/backoffice/shell/SectionTabs';
+import { SideNav } from '@/components/backoffice/shell/SideNav';
+import { THEME_SCRIPT, ThemeSync } from '@/components/backoffice/shell/theme';
+import { TopBar } from '@/components/backoffice/shell/TopBar';
 import { signOut } from './actions';
-import { AdminNav, DetailBack, PhoneTabBar, SectionTabs } from './AdminNav';
 import { inboxLabel } from './sections';
 import { getAdmin } from './guard';
 import { unreadCount } from './messages/data';
+import './backoffice.css';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
-/** Head counts for the nav badges. Errors (e.g. a table not created yet) just hide the badge. */
+/** Head counts for the badges. Errors (e.g. a table not created yet) just hide the badge. */
 async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin>>>) {
   if (!admin.sb) return { messages: 0, prayer: 0, testimonies: 0, testMode: false };
   const [m, p, a, t] = await Promise.all([
@@ -24,71 +28,66 @@ async function badgeCounts(admin: NonNullable<Awaited<ReturnType<typeof getAdmin
   return { messages: m ?? 0, prayer: p.count ?? 0, testimonies: t.error ? 0 : t.count ?? 0, testMode: (a.data as { test_mode?: boolean } | null)?.test_mode === true };
 }
 
-/** Admin dashboard shell (DESIGN §12 Owner pages): plain and functional, no marketing motion. */
+/**
+ * The back office root (DESIGN-BACKOFFICE.md). `data-bo` scopes the tokens in backoffice.css; the inline
+ * script sets the theme and the folded nav before the first paint (so React leaves those attributes alone).
+ */
+function Root({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div data-bo="" suppressHydrationWarning className={className}>
+      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      <ThemeSync />
+      {children}
+    </div>
+  );
+}
+
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
   const admin = await getAdmin();
   if (!admin) {
     // Signed out (login page) or signed in with an account that isn't on the list: no navigation.
     return (
-      <div className="min-h-svh bg-surface-container-low">
-        <header className="border-b border-outline-variant bg-surface">
-          <div className="container-page flex h-16 items-center gap-2 font-semibold">
-            <Image src="/brand/jccf-logo-160.webp" alt="" width={32} height={32} /> JCCF FUTA · Admin
-          </div>
-        </header>
-        <main className="container-page py-8">
-          <BackButton className="mb-4" />
-          {children}
-        </main>
-      </div>
+      <Root className="flex min-h-svh flex-col items-center justify-center bg-bo-bg px-4 py-10">
+        <main className="w-full max-w-md">{children}</main>
+      </Root>
     );
   }
 
-  const badges = await badgeCounts(admin);
+  const [badges, settings] = await Promise.all([badgeCounts(admin), getSiteSettings().catch(() => null)]);
   const inbox = { n: badges.messages + badges.prayer, label: inboxLabel(badges.messages, badges.prayer) };
+  const bellN = inbox.n + badges.testimonies;
+  const bell = {
+    n: bellN,
+    label: [inbox.n ? inbox.label : '', badges.testimonies ? `${badges.testimonies} ${badges.testimonies === 1 ? 'testimony' : 'testimonies'} to review` : ''].filter(Boolean).join(' · ') || 'nothing waiting',
+  };
 
   return (
-    <div className="min-h-svh bg-surface-container-low min-[48rem]:grid min-[48rem]:grid-cols-[232px_1fr] expanded:grid-cols-[264px_1fr]">
-      <aside className="border-b border-outline-variant bg-surface min-[48rem]:sticky min-[48rem]:top-0 min-[48rem]:flex min-[48rem]:h-svh min-[48rem]:flex-col min-[48rem]:border-r min-[48rem]:border-b-0">
-        <div className="flex h-14 items-center gap-2 px-4 min-[48rem]:h-20 min-[48rem]:px-5">
-          <Link href="/backoffice" className="mr-auto flex items-center gap-2 font-semibold">
-            <Image src="/brand/jccf-logo-160.webp" alt="" width={32} height={32} />
-            <span className="leading-tight">JCCF FUTA<span className="block text-body-sm font-normal text-on-surface-variant">Back office</span></span>
-          </Link>
+    <Root className="min-h-svh bg-bo-bg min-[80rem]:p-6">
+      <div className="flex min-h-svh min-[80rem]:min-h-[calc(100svh-3rem)] min-[80rem]:rounded-bo-shell min-[80rem]:border min-[80rem]:border-bo-line min-[80rem]:bg-bo-surface">
+        <SideNav badges={{ inbox }} isAdmin={admin.isAdmin} />
+        <div className="flex min-w-0 flex-1 flex-col bg-bo-bg min-[80rem]:my-2 min-[80rem]:mr-2 min-[80rem]:rounded-bo-xl">
+          <TopBar me={{ name: admin.name, email: admin.email, preview: admin.preview }} isAdmin={admin.isAdmin} live={Boolean(settings?.isLive)} bell={bell} signOut={signOut} />
+          <main id="main" className="w-full max-w-bo-content flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] min-[48rem]:px-8 min-[48rem]:pt-2 min-[48rem]:pb-10 mx-auto">
+            {(admin.preview || badges.testMode) && (
+              <div className="mb-6 flex flex-col gap-3">
+                {admin.preview && (
+                  <Notice tone="warn" title="Preview">
+                    Supabase isn’t connected, so this opens without a login and the inbox and subscriber lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.
+                  </Notice>
+                )}
+                {badges.testMode && (
+                  <Notice tone="warn" title="Automatic emails are in test mode">
+                    Only the executives get them, marked [TEST]. <Link href="/backoffice/automations" className="font-semibold underline">Turn it off in Automatic emails</Link>.
+                  </Notice>
+                )}
+              </div>
+            )}
+            <SectionTabs />
+            {children}
+          </main>
         </div>
-        <div className="hidden min-[48rem]:block min-[48rem]:flex-1 min-[48rem]:overflow-y-auto min-[48rem]:px-3 min-[48rem]:py-2">
-          <AdminNav badges={{ inbox }} />
-        </div>
-        <div className="hidden flex-col gap-2 border-t border-outline-variant p-4 min-[48rem]:flex">
-          <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 rounded-full px-3 text-label-lg font-semibold text-primary hover:bg-surface-container">
-            <Icon name="open_in_new" size={20} /> View the website
-          </a>
-          <p className="truncate px-3 text-body-sm text-on-surface-variant" title={admin.email}>{admin.email}</p>
-          <form action={signOut}>
-            <button className="inline-flex h-12 w-full items-center gap-2 rounded-full border border-outline-variant px-3 text-label-lg font-semibold disabled:opacity-50" disabled={admin.preview}><Icon name="logout" size={20} /> Sign out</button>
-          </form>
-        </div>
-      </aside>
-      <PhoneTabBar badges={{ inbox }} email={admin.email} preview={admin.preview} />
-      <main className="min-w-0 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] medium:px-8 min-[48rem]:pb-10 expanded:px-10 expanded:py-10">
-        {admin.preview && (
-          <p className="mb-6 flex items-start gap-2 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
-            <Icon name="info" size={20} className="mt-px shrink-0" />
-            <span><strong>Preview.</strong> Supabase isn’t connected, so this opens without a login and the inbox and subscriber lists are empty. Fellowship and content edits do save to Sanity if its write token is set. Preview only works on your computer (<code>npm run dev</code>), never on the live site.</span>
-          </p>
-        )}
-        {badges.testMode && (
-          <Link href="/backoffice/automations" className="mb-6 flex items-start gap-2 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
-            <Icon name="info" size={20} className="mt-px shrink-0" />
-            <span><strong>Automatic emails are in test mode.</strong> Only the executives get them, marked [TEST]. Turn it off in Automatic emails.</span>
-          </Link>
-        )}
-        <div className="mx-auto max-w-6xl">
-          <DetailBack />
-          <SectionTabs />
-          {children}
-        </div>
-      </main>
-    </div>
+      </div>
+      <PhoneBar badges={{ inbox }} isAdmin={admin.isAdmin} preview={admin.preview} signOut={signOut} />
+    </Root>
   );
 }

@@ -24,8 +24,8 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
   const Row = ({ r }: { r: (typeof rows)[number] }) => (
     <li className="flex flex-col gap-1 py-3 medium:flex-row medium:items-center medium:gap-4">
       <div className="min-w-0 flex-1">
-        <Link href={`/backoffice/programmes/${r.p._id}`} className="font-semibold text-primary underline-offset-4 hover:underline">{r.p.title}</Link>
-        <p className="text-body-sm text-on-surface-variant">{[r.t?.name ?? r.p.kind, r.p.session, `${nice(dayOf(r.p.start))}${r.end !== dayOf(r.p.start) ? ` – ${nice(r.end)}` : ''}`, r.p.venue].filter(Boolean).join(' · ')}</p>
+        <Link href={`/backoffice/programmes/${r.p._id}`} className="font-semibold text-bo-brand-strong underline-offset-4 hover:underline">{r.p.title}</Link>
+        <p className="text-bo-small text-bo-ink-muted">{[r.t?.name ?? r.p.kind, r.p.session, `${nice(dayOf(r.p.start))}${r.end !== dayOf(r.p.start) ? ` – ${nice(r.end)}` : ''}`, r.p.venue].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {r.p.hidden && <StatusPill tone="off">Hidden</StatusPill>}
@@ -40,12 +40,12 @@ export default async function ProgrammesPage({ searchParams }: { searchParams: P
       {list === null && <Notice tone="warn" title="Sanity isn’t connected">Add SANITY_API_WRITE_TOKEN to edit programmes.</Notice>}
       {sp.saved && <Notice>Saved.</Notice>}
       <section>
-        <h2 className="mb-2 text-title-md font-semibold">Coming up</h2>
-        {upcoming.length ? <ul className="divide-y divide-outline-variant rounded-2xl border border-outline-variant bg-surface px-4">{upcoming.map((r) => <Row key={r.p._id} r={r} />)}</ul> : <Empty>Nothing coming up. Add the next programme.</Empty>}
+        <h2 className="mb-2 text-bo-title font-semibold">Coming up</h2>
+        {upcoming.length ? <ul className="divide-y divide-bo-line rounded-bo-xl border border-bo-line bg-bo-surface px-4">{upcoming.map((r) => <Row key={r.p._id} r={r} />)}</ul> : <Empty>Nothing coming up. Add the next programme.</Empty>}
       </section>
       <section>
-        <h2 className="mb-2 text-title-md font-semibold">Past</h2>
-        {past.length ? <ul className="divide-y divide-outline-variant rounded-2xl border border-outline-variant bg-surface px-4">{past.map((r) => <Row key={r.p._id} r={r} />)}</ul> : <Empty>No past programmes yet.</Empty>}
+        <h2 className="mb-2 text-bo-title font-semibold">Past</h2>
+        {past.length ? <ul className="divide-y divide-bo-line rounded-bo-xl border border-bo-line bg-bo-surface px-4">{past.map((r) => <Row key={r.p._id} r={r} />)}</ul> : <Empty>No past programmes yet.</Empty>}
       </section>
     </div>
   );

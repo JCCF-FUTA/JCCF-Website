@@ -22,18 +22,18 @@ function Buttons({ busy, danger, label, onGo, disabled }: { busy: boolean; dange
   return (
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={busy || disabled} onClick={(e) => onGo(e.currentTarget)}
-        className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-label-lg font-semibold disabled:opacity-50',
-          danger ? 'bg-error text-on-error' : 'bg-primary text-on-primary')}>
+        className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill px-5 text-bo-nav font-semibold disabled:opacity-50',
+          danger ? 'bg-bo-danger text-bo-surface' : 'bg-bo-ink text-bo-on-ink')}>
         {busy && <Icon name="progress_activity" size={20} className="animate-spin" />} {label}
       </button>
-      <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+      <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
     </div>
   );
 }
 
 function Warning({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex gap-2 rounded-xl bg-tertiary-container p-3 text-body-md text-on-tertiary-container">
+    <p className="flex gap-2 rounded-bo-md bg-bo-warning-tint p-3 text-bo-body text-bo-warning">
       <Icon name="public" size={20} className="mt-px shrink-0" /> <span>{children}</span>
     </p>
   );
@@ -59,7 +59,7 @@ export function RemoveDialog({ entries, listName, onPublic, onClose, say, onDone
   }
   return (
     <Modal title={one ? `Remove ${entries[0].label} from ${theList(listName)}?` : `Remove ${people(entries.length)} from ${theList(listName)}?`} onClose={onClose}>
-      <p className="text-body-lg">{one ? 'They stay in your contacts and on any other lists.' : 'They stay in your contacts.'} You can undo this for a few seconds afterwards.</p>
+      <p className="text-bo-body">{one ? 'They stay in your contacts and on any other lists.' : 'They stay in your contacts.'} You can undo this for a few seconds afterwards.</p>
       {onPublic > 0 && <Warning>{one ? 'They are' : onPublic === entries.length ? 'They are' : `${people(onPublic)} of them are`} on the public Leadership page now. Removing takes them off it.</Warning>}
       <Buttons busy={busy} danger label={one ? 'Remove' : `Remove ${people(entries.length)}`} onGo={(el) => void go(el)} />
     </Modal>
@@ -94,11 +94,11 @@ export function DeleteDialog({ contactIds, onClose, say, onDone }: { contactIds:
     : one ? `Delete ${one.name}?` : `Delete ${people(preview.length)}?`;
   return (
     <Modal title={title} onClose={onClose} tone="danger">
-      {problem ? <p role="alert" className="text-body-md text-error">{problem}</p> : !preview ? (
-        <p className="flex items-center gap-2 text-body-md text-on-surface-variant"><Icon name="progress_activity" size={20} className="animate-spin" /> Checking their lists…</p>
-      ) : !preview.length ? <p className="text-body-lg">They are already in Recently deleted.</p> : (
+      {problem ? <p role="alert" className="text-bo-body text-bo-danger">{problem}</p> : !preview ? (
+        <p className="flex items-center gap-2 text-bo-body text-bo-ink-muted"><Icon name="progress_activity" size={20} className="animate-spin" /> Checking their lists…</p>
+      ) : !preview.length ? <p className="text-bo-body">They are already in Recently deleted.</p> : (
         <>
-          <p className="text-body-lg">
+          <p className="text-bo-body">
             {one
               ? <>They will be removed from {one.lists === 0 ? 'your contacts (they are on no list)' : one.lists === 1 ? 'the 1 list they are on' : `all ${one.lists} lists they are on`} and moved to Recently deleted for 30 days.</>
               : <>They will be removed from every list they are on ({preview.reduce((s, p) => s + p.lists, 0)} list places in all) and moved to Recently deleted for 30 days.</>}
@@ -125,17 +125,17 @@ export function SeatQuestions({ questions, onAnswer, onClose, intro }: {
   const lastChoice = Object.values(choices).at(-1);
   return (
     <Modal title="Some seats were filled meanwhile" onClose={onClose} wide>
-      {intro && <p className="text-body-md">{intro}</p>}
+      {intro && <p className="text-bo-body">{intro}</p>}
       <ul className="flex flex-col gap-3">
         {questions.map((q) => (
-          <li key={q.memberId} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-3">
-            <p className="text-body-lg"><strong>{q.list}: {q.seat}</strong> is held now by {q.holder.name}. {q.name} held it before being deleted.</p>
+          <li key={q.memberId} className="flex flex-col gap-2 rounded-bo-md border border-bo-line p-3">
+            <p className="text-bo-body"><strong>{q.list}: {q.seat}</strong> is held now by {q.holder.name}. {q.name} held it before being deleted.</p>
             <fieldset className="flex flex-wrap gap-2">
               <legend className="sr-only">What to do with {q.seat}</legend>
               {(['keep', 'replace'] as const).map((c) => (
-                <label key={c} className={cn('state-layer inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-label-lg font-semibold',
-                  choices[q.memberId] === c ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant')}>
-                  <input type="radio" name={q.memberId} checked={choices[q.memberId] === c} onChange={() => setChoices((x) => ({ ...x, [q.memberId]: c }))} className="size-5 accent-primary" />
+                <label key={c} className={cn('state-layer inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-bo-pill border px-4 text-bo-nav font-semibold',
+                  choices[q.memberId] === c ? 'border-bo-ink bg-bo-brand-tint text-bo-ink' : 'border-bo-line')}>
+                  <input type="radio" name={q.memberId} checked={choices[q.memberId] === c} onChange={() => setChoices((x) => ({ ...x, [q.memberId]: c }))} className="size-5 accent-bo-brand" />
                   {c === 'keep' ? `Keep ${first(q.holder.name)}` : `Replace with ${first(q.name)}`}
                 </label>
               ))}
@@ -145,11 +145,11 @@ export function SeatQuestions({ questions, onAnswer, onClose, intro }: {
       </ul>
       {lastChoice && open > 0 && (
         <button type="button" onClick={() => setChoices((x) => Object.fromEntries(questions.map((q) => [q.memberId, x[q.memberId] ?? lastChoice])))}
-          className="state-layer self-start rounded-full px-3 py-2 text-label-lg font-semibold text-primary">
+          className="state-layer self-start rounded-bo-pill px-3 py-2 text-bo-nav font-semibold text-bo-brand-strong">
           Apply my choice ({lastChoice === 'keep' ? 'keep who holds it now' : 'replace'}) to the other {open} {open === 1 ? 'seat' : 'seats'}
         </button>
       )}
-      <p className="text-body-md text-on-surface-variant">Keeping: the restored person comes back to their other lists, without this seat. Replacing: the person who holds it now comes off this seat only and stays in your contacts.</p>
+      <p className="text-bo-body text-bo-ink-muted">Keeping: the restored person comes back to their other lists, without this seat. Replacing: the person who holds it now comes off this seat only and stays in your contacts.</p>
       <Buttons busy={false} label={open ? `Choose for ${open} more ${open === 1 ? 'seat' : 'seats'}` : 'Restore'} disabled={open > 0} onGo={(el) => onAnswer(choices, el)} />
     </Modal>
   );
@@ -169,13 +169,13 @@ export function PurgeDialog({ names, contactIds, onClose, say }: { names: string
   const one = names.length === 1;
   return (
     <Modal title={one ? `Delete ${names[0]} permanently?` : `Delete ${people(names.length)} permanently?`} onClose={onClose} tone="danger">
-      <p className="text-body-lg">
+      <p className="text-bo-body">
         This can’t be undone. Their photos are deleted, and their name, email and phone are replaced with “Deleted person” in the change history.
       </p>
       <label className="flex flex-col gap-1.5">
-        <span className="text-label-lg font-semibold">Type DELETE to confirm</span>
+        <span className="text-bo-nav font-semibold">Type DELETE to confirm</span>
         <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-          className="w-full rounded-lg border border-outline bg-surface px-3 py-2.5 text-body-lg outline-none focus:border-2 focus:border-error focus:px-[11px]" />
+          className="w-full min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 py-2.5 text-bo-body" />
       </label>
       <Buttons busy={busy} danger label="Delete permanently" disabled={typed !== 'DELETE'} onGo={(el) => void go(el)} />
     </Modal>

@@ -55,22 +55,22 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
 
       {sb && !problem && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex flex-wrap items-center gap-x-2 text-body-lg">
-            <Icon name="event" size={20} className="text-on-surface-variant" />
+          <p className="flex flex-wrap items-center gap-x-2 text-bo-body">
+            <Icon name="event" size={20} className="text-bo-ink-muted" />
             {session
-              ? <>Current session: <strong>{session.label}</strong> <span className="text-on-surface-variant">({sessionTitle(session)})</span></>
-              : <span className="text-on-surface-variant">No current session yet.</span>}
+              ? <>Current session: <strong>{session.label}</strong> <span className="text-bo-ink-muted">({sessionTitle(session)})</span></>
+              : <span className="text-bo-ink-muted">No current session yet.</span>}
           </p>
           <AdminButton href="/backoffice/settings/new-generation" variant="text" icon="arrow_forward">Start new session: Settings → New generation</AdminButton>
         </div>
       )}
 
       {attention.total > 0 && (
-        <Link href="/backoffice/contacts/attention" className="state-layer flex items-start gap-3 rounded-xl bg-tertiary-container p-4 text-on-tertiary-container">
+        <Link href="/backoffice/contacts/attention" className="state-layer flex items-start gap-3 rounded-bo-md bg-bo-warning-tint p-4 text-bo-warning">
           <Icon name="warning" size={24} className="mt-px shrink-0" />
           <span className="flex flex-col">
-            <span className="text-title-sm font-semibold">{attention.total} {attention.total === 1 ? 'thing needs' : 'things need'} your attention</span>
-            <span className="text-body-md">
+            <span className="text-bo-body-strong font-semibold">{attention.total} {attention.total === 1 ? 'thing needs' : 'things need'} your attention</span>
+            <span className="text-bo-body">
               {[attention.seats ? `${attention.seats} ${attention.seats === 1 ? 'seat has' : 'seats have'} more than one person` : '', attention.unlinked ? `${attention.unlinked} ${attention.unlinked === 1 ? 'entry' : 'entries'} couldn’t be matched to a session, fellowship, office or unit` : ''].filter(Boolean).join('; ')}. Open to settle them.
             </span>
           </span>
@@ -88,11 +88,11 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
       {missingOnly && sb && !problem && (
         <Panel title={`No birthday on file (${missing.length})`} action={<AdminButton href="/backoffice/contacts" variant="text" icon="close">Clear</AdminButton>}>
           {!missing.length ? <Empty>Everyone in contacts has a birthday.</Empty> : (
-            <ul className="divide-y divide-outline-variant">
+            <ul className="divide-y divide-bo-line">
               {missing.map((p) => (
-                <li key={p.id} className="flex flex-col py-2 text-body-md">
-                  <Link href={`/backoffice/contacts/person/${p.id}`} className="font-semibold text-primary">{p.full_name}</Link>
-                  <span className="text-on-surface-variant">{p.roles.map((r) => [r.position, r.list].filter(Boolean).join(', ') + (r.is_current ? '' : ' (past)')).join('; ') || 'Not on a list'}</span>
+                <li key={p.id} className="flex flex-col py-2 text-bo-body">
+                  <Link href={`/backoffice/contacts/person/${p.id}`} className="font-semibold text-bo-brand-strong">{p.full_name}</Link>
+                  <span className="text-bo-ink-muted">{p.roles.map((r) => [r.position, r.list].filter(Boolean).join(', ') + (r.is_current ? '' : ' (past)')).join('; ') || 'Not on a list'}</span>
                 </li>
               ))}
             </ul>
@@ -104,20 +104,20 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
         {summaries.map(({ list, current, empty, seats }) => (
           <li key={list.id}>
             <Link href={`/backoffice/contacts/${list.slug}`}
-              className="state-layer flex h-full flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-5 transition-colors hover:border-outline">
+              className="state-layer flex h-full flex-col gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-5 transition-colors hover:border-bo-line-strong">
               <span className="flex items-start justify-between gap-3">
-                <span className="text-title-md font-semibold">{list.name}</span>
-                <Icon name="arrow_forward" size={20} className="mt-0.5 text-primary" />
+                <span className="text-bo-title font-semibold">{list.name}</span>
+                <Icon name="arrow_forward" size={20} className="mt-0.5 text-bo-brand-strong" />
               </span>
               <span className="mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2">
                 <span className="flex flex-col">
-                  <span className="text-title-lg font-semibold tabular-nums">{current}</span>
-                  <span className="text-body-sm text-on-surface-variant">current {current === 1 ? 'member' : 'members'}</span>
+                  <span className="text-bo-title-lg font-semibold tabular-nums">{current}</span>
+                  <span className="text-bo-small text-bo-ink-muted">current {current === 1 ? 'member' : 'members'}</span>
                 </span>
                 {seats != null && empty != null && (
                   <span className="flex flex-col">
-                    <span className={`text-title-lg font-semibold tabular-nums ${empty ? 'text-on-tertiary-container' : ''}`}>{empty}</span>
-                    <span className="text-body-sm text-on-surface-variant">empty {empty === 1 ? 'seat' : 'seats'} of {seats}{session ? ` in ${session.label}` : ''}</span>
+                    <span className={`text-bo-title-lg font-semibold tabular-nums ${empty ? 'text-bo-warning' : ''}`}>{empty}</span>
+                    <span className="text-bo-small text-bo-ink-muted">empty {empty === 1 ? 'seat' : 'seats'} of {seats}{session ? ` in ${session.label}` : ''}</span>
                   </span>
                 )}
               </span>
@@ -129,17 +129,17 @@ export default async function ContactListsPage({ searchParams }: { searchParams:
       {sb && (
         <section aria-labelledby="email-lists" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="email-lists" className="text-title-lg font-semibold">Email lists</h2>
+            <h2 id="email-lists" className="text-bo-title-lg font-semibold">Email lists</h2>
             <AdminButton href="/backoffice/lists" variant="text" icon="arrow_forward">New list or combine lists</AdminButton>
           </div>
           {!emailLists.length ? <Empty>No email lists yet.</Empty> : (
             <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
               {emailLists.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/backoffice/lists/${l.id}`} className="state-layer flex min-h-12 h-full flex-col gap-1 rounded-2xl border border-outline-variant bg-surface p-4 hover:border-outline">
-                    <span className="w-fit rounded-full bg-surface-container-high px-2.5 py-0.5 text-label-md font-semibold text-on-surface-variant">Email list</span>
-                    <span className="break-words text-title-sm font-semibold">{l.name}</span>
-                    <span className="text-body-sm text-on-surface-variant tabular-nums">{l.count} {l.count === 1 ? 'person' : 'people'}</span>
+                  <Link href={`/backoffice/lists/${l.id}`} className="state-layer flex min-h-12 h-full flex-col gap-1 rounded-bo-xl border border-bo-line bg-bo-surface p-4 hover:border-bo-line-strong">
+                    <span className="w-fit rounded-bo-pill bg-bo-surface-muted px-2.5 py-0.5 text-bo-caption font-semibold text-bo-ink-muted">Email list</span>
+                    <span className="break-words text-bo-body-strong font-semibold">{l.name}</span>
+                    <span className="text-bo-small text-bo-ink-muted tabular-nums">{l.count} {l.count === 1 ? 'person' : 'people'}</span>
                   </Link>
                 </li>
               ))}

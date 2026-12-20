@@ -8,15 +8,15 @@ import { GREETING_HINT, GREETING_LABEL, LIMITS, type Contact } from '@/lib/conta
 
 /** Form pieces shared by the contact list pages (add, edit, import). */
 
-export const field = 'w-full rounded-lg border border-outline bg-surface px-3 py-2.5 text-body-lg text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px] aria-invalid:border-error disabled:opacity-60';
+export const field = 'w-full min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 py-2.5 text-bo-body text-bo-ink aria-invalid:border-bo-danger disabled:opacity-60';
 
 export function Err({ msg }: { msg?: string }) {
-  return msg ? <span role="alert" className="text-body-sm text-error">{msg}</span> : null;
+  return msg ? <span role="alert" className="text-bo-small text-bo-danger">{msg}</span> : null;
 }
 
 export function Submit({ pending, icon = 'check', children, disabled }: { pending: boolean; icon?: string; children: React.ReactNode; disabled?: boolean }) {
   return (
-    <button disabled={pending || disabled} className="state-layer inline-flex h-11 items-center gap-1.5 self-start rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+    <button disabled={pending || disabled} className="state-layer inline-flex h-11 items-center gap-1.5 self-start rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
       <Icon name={pending ? 'progress_activity' : icon} size={20} className={pending ? 'animate-spin' : undefined} />
       {children}
     </button>
@@ -25,15 +25,15 @@ export function Submit({ pending, icon = 'check', children, disabled }: { pendin
 
 /** Result line under a form. */
 export function Result({ state }: { state?: { error?: string; ok?: string } }) {
-  if (state?.error) return <p role="alert" className="text-body-md text-error">{state.error}</p>;
-  if (state?.ok) return <p role="status" className="flex items-center gap-1.5 text-body-md text-[#0b5a28]"><Icon name="check_circle" size={20} /> {state.ok}</p>;
+  if (state?.error) return <p role="alert" className="text-bo-body text-bo-danger">{state.error}</p>;
+  if (state?.ok) return <p role="status" className="flex items-center gap-1.5 text-bo-body text-bo-success"><Icon name="check_circle" size={20} /> {state.ok}</p>;
   return null;
 }
 
 function Labelled({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: React.ReactNode; className?: string }) {
   return (
     <label className={cn('flex flex-col gap-1.5', className)}>
-      <span className="text-label-lg font-semibold">{label}{hint && <span className="font-normal text-on-surface-variant"> {hint}</span>}</span>
+      <span className="text-bo-nav font-semibold">{label}{hint && <span className="font-normal text-bo-ink-muted"> {hint}</span>}</span>
       {children}
       <Err msg={error} />
     </label>
@@ -48,7 +48,7 @@ export function BirthdayFields({ day, month, error, onChange }: { day?: number |
   const days = Array.from({ length: controlled && month ? maxDay(month) : 31 }, (_, i) => i + 1);
   return (
     <fieldset className="flex flex-col gap-1.5" aria-describedby={`${id}-hint`}>
-      <legend className="mb-1.5 text-label-lg font-semibold">Birthday <span className="font-normal text-on-surface-variant">(optional)</span></legend>
+      <legend className="mb-1.5 text-bo-nav font-semibold">Birthday <span className="font-normal text-bo-ink-muted">(optional)</span></legend>
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <select name="birthday_day" aria-label="Day" aria-invalid={!!error || undefined} className={field}
           {...(controlled ? { value: day ?? '', onChange: (e) => onChange(e.target.value ? Number(e.target.value) : null, month ?? null) } : { defaultValue: day ?? '' })}>
@@ -61,7 +61,7 @@ export function BirthdayFields({ day, month, error, onChange }: { day?: number |
           {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
       </div>
-      <span id={`${id}-hint`} className="text-body-sm text-on-surface-variant">Day and month only. The year is never kept.</span>
+      <span id={`${id}-hint`} className="text-bo-small text-bo-ink-muted">Day and month only. The year is never kept.</span>
       <Err msg={error} />
     </fieldset>
   );
@@ -81,7 +81,7 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
       </div>
       <Labelled label={GREETING_LABEL} hint="(optional)" className="medium:col-span-2">
         <input name="greeting_name" maxLength={40} placeholder="e.g. Tolu" defaultValue={value?.greeting_name ?? ''} autoComplete="off" aria-describedby="greeting-hint" className={cn(field, 'medium:max-w-80')} />
-        <span id="greeting-hint" className="text-body-sm text-on-surface-variant">{GREETING_HINT}</span>
+        <span id="greeting-hint" className="text-bo-small text-bo-ink-muted">{GREETING_HINT}</span>
       </Labelled>
       <Labelled label="Email" hint="(optional)" error={errors.email}>
         <input name="email" type="email" maxLength={LIMITS.email} defaultValue={value?.email ?? ''} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />

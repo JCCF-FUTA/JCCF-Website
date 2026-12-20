@@ -24,10 +24,10 @@ export default async function EditSermonPage({ params }: { params: Promise<{ id:
       />
       <SermonForm s={s} programmes={programmes} canSave={integrations.sanityWrite} />
       <Panel title="Delete this sermon">
-        <p className="mb-3 text-body-md text-on-surface-variant">It disappears from the website. A copy is kept in Settings → History, so it can be brought back. The audio file stays on Cloudinary.</p>
+        <p className="mb-3 text-bo-body text-bo-ink-muted">It disappears from the website. A copy is kept in Settings → History, so it can be brought back. The audio file stays on Cloudinary.</p>
         <form action={deleteSermon}>
           <input type="hidden" name="_id" value={s._id} />
-          <ConfirmButton question={`Delete “${s.title}” from the website?`} icon="delete" className="border border-error text-error">Delete sermon</ConfirmButton>
+          <ConfirmButton question={`Delete “${s.title}” from the website?`} icon="delete" variant="danger">Delete sermon</ConfirmButton>
         </form>
       </Panel>
     </div>

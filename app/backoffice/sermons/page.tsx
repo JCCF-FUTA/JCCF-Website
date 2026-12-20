@@ -25,8 +25,8 @@ export default async function SermonsAdminPage({ searchParams }: { searchParams:
         intro={data ? `${all.length} sermons on the site. Sermons from a programme are easiest to add on the programme’s page; add any other sermon here.` : undefined}
         actions={data && <AdminButton href="/backoffice/sermons/new" icon="add">Add sermon</AdminButton>}
       />
-      {saved && <p role="status" className="mb-6 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Saved “{saved}”. It shows on the website within a minute.</p>}
-      {deleted && <p role="status" className="mb-6 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Sermon deleted.</p>}
+      {saved && <p role="status" className="mb-6 rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Saved “{saved}”. It shows on the website within a minute.</p>}
+      {deleted && <p role="status" className="mb-6 rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Sermon deleted.</p>}
       {!data && (
         <Notice tone="warn" title="Read-only for now" className="mb-6">
           {integrations.sanity ? <>Add <code>SANITY_API_WRITE_TOKEN</code> in Vercel to add and edit sermons here.</> : <>Connect Sanity (see the README) to add sermons.</>}
@@ -45,15 +45,15 @@ export default async function SermonsAdminPage({ searchParams }: { searchParams:
       )}
 
       {data && !list.length ? <Empty>{needle ? `No sermon matches “${q}”.` : 'No sermons yet. Add the first one.'}</Empty> : (
-        <ul className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-2xl border border-outline-variant bg-surface">
+        <ul className="flex flex-col divide-y divide-bo-line overflow-hidden rounded-bo-xl border border-bo-line bg-bo-surface">
           {list.map((s) => (
             <li key={s._id} className="flex flex-col gap-3 p-4 medium:flex-row medium:items-center medium:gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{s.title}</p>
-                <p className="text-body-md text-on-surface-variant">{[day(shownSermonDate(s)), s.preacher, s.programmeId ? null : s.series].filter(Boolean).join(' · ')}</p>
+                <p className="text-bo-body text-bo-ink-muted">{[day(shownSermonDate(s)), s.preacher, s.programmeId ? null : s.series].filter(Boolean).join(' · ')}</p>
                 {s.programmeId && (
-                  <p className="text-body-md">
-                    <Link href={`/backoffice/programmes/${s.programmeId}`} className="inline-flex min-h-12 items-center font-semibold text-primary underline-offset-4 hover:underline">{s.programmeTitle ?? 'Its programme'}</Link>
+                  <p className="text-bo-body">
+                    <Link href={`/backoffice/programmes/${s.programmeId}`} className="inline-flex min-h-12 items-center font-semibold text-bo-brand-strong underline-offset-4 hover:underline">{s.programmeTitle ?? 'Its programme'}</Link>
                   </p>
                 )}
                 <p className="mt-1 flex flex-wrap gap-2">

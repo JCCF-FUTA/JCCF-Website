@@ -43,13 +43,13 @@ export default async function ProgrammePage({ params, searchParams }: { params: 
 
       {t?.hasSermons && slots.length > 0 && (
         <Panel title="Ministers and sermons">
-          <p className="mb-4 text-body-md text-on-surface-variant">Plan who’s ministering any time. Each sermon opens for adding {t.sermonModel === 'days' ? 'the day after it’s preached' : 'the day after the programme ends'}.</p>
+          <p className="mb-4 text-bo-body text-bo-ink-muted">Plan who’s ministering any time. Each sermon opens for adding {t.sermonModel === 'days' ? 'the day after it’s preached' : 'the day after the programme ends'}.</p>
           <MinistersForm programmeId={p._id} slots={slots} days={days} />
           <div className="mt-6 flex flex-col gap-3">
-            <h3 className="text-title-sm font-semibold">Sermons</h3>
+            <h3 className="text-bo-body-strong font-semibold">Sermons</h3>
             {slots.map((s) => <SlotSermonForm key={s.key} programmeId={p._id} slot={s} programmeTitle={p.title} />)}
           </div>
-          {p.slug && <p className="mt-4 text-body-sm"><Link href={`/media?programme=${encodeURIComponent(p.slug)}`} className="font-semibold text-primary underline" target="_blank">All sermons from this programme on the site</Link></p>}
+          {p.slug && <p className="mt-4 text-bo-small"><Link href={`/media?programme=${encodeURIComponent(p.slug)}`} className="font-semibold text-bo-brand-strong underline" target="_blank">All sermons from this programme on the site</Link></p>}
         </Panel>
       )}
       {t && !t.hasSermons && <Notice>{t.name} programmes have no sermons, ministers or livestream: just the dates, a short description and photos.</Notice>}
@@ -66,7 +66,7 @@ export default async function ProgrammePage({ params, searchParams }: { params: 
       </Panel>
 
       <Panel title={p.hidden ? 'Show it again' : 'Hide from the website'}>
-        <p className="mb-3 text-body-md text-on-surface-variant">{p.hidden ? 'It comes back on the website and in reminders.' : 'Nothing is deleted: it stays here, but disappears from the website, the calendar and every email, and its planned reminders stop.'}</p>
+        <p className="mb-3 text-bo-body text-bo-ink-muted">{p.hidden ? 'It comes back on the website and in reminders.' : 'Nothing is deleted: it stays here, but disappears from the website, the calendar and every email, and its planned reminders stop.'}</p>
         <form action={setProgrammeHidden}>
           <input type="hidden" name="_id" value={p._id} />
           <input type="hidden" name="hidden" value={String(!p.hidden)} />

@@ -80,7 +80,7 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
           <input name="youtube" defaultValue={s?.youtubeId ? `https://youtu.be/${s.youtubeId}` : ''} disabled={off} className={fieldClass} placeholder="https://youtu.be/…" inputMode="url" />
         </Field>
         <div className="flex flex-col gap-2">
-          <span className="text-label-lg font-semibold">Audio</span>
+          <span className="text-bo-nav font-semibold">Audio</span>
           <AudioUpload
             title={title}
             date={date}
@@ -88,7 +88,7 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
             onBusyChange={setUploading}
             onUploaded={(a) => { setAudioUrl(a.url); setSizeMb(String(a.sizeMb)); if (a.durationSec) setDuration(formatDuration(a.durationSec)); }}
           />
-          {!title && !off && <span className="text-body-sm text-on-surface-variant">Type the title first: the file is named after it.</span>}
+          {!title && !off && <span className="text-bo-small text-bo-ink-muted">Type the title first: the file is named after it.</span>}
         </div>
         <Field label="Audio link" hint="Filled in by the upload. Or paste any https link to an MP3.">
           <input name="audioUrl" value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} disabled={off} className={fieldClass} inputMode="url" />
@@ -111,8 +111,8 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
         {s?.thumbnailUrl && (
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${s.thumbnailUrl}?w=240`} alt={s.thumbnailAlt ?? ''} className="aspect-video w-40 rounded-lg object-cover" />
-            <label className="flex items-center gap-2 text-body-md"><input type="checkbox" name="removeThumbnail" disabled={off} /> Remove it</label>
+            <img src={`${s.thumbnailUrl}?w=240`} alt={s.thumbnailAlt ?? ''} className="aspect-video w-40 rounded-bo-sm object-cover" />
+            <label className="flex items-center gap-2 text-bo-body"><input type="checkbox" name="removeThumbnail" disabled={off} /> Remove it</label>
           </div>
         )}
         <div className="grid gap-5 medium:grid-cols-2">
@@ -135,11 +135,11 @@ export function SermonForm({ s, programmes, canSave }: { s?: AdminSermon; progra
       </Section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button disabled={off || busy || uploading} className="state-layer inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+        <button disabled={off || busy || uploading} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill bg-bo-ink px-6 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
           {busy ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="check" size={20} />}
           {s ? 'Save changes' : 'Publish sermon'}
         </button>
-        <span className="text-body-sm text-on-surface-variant">{uploading ? 'Wait for the audio to finish uploading.' : 'It shows on the website within a minute.'}</span>
+        <span className="text-bo-small text-bo-ink-muted">{uploading ? 'Wait for the audio to finish uploading.' : 'It shows on the website within a minute.'}</span>
       </div>
     </form>
   );

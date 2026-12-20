@@ -28,7 +28,7 @@ export default async function ListImportPage({ params }: { params: Promise<{ slu
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={`Import into ${list?.name ?? 'this list'}`}
-        intro={<>Add people from an Excel (.xlsx) or CSV file. Nothing is saved until the last step, and nobody already on the list is replaced unless you choose it. <Link href={`/backoffice/contacts/${slug}`} className="font-semibold text-primary">Back to the list</Link></>} />
+        intro={<>Add people from an Excel (.xlsx) or CSV file. Nothing is saved until the last step, and nobody already on the list is replaced unless you choose it. <Link href={`/backoffice/contacts/${slug}`} className="font-semibold text-bo-brand-strong">Back to the list</Link></>} />
       {!sb && <Notice title="Supabase isn’t connected">Importing needs Supabase and migration 0009 (SETUP.md §4).</Notice>}
       {problem && <Notice tone="warn" title="The list couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}
       {ctx && list && (

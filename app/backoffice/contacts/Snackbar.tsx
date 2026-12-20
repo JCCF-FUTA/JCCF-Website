@@ -20,15 +20,15 @@ export function useSnack(): { say: Say; snackbar: React.ReactNode } {
   }, []);
   const snackbar = snack && (
     <div role={snack.tone === 'error' ? 'alert' : 'status'}
-      className={cn('fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-xl px-4 py-3 text-body-md shadow-lg',
-        snack.tone === 'error' ? 'bg-error-container text-on-error-container' : 'bg-inverse-surface text-inverse-on-surface')}>
+      className={cn('fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-bo-md px-4 py-3 text-bo-body shadow-bo-pop',
+        snack.tone === 'error' ? 'bg-bo-danger-tint text-bo-danger' : 'bg-bo-ink text-bo-on-ink')}>
       <Icon name={snack.tone === 'error' ? 'error' : 'check_circle'} size={20} className="shrink-0" />
       <span className="flex-1">{snack.text}</span>
       {snack.undo && (
         <button type="button" onClick={() => { const u = snack.undo!; setSnack(null); void u(); }}
-          className="state-layer inline-flex h-10 items-center rounded-full px-3 font-semibold text-inverse-primary">Undo</button>
+          className="state-layer inline-flex h-11 items-center rounded-bo-pill px-3 font-semibold text-bo-on-ink underline">Undo</button>
       )}
-      <button type="button" onClick={() => setSnack(null)} aria-label="Dismiss" className="state-layer inline-flex size-10 items-center justify-center rounded-full"><Icon name="close" size={20} /></button>
+      <button type="button" onClick={() => setSnack(null)} aria-label="Dismiss" className="state-layer inline-flex size-11 items-center justify-center rounded-bo-pill"><Icon name="close" size={20} /></button>
     </div>
   );
   return { say, snackbar };

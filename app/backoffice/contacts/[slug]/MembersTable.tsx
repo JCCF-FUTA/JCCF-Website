@@ -21,7 +21,7 @@ const newest = (a: Member, b: Member) => (b.generation ?? -1) - (a.generation ??
 /** An empty email or phone: a quiet button that opens Change to fill it in. */
 function AddDetail({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="state-layer -mx-2 -my-1 inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-primary">
+    <button type="button" onClick={onClick} className="state-layer -mx-2 -my-1 inline-flex min-h-8 items-center gap-1 rounded-bo-pill px-2 text-bo-small font-semibold text-bo-brand-strong">
       <Icon name="add" size={16} /> {label}
     </button>
   );
@@ -35,7 +35,7 @@ function columns(o: ScreenOptions, edit: (m: Member) => void): Col[] {
   if (s === 'jccf-unit-assistants') c.push({ key: 'unit', label: 'Unit', show: (m) => m.unit ?? dash, sort: (a, b) => a.unitOrder - b.unitOrder });
   if (o.rule.usesPosition) c.push({ key: 'position', label: s === 'alumni' ? 'Position held' : 'Position', show: (m) => m.position ?? dash, sort: (a, b) => by(a.position, b.position) });
   if (o.rule.usesFellowship) c.push({ key: 'fellowship', label: 'Fellowship', show: (m) => m.fellowship ?? dash, sort: (a, b) => by(a.fellowship, b.fellowship) });
-  if (o.rule.usesSession) c.push({ key: 'session', label: 'Session', show: (m) => m.session ?? <span className="text-on-surface-variant">No session</span>, sort: newest, wrap: false });
+  if (o.rule.usesSession) c.push({ key: 'session', label: 'Session', show: (m) => m.session ?? <span className="text-bo-ink-muted">No session</span>, sort: newest, wrap: false });
   c.push({ key: 'email', label: 'Email', show: (m) => m.email ?? <AddDetail label="Add email" onClick={() => edit(m)} />, sort: (a, b) => by(a.email, b.email), wrap: false });
   c.push({ key: 'phone', label: 'Phone', show: (m) => m.phone ?? <AddDetail label="Add phone" onClick={() => edit(m)} />, sort: (a, b) => by(a.phone, b.phone), wrap: false });
   c.push({ key: 'birthday', label: 'Birthday', show: (m) => m.birthday || dash, sort: (a, b) => birthdayKey(a.birthdayDay, a.birthdayMonth) - birthdayKey(b.birthdayDay, b.birthdayMonth), wrap: false });
@@ -103,16 +103,16 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
   const reset = (fn: () => void) => { fn(); setPage(0); };
 
   const head = (
-    <thead>
-      <tr className="border-b border-outline-variant text-on-surface-variant">
+    <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
+      <tr>
         <th className="w-12 p-3">
-          <input type="checkbox" checked={pageTicked} onChange={() => select(shown.map((m) => m.id), !pageTicked)} aria-label="Select everyone on this page" className="size-5 accent-primary" />
+          <input type="checkbox" checked={pageTicked} onChange={() => select(shown.map((m) => m.id), !pageTicked)} aria-label="Select everyone on this page" className="size-5 accent-bo-brand" />
         </th>
         {[{ key: 'name', label: 'Name' }, ...cols].map((c) => (
           <th key={c.key} className="p-3 font-semibold" aria-sort={!groupBy && sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
             {groupBy ? c.label : (
               <button type="button" onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : 1 }))}
-                className="-mx-1 inline-flex min-h-10 items-center gap-1 rounded px-1 whitespace-nowrap hover:text-on-surface">
+                className="-mx-1 inline-flex min-h-11 items-center gap-1 rounded-bo-sm px-1 whitespace-nowrap hover:text-bo-ink">
                 {c.label}
                 <Icon name={sort.key !== c.key ? 'unfold_more' : sort.dir === 1 ? 'arrow_upward' : 'arrow_downward'} size={16} />
               </button>
@@ -130,11 +130,11 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-4">
-        <label className="flex flex-col gap-1 text-label-lg font-semibold expanded:col-span-2">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold expanded:col-span-2">
           Search
           <input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Name, email, phone, fellowship…" autoComplete="off" className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Show
           <select value={status} onChange={(e) => reset(() => setStatus(e.target.value as typeof status))} className={field}>
             <option value="all">Current and past</option>
@@ -143,7 +143,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
           </select>
         </label>
         {o.rule.usesSession && (
-          <label className="flex flex-col gap-1 text-label-lg font-semibold">
+          <label className="flex flex-col gap-1 text-bo-nav font-semibold">
             Session
             <select value={session} onChange={(e) => reset(() => setSession(e.target.value))} className={field}>
               <option value="">Any session</option>
@@ -153,7 +153,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
           </label>
         )}
         {seats.length > 0 && (
-          <label className="flex flex-col gap-1 text-label-lg font-semibold">
+          <label className="flex flex-col gap-1 text-bo-nav font-semibold">
             {o.slug === 'household-executives' ? 'Office' : 'Unit'}
             <select value={seat} onChange={(e) => reset(() => setSeat(e.target.value))} className={field}>
               <option value="">{o.slug === 'household-executives' ? 'Any office' : 'Any unit'}</option>
@@ -162,7 +162,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
           </label>
         )}
         {o.rule.usesFellowship && (
-          <label className="flex flex-col gap-1 text-label-lg font-semibold">
+          <label className="flex flex-col gap-1 text-bo-nav font-semibold">
             Fellowship
             <select value={fellowship} onChange={(e) => reset(() => setFellowship(e.target.value))} className={field}>
               <option value="">Any fellowship</option>
@@ -172,7 +172,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
           </label>
         )}
         {o.rule.usesPosition && positions.length > 0 && (
-          <label className="flex flex-col gap-1 text-label-lg font-semibold">
+          <label className="flex flex-col gap-1 text-bo-nav font-semibold">
             Position
             <select value={position} onChange={(e) => reset(() => setPosition(e.target.value))} className={field}>
               <option value="">Any position</option>
@@ -182,48 +182,48 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-body-md" aria-live="polite">
-        <label className="flex min-h-10 items-center gap-2 medium:hidden">
-          <input type="checkbox" checked={pageTicked} onChange={() => select(shown.map((m) => m.id), !pageTicked)} className="size-5 accent-primary" /> Select this page
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-bo-body" aria-live="polite">
+        <label className="flex min-h-11 items-center gap-2 medium:hidden">
+          <input type="checkbox" checked={pageTicked} onChange={() => select(shown.map((m) => m.id), !pageTicked)} className="size-5 accent-bo-brand" /> Select this page
         </label>
-        <span className="text-on-surface-variant">
+        <span className="text-bo-ink-muted">
           {rows.length === members.length ? `${members.length} ${members.length === 1 ? 'entry' : 'entries'}` : `${rows.length} of ${members.length} match`}
           {filtered && (
             <button type="button" onClick={() => reset(() => { setQ(''); setStatus('all'); setSession(''); setFellowship(''); setSeat(''); setPosition(''); })}
-              className="state-layer ml-2 inline-flex min-h-10 items-center rounded-full px-2 font-semibold text-primary">Clear filters</button>
+              className="state-layer ml-2 inline-flex min-h-11 items-center rounded-bo-pill px-2 font-semibold text-bo-brand-strong">Clear filters</button>
           )}
         </span>
       </div>
       {pageTicked && rows.length > shown.length && (
-        <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-primary-container px-4 py-2 text-body-md text-on-primary-container">
+        <p className="flex flex-wrap items-center gap-x-2 rounded-bo-md bg-bo-brand-tint px-4 py-2 text-bo-body text-bo-ink">
           {allTicked ? <>All {rows.length} {filtered ? 'people who match' : 'people in this list'} are selected.</> : <>All {shown.length} on this page are selected.</>}
-          <button type="button" onClick={() => select(rows.map((m) => m.id), !allTicked)} className="state-layer inline-flex min-h-10 items-center rounded-full px-2 font-semibold underline underline-offset-2">
+          <button type="button" onClick={() => select(rows.map((m) => m.id), !allTicked)} className="state-layer inline-flex min-h-11 items-center rounded-bo-pill px-2 font-semibold underline underline-offset-2">
             {allTicked ? 'Clear the selection' : `Select all ${rows.length} ${filtered ? 'people who match' : 'people in this list'}`}
           </button>
         </p>
       )}
 
       {!rows.length ? (
-        <p className="rounded-xl border border-dashed border-outline-variant bg-surface p-8 text-center text-body-lg text-on-surface-variant">
+        <p className="rounded-bo-md border border-dashed border-bo-line bg-bo-surface p-8 text-center text-bo-body text-bo-ink-muted">
           {members.length ? 'Nobody matches. Clear the search or filters.' : 'Nobody on this list yet. Use “Add person” or “Import spreadsheet”.'}
         </p>
       ) : (
         <>
           {/* Phones: one card per entry. */}
-          <ul className="flex flex-col rounded-xl border border-outline-variant bg-surface px-3 medium:hidden">
+          <ul className="flex flex-col rounded-bo-md border border-bo-line bg-bo-surface px-3 medium:hidden">
             {shown.map((m, i) => (
               <Fragment key={m.id}>
-                {groupStarts(i) && <li className="-mx-3 bg-surface-container px-3 py-2 text-title-sm font-semibold first:rounded-t-xl">{groupOf(groupBy, m)} <span className="font-normal text-on-surface-variant">({groupCount(m)})</span></li>}
-                <li className="flex gap-3 border-b border-outline-variant py-3 last:border-0">
+                {groupStarts(i) && <li className="-mx-3 bg-bo-surface-muted px-3 py-2 text-bo-body-strong font-semibold first:rounded-t-bo-md">{groupOf(groupBy, m)} <span className="font-normal text-bo-ink-muted">({groupCount(m)})</span></li>}
+                <li className="flex gap-3 border-b border-bo-line py-3 last:border-0">
                   <Tick m={m} className="mt-1" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 text-body-md">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 text-bo-body">
                     <PersonLink m={m} />
                     {cols.filter((c) => !['email', 'phone', 'birthday', 'status'].includes(c.key)).map((c) => (
-                      <span key={c.key} className="text-on-surface-variant"><span className="sr-only">{c.label}: </span>{c.show(m)}</span>
+                      <span key={c.key} className="text-bo-ink-muted"><span className="sr-only">{c.label}: </span>{c.show(m)}</span>
                     ))}
-                    {m.email && <span className="break-all text-on-surface-variant">{m.email}</span>}
-                    {m.phone && <span className="text-on-surface-variant">{m.phone}</span>}
-                    {m.birthday && <span className="flex items-center gap-1 text-on-surface-variant"><Icon name="cake" size={16} /> {m.birthday}</span>}
+                    {m.email && <span className="break-all text-bo-ink-muted">{m.email}</span>}
+                    {m.phone && <span className="text-bo-ink-muted">{m.phone}</span>}
+                    {m.birthday && <span className="flex items-center gap-1 text-bo-ink-muted"><Icon name="cake" size={16} /> {m.birthday}</span>}
                     <Status m={m} />
                   </div>
                   <ChangeButton m={m} />
@@ -232,20 +232,20 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-outline-variant bg-surface medium:block">
-            <table className="w-full min-w-[52rem] text-left text-body-md">
+          <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface shadow-bo-card medium:block">
+            <table className="w-full min-w-[52rem] text-left text-bo-body">
               {head}
               <tbody>
                 {shown.map((m, i) => (
                   <Fragment key={m.id}>
                     {groupStarts(i) && (
-                      <tr className="border-b border-outline-variant bg-surface-container">
-                        <th colSpan={cols.length + 3} scope="colgroup" className="px-3 py-2 text-left text-title-sm font-semibold">
-                          {groupOf(groupBy, m)} <span className="font-normal text-on-surface-variant">({groupCount(m)})</span>
+                      <tr className="border-b border-bo-line bg-bo-surface-muted">
+                        <th colSpan={cols.length + 3} scope="colgroup" className="px-3 py-2 text-left text-bo-body-strong font-semibold">
+                          {groupOf(groupBy, m)} <span className="font-normal text-bo-ink-muted">({groupCount(m)})</span>
                         </th>
                       </tr>
                     )}
-                    <tr className={cn('border-b border-outline-variant align-top last:border-0', selected.has(m.id) && 'bg-primary-container/40')}>
+                    <tr className={cn('border-b border-bo-line align-top last:border-0', selected.has(m.id) && 'bg-bo-brand-tint/40')}>
                       <td className="p-3"><Tick m={m} /></td>
                       <td className="min-w-40 p-3"><PersonLink m={m} /></td>
                       {cols.map((c) => <td key={c.key} className={cn('p-3', c.wrap === false && 'whitespace-nowrap')}>{c.show(m)}</td>)}
@@ -258,14 +258,14 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
           </div>
 
           {pages > 1 && (
-            <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-body-md">
+            <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-bo-body">
               <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}
-                className="state-layer inline-flex h-10 items-center gap-1 rounded-full border border-outline-variant px-4 font-semibold disabled:opacity-40">
+                className="state-layer inline-flex h-11 items-center gap-1 rounded-bo-pill border border-bo-line px-4 font-semibold disabled:opacity-40">
                 <Icon name="chevron_left" size={20} /> Previous
               </button>
               <span className="tabular-nums">{at * PAGE + 1}–{Math.min(rows.length, at * PAGE + PAGE)} of {rows.length}</span>
               <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}
-                className="state-layer inline-flex h-10 items-center gap-1 rounded-full border border-outline-variant px-4 font-semibold disabled:opacity-40">
+                className="state-layer inline-flex h-11 items-center gap-1 rounded-bo-pill border border-bo-line px-4 font-semibold disabled:opacity-40">
                 Next <Icon name="chevron_right" size={20} />
               </button>
             </nav>

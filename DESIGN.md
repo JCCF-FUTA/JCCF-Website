@@ -8,6 +8,8 @@
 - **Design basis:** [Material Design 3](https://m3.material.io) *principles and tokens* (colour roles, type scale, shape scale, 4dp grid, window size classes, state layers, motion easing/duration, accessibility). We do **not** use Material component libraries; components are custom, styled to the references below.
 - **Visual references (style only — never copy their words, photos, logos or layouts 1:1):** Celebration Church International (joincci.org) for mood: dark stages, condensed caps, red accents, pill buttons. Aeline / Uixshuvo / Visa Travels concepts for the light sections: rounded 24px cards, airy spacing, stat tiles, filter bar on hero, image cards with chips.
 
+> **Back office:** anything under `app/backoffice` or `components/backoffice` follows [DESIGN-BACKOFFICE.md](DESIGN-BACKOFFICE.md) instead of the public tokens. Read it before changing the back office.
+
 ---
 
 ## 0. Decisions at a glance

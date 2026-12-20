@@ -42,7 +42,7 @@ export default async function SettingsDocPage({ params, searchParams }: { params
             The form below shows the draft, not what’s on the website. Publish it, or throw it away.
             <form action={discardDraft}>
               <input type="hidden" name="key" value={key} />
-              <button className="inline-flex min-h-10 items-center font-semibold underline">Discard the draft</button>
+              <button className="inline-flex min-h-11 items-center font-semibold underline">Discard the draft</button>
             </form>
           </span>
         </Notice>

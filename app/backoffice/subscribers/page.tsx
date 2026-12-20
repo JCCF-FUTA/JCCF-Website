@@ -17,7 +17,7 @@ type Search = { q?: string; status?: string; list?: string; source?: string; pag
 const PAGE = 100;
 const STATUSES = { active: 'Active', unsubscribed: 'Unsubscribed', bounced: 'Bounced', complained: 'Marked as spam' } as const;
 const tone = (s: string) => (s === 'active' ? 'ok' : s === 'unsubscribed' ? 'off' : 'warn') as 'ok' | 'off' | 'warn';
-const field = 'h-10 rounded-lg border border-outline bg-surface px-3 text-body-md text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px]';
+const field = 'h-11 min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 text-bo-body text-bo-ink';
 
 export default async function SubscribersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { sb } = await requireExecutive();
@@ -109,11 +109,11 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
       )}
 
       <form method="get" className="flex flex-wrap items-end gap-3" role="search" aria-label="Filter subscribers">
-        <label className="flex min-w-56 flex-1 flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex min-w-56 flex-1 flex-col gap-1 text-bo-nav font-semibold">
           Search
           <input name="q" defaultValue={q} placeholder="Email or name" className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Who
           <select name="list" defaultValue={list === 'newsletter' ? '' : list} className={field}>
             <option value="">On the newsletter</option>
@@ -121,14 +121,14 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
             <option value="all">Everyone</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Status
           <select name="status" defaultValue={status} className={field}>
             <option value="">Any</option>
             {Object.entries(STATUSES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Joined from
           <select name="source" defaultValue={source} className={field}>
             <option value="">Anywhere</option>
@@ -147,12 +147,12 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
 
       {deletedView ? (
         !rows.length ? <Empty>{softDeleteReady ? 'Nobody deleted in the last 30 days.' : 'Recently deleted needs migration 0019_soft_delete_admins_handover.sql.'}</Empty> : (
-          <ul className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface">
+          <ul className="flex flex-col divide-y divide-bo-line rounded-bo-md border border-bo-line bg-bo-surface">
             {rows.map((s) => (
               <li key={s.id} className="flex flex-col gap-2 p-4 medium:flex-row medium:items-center medium:gap-4">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="font-semibold break-all">{s.email}</span>
-                  <span className="text-body-sm text-on-surface-variant">Deleted {when(s.deleted_at!)}{s.deleted_by ? ` by ${s.deleted_by}` : ''} · restore until {restoreUntil(s.deleted_at!)}{s.status !== 'active' ? ` · still ${STATUSES[s.status as keyof typeof STATUSES]?.toLowerCase() ?? s.status}, so never emailed` : ''}</span>
+                  <span className="text-bo-small text-bo-ink-muted">Deleted {when(s.deleted_at!)}{s.deleted_by ? ` by ${s.deleted_by}` : ''} · restore until {restoreUntil(s.deleted_at!)}{s.status !== 'active' ? ` · still ${STATUSES[s.status as keyof typeof STATUSES]?.toLowerCase() ?? s.status}, so never emailed` : ''}</span>
                 </div>
                 <form action={restoreSubscriber.bind(null, s.id)}><AdminButton icon="restore_from_trash" variant="outlined">Restore</AdminButton></form>
               </li>
@@ -163,16 +163,16 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
         <Empty>{filtered ? 'Nobody matches these filters.' : 'No subscribers yet.'}</Empty>
       ) : (
         <div>
-          <p className="mb-2 text-body-sm text-on-surface-variant" aria-live="polite">
+          <p className="mb-2 text-bo-small text-bo-ink-muted" aria-live="polite">
             {total} {filtered ? 'match' : 'on the newsletter'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}
           </p>
           {/* Phones: one card per person. */}
           <ul className="flex flex-col gap-3 min-[40rem]:hidden">
             {rows.map((s) => (
-              <li key={s.id} className="flex items-start gap-2 rounded-xl border border-outline-variant bg-surface p-4">
+              <li key={s.id} className="flex items-start gap-2 rounded-bo-md border border-bo-line bg-bo-surface p-4">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <Link href={`/backoffice/subscribers/${s.id}`} className="font-semibold break-all text-primary">{s.email}</Link>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-on-surface-variant">
+                  <Link href={`/backoffice/subscribers/${s.id}`} className="font-semibold break-all text-bo-brand-strong">{s.email}</Link>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-bo-small text-bo-ink-muted">
                     <StatusPill tone={tone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusPill>
                     <span>{sourceLabel(s.source)}</span>
                     {!s.on_newsletter && <span>Not on the newsletter</span>}
@@ -182,23 +182,23 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-xl border border-outline-variant bg-surface min-[40rem]:block">
-            <table className="w-full text-left text-body-md">
-              <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant">
+          <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface shadow-bo-card min-[40rem]:block">
+            <table className="w-full text-left text-bo-body">
+              <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
+                <tr>
                   {['Email', 'Status', 'Joined from', 'Joined', ''].map((h, i) => <th key={i} className="p-3 font-semibold">{h || <span className="sr-only">Actions</span>}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((s) => (
-                  <tr key={s.id} className="border-b border-outline-variant last:border-0">
+                  <tr key={s.id} className="border-b border-bo-line last:border-0">
                     <td className="p-3">
-                      <Link href={`/backoffice/subscribers/${s.id}`} className="break-all font-semibold text-primary">{s.email}</Link>
-                      {(s.first_name || s.name) && <span className="block text-body-sm text-on-surface-variant">{s.first_name ? <>Greeted as <span className="font-semibold text-on-surface">{s.first_name}</span>{s.name ? ` · ${s.name}` : ''}</> : s.name}</span>}
+                      <Link href={`/backoffice/subscribers/${s.id}`} className="break-all font-semibold text-bo-brand-strong">{s.email}</Link>
+                      {(s.first_name || s.name) && <span className="block text-bo-small text-bo-ink-muted">{s.first_name ? <>Greeted as <span className="font-semibold text-bo-ink">{s.first_name}</span>{s.name ? ` · ${s.name}` : ''}</> : s.name}</span>}
                     </td>
                     <td className="p-3">
                       <StatusPill tone={tone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusPill>
-                      {!s.on_newsletter && <span className="block pt-1 text-body-sm text-on-surface-variant">Not on the newsletter</span>}
+                      {!s.on_newsletter && <span className="block pt-1 text-bo-small text-bo-ink-muted">Not on the newsletter</span>}
                     </td>
                     <td className="p-3">{sourceLabel(s.source)}</td>
                     <td className="p-3 whitespace-nowrap">{when(s.created_at)}</td>
@@ -218,15 +218,15 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
       )}
 
       <Panel title="Email lists">
-        <p className="mb-4 text-body-md text-on-surface-variant">
+        <p className="mb-4 text-bo-body text-bo-ink-muted">
           {listCount ? `${listCount} list${listCount === 1 ? '' : 's'} for letters to smaller groups. ` : 'Groups for letters to smaller groups, such as unit coordinators. '}
           People on a list don’t get the newsletter unless they’re subscribed too.
         </p>
         <AdminButton href="/backoffice/lists" icon="list_alt" variant="outlined">{listCount ? 'Open email lists' : 'Make a list'}</AdminButton>
       </Panel>
 
-      <p className="text-body-sm text-on-surface-variant">
-        Unsubscribed, bounced and spam-marked addresses are kept so they are never emailed again. <Link href="/backoffice/newsletters" className="font-semibold text-primary">Write a newsletter</Link>
+      <p className="text-bo-small text-bo-ink-muted">
+        Unsubscribed, bounced and spam-marked addresses are kept so they are never emailed again. <Link href="/backoffice/newsletters" className="font-semibold text-bo-brand-strong">Write a newsletter</Link>
       </p>
     </div>
   );

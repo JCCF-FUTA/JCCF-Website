@@ -27,12 +27,12 @@ export default async function FellowshipsAdminPage({ searchParams }: { searchPar
         actions={!needsImport && <AdminButton href="/backoffice/fellowships/new" icon="add">Add fellowship</AdminButton>}
       />
 
-      {saved && <p role="status" className="mb-6 flex items-center gap-2 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Saved {saved}. It’s live on the website.</p>}
-      {imported && <p role="status" className="mb-6 flex items-center gap-2 rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Copied {imported} fellowships into Sanity. You can edit them here now.</p>}
+      {saved && <p role="status" className="mb-6 flex items-center gap-2 rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Saved {saved}. It’s live on the website.</p>}
+      {imported && <p role="status" className="mb-6 flex items-center gap-2 rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Copied {imported} fellowships into Sanity. You can edit them here now.</p>}
       {needsImport && (
-        <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
-          <h2 className="text-title-md font-semibold">One step before you can edit</h2>
-          <p className="max-w-[70ch] text-body-md text-on-surface-variant">
+        <section className="mb-6 flex flex-col gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
+          <h2 className="text-bo-title font-semibold">One step before you can edit</h2>
+          <p className="max-w-[70ch] text-bo-body text-bo-ink-muted">
             Sanity is connected but has no fellowships yet, so the website is still showing <code>content/fellowships.csv</code>.
             Copy that list into Sanity once, with the logos and photos, and every fellowship becomes editable here.
             Meeting times that haven’t been confirmed are left out, so those fellowships will show “times not confirmed yet” until you add them.
@@ -52,13 +52,13 @@ export default async function FellowshipsAdminPage({ searchParams }: { searchPar
       )}
 
       {!list.length ? <Empty>No fellowships yet. Add the first one.</Empty> : (
-        <ul className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-2xl border border-outline-variant bg-surface">
+        <ul className="flex flex-col divide-y divide-bo-line overflow-hidden rounded-bo-xl border border-bo-line bg-bo-surface">
           {list.map((f) => {
             const missing = gaps(f);
             return (
               <li key={f._id || f.slug} className="flex flex-col gap-3 p-4 medium:flex-row medium:items-center medium:gap-4">
                 <div className="flex min-w-0 flex-1 items-center gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full border border-outline-variant bg-white text-label-md font-bold text-on-surface-variant">
+                  <span data-bo="" data-theme="light" className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-bo-pill border border-bo-line bg-bo-surface text-bo-caption font-bold text-bo-ink-muted">
                     {f.logoUrl
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={f.logoUrl} alt="" className="size-full object-contain p-0.5" />
@@ -70,8 +70,8 @@ export default async function FellowshipsAdminPage({ searchParams }: { searchPar
                       {f.status === 'inactive' && <StatusPill tone="off">Hidden</StatusPill>}
                       {f.type === 'group' && <StatusPill tone="neutral">Group</StatusPill>}
                     </p>
-                    {f.shortName && <p className="truncate text-body-md text-on-surface-variant">{f.name}</p>}
-                    {missing.length > 0 && <p className="mt-1 text-body-sm text-on-tertiary-container">Missing: {missing.join(', ')}</p>}
+                    {f.shortName && <p className="truncate text-bo-body text-bo-ink-muted">{f.name}</p>}
+                    {missing.length > 0 && <p className="mt-1 text-bo-small text-bo-warning">Missing: {missing.join(', ')}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-2">

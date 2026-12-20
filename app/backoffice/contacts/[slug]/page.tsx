@@ -45,11 +45,11 @@ export default async function ContactListPage({ params, searchParams }: { params
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="text-headline-sm font-semibold">{list.name}</h1>
-        <p className="text-body-md text-on-surface-variant">
+        <h1 className="text-bo-title-lg font-semibold">{list.name}</h1>
+        <p className="text-bo-body text-bo-ink-muted">
           {current} current · {total} in total{rule.usesSession && now ? ` · Current session ${now.label}` : ''}
         </p>
-        {ABOUT[slug] && <p className="max-w-[70ch] text-body-md text-on-surface-variant">{ABOUT[slug]}</p>}
+        {ABOUT[slug] && <p className="max-w-[70ch] text-bo-body text-bo-ink-muted">{ABOUT[slug]}</p>}
       </div>
       {rule.photos && !o.photos && <Notice>Photos can be added once Cloudinary is set up (SETUP.md, Cloudinary).</Notice>}
       <ListScreen o={o} members={members} view={view} />

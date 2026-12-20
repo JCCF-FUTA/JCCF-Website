@@ -69,27 +69,27 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <PageTitle title="Change history" intro="Every change to the contact lists, newest first, with the executive who made it. When someone is deleted for good, their name, email and phone here become “Deleted person”." />
       {problem && <Notice tone="warn" title="The history couldn’t be loaded">{problem}. Run migration 0009 in Supabase (SETUP.md §4).</Notice>}
 
-      <form method="get" className="grid gap-3 rounded-2xl border border-outline-variant bg-surface p-4 medium:grid-cols-2 expanded:grid-cols-5 expanded:items-end">
+      <form method="get" className="grid gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:grid-cols-2 expanded:grid-cols-5 expanded:items-end">
         {person && <input type="hidden" name="person" value={person} />}
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           List
           <select name="list" defaultValue={list} className={field}>
             <option value="">Every list</option>
             {lists.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Executive
           <select name="actor" defaultValue={actor} className={field}>
             <option value="">Anyone</option>
             {actors.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           From
           <input type="date" name="from" defaultValue={from} className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-label-lg font-semibold">
+        <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           To
           <input type="date" name="to" defaultValue={to} className={field} />
         </label>
@@ -100,13 +100,13 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       </form>
 
       {person && (
-        <p className="flex flex-wrap items-center gap-2 text-body-md">
+        <p className="flex flex-wrap items-center gap-2 text-bo-body">
           Only changes about <strong>{personName}</strong>
-          <Link href={link({ person: '' })} className="state-layer inline-flex min-h-10 items-center rounded-full px-2 font-semibold text-primary">Show everyone</Link>
-          {personName && !personName.startsWith('a person') && <Link href={`/backoffice/contacts/person/${person}`} className="font-semibold text-primary">Open their page</Link>}
+          <Link href={link({ person: '' })} className="state-layer inline-flex min-h-11 items-center rounded-bo-pill px-2 font-semibold text-bo-brand-strong">Show everyone</Link>
+          {personName && !personName.startsWith('a person') && <Link href={`/backoffice/contacts/person/${person}`} className="font-semibold text-bo-brand-strong">Open their page</Link>}
         </p>
       )}
-      <p className="text-body-md text-on-surface-variant">{total} {total === 1 ? 'change' : 'changes'}{pages > 1 ? `, page ${page + 1} of ${pages}` : ''}</p>
+      <p className="text-bo-body text-bo-ink-muted">{total} {total === 1 ? 'change' : 'changes'}{pages > 1 ? `, page ${page + 1} of ${pages}` : ''}</p>
 
       <HistoryList rows={rows} lists={lists} />
 

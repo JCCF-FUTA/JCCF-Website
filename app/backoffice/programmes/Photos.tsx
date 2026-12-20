@@ -86,31 +86,31 @@ export function Photos({ programmeId, initial }: { programmeId: string; initial:
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); } }}
-        className={cn('flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center', over ? 'border-primary bg-primary-container/40' : 'border-outline-variant')}
+        className={cn('flex flex-col items-center gap-3 rounded-bo-xl border-2 border-dashed p-6 text-center', over ? 'border-bo-ink bg-bo-brand-tint/40' : 'border-bo-line')}
       >
-        <Icon name="photo_library" size={32} className="text-on-surface-variant" />
-        <p className="text-body-md">Drop photos here, or</p>
+        <Icon name="photo_library" size={32} className="text-bo-ink-muted" />
+        <p className="text-bo-body">Drop photos here, or</p>
         <input ref={input} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { if (e.target.files) upload(e.target.files); e.target.value = ''; }} />
         <AdminButton type="button" variant="outlined" icon="upload" onClick={() => input.current?.click()} disabled={!!busy}>Choose photos</AdminButton>
-        <p className="text-body-sm text-on-surface-variant">Each is shrunk to at most 2000 pixels before it’s sent.</p>
+        <p className="text-bo-small text-bo-ink-muted">Each is shrunk to at most 2000 pixels before it’s sent.</p>
       </div>
-      {busy && <p role="status" className="text-body-md text-on-surface-variant">{busy}</p>}
+      {busy && <p role="status" className="text-bo-body text-bo-ink-muted">{busy}</p>}
       {msg && <Notice tone={msg.tone === 'error' ? 'error' : 'info'}>{msg.text}</Notice>}
       {photos.length > 0 && (
         <ul className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-3">
           {photos.map((p, i) => (
             <li key={p._key} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (drag !== null) move(drag, i); setDrag(null); }}
-              className={cn('flex flex-col gap-2 rounded-xl border bg-surface p-2', p.cover ? 'border-primary' : 'border-outline-variant')}>
+              className={cn('flex flex-col gap-2 rounded-bo-md border bg-bo-surface p-2', p.cover ? 'border-bo-ink' : 'border-bo-line')}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url.replace('/image/upload/', '/image/upload/c_fill,w_480,h_320,f_auto,q_auto/')} alt={p.caption || ''} className="aspect-[3/2] w-full rounded-lg object-cover" loading="lazy" />
+              <img src={p.url.replace('/image/upload/', '/image/upload/c_fill,w_480,h_320,f_auto,q_auto/')} alt={p.caption || ''} className="aspect-[3/2] w-full rounded-bo-sm object-cover" loading="lazy" />
               <input value={p.caption ?? ''} onChange={(e) => change(photos.map((x) => (x._key === p._key ? { ...x, caption: e.target.value } : x)))} maxLength={200} placeholder="Caption (optional)" aria-label={`Caption for photo ${i + 1}`} className={fieldClass} />
               <div className="flex flex-wrap items-center gap-1">
-                <label className="mr-auto flex min-h-10 items-center gap-2 text-body-sm">
-                  <input type="radio" name="cover" checked={!!p.cover} onChange={() => change(photos.map((x) => ({ ...x, cover: x._key === p._key })))} className="size-5 accent-primary" /> Cover
+                <label className="mr-auto flex min-h-11 items-center gap-2 text-bo-small">
+                  <input type="radio" name="cover" checked={!!p.cover} onChange={() => change(photos.map((x) => ({ ...x, cover: x._key === p._key })))} className="size-5 accent-bo-brand" /> Cover
                 </label>
-                <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move earlier" className="state-layer inline-flex size-10 items-center justify-center rounded-full disabled:opacity-40"><Icon name="arrow_back" size={20} /></button>
-                <button type="button" onClick={() => move(i, i + 1)} disabled={i === photos.length - 1} aria-label="Move later" className="state-layer inline-flex size-10 items-center justify-center rounded-full disabled:opacity-40"><Icon name="arrow_forward" size={20} /></button>
-                <button type="button" onClick={() => { if (confirm('Take this photo off the programme’s page?')) change(photos.filter((x) => x._key !== p._key)); }} aria-label="Take off the page" className="state-layer inline-flex size-10 items-center justify-center rounded-full text-error"><Icon name="delete" size={20} /></button>
+                <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move earlier" className="state-layer inline-flex size-11 items-center justify-center rounded-bo-pill disabled:opacity-40"><Icon name="arrow_back" size={20} /></button>
+                <button type="button" onClick={() => move(i, i + 1)} disabled={i === photos.length - 1} aria-label="Move later" className="state-layer inline-flex size-11 items-center justify-center rounded-bo-pill disabled:opacity-40"><Icon name="arrow_forward" size={20} /></button>
+                <button type="button" onClick={() => { if (confirm('Take this photo off the programme’s page?')) change(photos.filter((x) => x._key !== p._key)); }} aria-label="Take off the page" className="state-layer inline-flex size-11 items-center justify-center rounded-bo-pill text-bo-danger"><Icon name="delete" size={20} /></button>
               </div>
             </li>
           ))}

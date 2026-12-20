@@ -24,7 +24,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       {error && <Notice tone="warn" title="History isn’t set up yet">Run <code>supabase/migrations/0017_content_versions.sql</code> in the Supabase SQL editor. ({error})</Notice>}
       <Panel title="Publishes">
         {list.length === 0 ? <Empty>Nothing has been published from here yet.</Empty> : (
-          <ul className="flex flex-col divide-y divide-outline-variant">
+          <ul className="flex flex-col divide-y divide-bo-line">
             {list.map((v) => {
               const deleted = v.after === null && v.before !== null;
               const isUndo = v.label.endsWith(' (undo)');
@@ -33,14 +33,14 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 <li key={v.id} className="flex flex-col gap-2 py-3 medium:flex-row medium:items-center medium:gap-4">
                   <div className="flex flex-1 flex-col gap-0.5">
                     <span className="font-semibold">{isUndo ? `Undid a change to ${v.label.slice(0, -7)}` : `${deleted ? 'Deleted' : 'Published'} ${v.label}`}</span>
-                    <span className="text-body-sm text-on-surface-variant">{when(v.created_at)} · {v.actor}</span>
+                    <span className="text-bo-small text-bo-ink-muted">{when(v.created_at)} · {v.actor}</span>
                   </div>
                   {v.undone_at ? (
                     isUndo ? null : <StatusPill tone="off">Undone{v.undone_by ? ` by ${v.undone_by}` : ''}</StatusPill>
                   ) : undo ? (
                     <form action={undoVersion}>
                       <input type="hidden" name="id" value={v.id} />
-                      <ConfirmButton question={deleted ? `Bring back ${v.label}?` : `Put ${v.label} back as it was before this publish?`} icon={deleted ? 'unarchive' : 'undo'} className="border border-outline-variant">
+                      <ConfirmButton question={deleted ? `Bring back ${v.label}?` : `Put ${v.label} back as it was before this publish?`} icon={deleted ? 'unarchive' : 'undo'} variant="secondary">
                         {deleted ? 'Bring it back' : 'Undo this publish'}
                       </ConfirmButton>
                     </form>

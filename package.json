@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "lint": "node scripts/check-backoffice-tokens.mjs && tsc --noEmit",
     "theme": "node generate-theme.mjs",
     "icons": "node scripts/build-icons.mjs",
     "photos": "node scripts/build-photos.mjs",

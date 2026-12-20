@@ -2,6 +2,8 @@
 
 > Paste this at the top of any Claude Code design task, or save it in the repo and say: **"Follow ANTI-SLOP.md and DESIGN.md."** Part A works on any project. Part B adds the JCCF FUTA rules.
 
+> **Back office:** anything under `app/backoffice` or `components/backoffice` follows [DESIGN-BACKOFFICE.md](DESIGN-BACKOFFICE.md) instead of the public tokens. Read it before changing the back office.
+
 ---
 
 ## PART A: The general prompt

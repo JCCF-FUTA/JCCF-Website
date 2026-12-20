@@ -45,8 +45,8 @@ export default async function ContentListPage({ params, searchParams }: { params
         intro={data ? `${all.length} on the site. ${spec.intro}` : spec.intro}
         actions={data && <AdminButton href={`${adminHref(spec)}/new`} icon="add">Add {spec.label.toLowerCase()}</AdminButton>}
       />
-      {saved && <p role="status" className="rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Saved “{saved}”. It shows on the website within a minute.</p>}
-      {deleted && <p role="status" className="rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">Deleted.</p>}
+      {saved && <p role="status" className="rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Saved “{saved}”. It shows on the website within a minute.</p>}
+      {deleted && <p role="status" className="rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">Deleted.</p>}
       {error && <Notice tone="warn">{error}</Notice>}
       {!data && (
         <Notice tone="warn" title="Read-only for now">
@@ -60,7 +60,7 @@ export default async function ContentListPage({ params, searchParams }: { params
           Copy the built-in ones first so none disappear, then edit them.
           <form action={copySampleContent} className="mt-3">
             <input type="hidden" name="key" value={type} />
-            <ConfirmButton icon="content_copy" question={`Copy the ${spec.plural.toLowerCase()} the site shows now into Sanity? Takes up to a minute with pictures.`} className="bg-primary px-4 text-on-primary">
+            <ConfirmButton icon="content_copy" question={`Copy the ${spec.plural.toLowerCase()} the site shows now into Sanity? Takes up to a minute with pictures.`} variant="primary">
               Copy what the site shows now
             </ConfirmButton>
           </form>
@@ -78,7 +78,7 @@ export default async function ContentListPage({ params, searchParams }: { params
       )}
 
       {data && (!list.length ? <Empty>{needle ? `Nothing matches “${q}”.` : `No ${spec.plural.toLowerCase()} yet. Add the first one.`}</Empty> : (
-        <ul className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-2xl border border-outline-variant bg-surface">
+        <ul className="flex flex-col divide-y divide-bo-line overflow-hidden rounded-bo-xl border border-bo-line bg-bo-surface">
           {list.map((d) => {
             const thumb = thumbOf(d);
             const site = spec.site?.(d);
@@ -87,11 +87,11 @@ export default async function ContentListPage({ params, searchParams }: { params
               <li key={d._id} className="flex flex-col gap-3 p-4 medium:flex-row medium:items-center medium:gap-4">
                 {thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`${thumb}?w=192&h=144&fit=crop&auto=format`} alt="" width={96} height={72} loading="lazy" className="hidden aspect-[4/3] w-24 shrink-0 rounded-lg object-cover medium:block" />
-                ) : <span aria-hidden="true" className="hidden aspect-[4/3] w-24 shrink-0 rounded-lg bg-surface-container medium:block" />}
+                  <img src={`${thumb}?w=192&h=144&fit=crop&auto=format`} alt="" width={96} height={72} loading="lazy" className="hidden aspect-[4/3] w-24 shrink-0 rounded-bo-sm object-cover medium:block" />
+                ) : <span aria-hidden="true" className="hidden aspect-[4/3] w-24 shrink-0 rounded-bo-sm bg-bo-surface-muted medium:block" />}
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{String(d[spec.titleField] ?? 'Untitled')}</p>
-                  {spec.subtitle && <p className="line-clamp-1 text-body-md text-on-surface-variant">{spec.subtitle(d)}</p>}
+                  {spec.subtitle && <p className="line-clamp-1 text-bo-body text-bo-ink-muted">{spec.subtitle(d)}</p>}
                   <p className="mt-1 flex flex-wrap gap-2">
                     {category && type === 'blog' && <StatusPill tone="neutral">{CATEGORIES[category]?.label}</StatusPill>}
                     {type === 'programmes' && typeof d.start === 'string' && (isPast({ start: d.start, end: d.end as string | undefined }, now)
@@ -105,7 +105,7 @@ export default async function ContentListPage({ params, searchParams }: { params
                   {type === 'blog' && (
                     <form action={turnIntoNewsletter}>
                       <input type="hidden" name="_id" value={d._id} />
-                      <ConfirmButton icon="forward_to_inbox" question={`Make a newsletter draft from “${String(d.title)}”? Nothing is sent: you edit and test it first.`} className="border border-outline-variant bg-surface px-4 text-on-surface">
+                      <ConfirmButton icon="forward_to_inbox" question={`Make a newsletter draft from “${String(d.title)}”? Nothing is sent: you edit and test it first.`} variant="secondary">
                         Turn into newsletter
                       </ConfirmButton>
                     </form>

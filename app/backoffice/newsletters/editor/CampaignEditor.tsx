@@ -13,6 +13,8 @@ import {
 import { hasWords } from '@/lib/newsletter/drafts';
 import { ConfirmButton } from '../../ConfirmButton';
 import { RowMenu } from '../../RowMenu';
+import { Button } from '@/components/backoffice/ui/Button';
+import { Drawer } from '@/components/backoffice/ui/Drawer';
 import { createDraft, deleteDraft, saveDraft } from '../actions';
 import { CopyWhatsApp } from '../CopyWhatsApp';
 import { AttachFiles } from './AttachFiles';
@@ -58,6 +60,8 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
   const [draft, setDraft] = useState<Draft>(initial);
   const [dirty, setDirty] = useState(false);
   const [tested, setTested] = useState(initialTested);
+  // Under 1200px the preview opens in a full-screen sheet instead of the sticky column.
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [save, setSave] = useState<{ state: 'idle' | 'saving' | 'saved' | 'error'; at?: string; error?: string }>({ state: 'idle' });
   const draftRef = useRef(draft);
   const version = useRef(0);
@@ -121,7 +125,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
     extensions: [...extensions, Placeholder.configure({ placeholder: 'Write your message. Start with “Dear Household,”' })],
     content: initial.content.doc,
     immediatelyRender: false,
-    editorProps: { attributes: { class: 'text-on-surface', 'aria-label': 'Message', 'aria-multiline': 'true', role: 'textbox' } },
+    editorProps: { attributes: { class: 'text-bo-ink', 'aria-label': 'Message', 'aria-multiline': 'true', role: 'textbox' } },
     onUpdate: ({ editor: e }) => {
       const doc = JSON.parse(JSON.stringify(e.getJSON())); // plain JSON only, so it can go to server actions
       update((d) => ({ ...d, content: { ...d.content, doc } }));
@@ -137,7 +141,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-headline-sm font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
+          <h1 className="text-bo-title-lg font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {headerExtra}
@@ -145,14 +149,14 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
           <SaveStatus canSave={canSave} saved={!!id} dirty={dirty} save={save} />
           {canSave && (
             <button type="button" onClick={() => doSave(true)} disabled={(!dirty && !!id) || save.state === 'saving'}
-              className="state-layer inline-flex h-12 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold disabled:opacity-50">
+              className="state-layer inline-flex h-12 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-4 text-bo-nav font-semibold disabled:opacity-50">
               <Icon name="drafts" size={20} /> Save draft
             </button>
           )}
           {id && (
             <RowMenu label="More for this draft">
               <form action={deleteDraft.bind(null, id)}>
-                <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" className="text-error">Delete draft</ConfirmButton>
+                <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" variant="danger-text">Delete draft</ConfirmButton>
               </form>
             </RowMenu>
           )}
@@ -165,10 +169,10 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
             <div role="radiogroup" aria-label="Template" className="grid gap-2 medium:grid-cols-3">
               {(Object.keys(TEMPLATES) as Template[]).map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={t === k} onClick={() => update((d) => ({ ...d, template: k }))}
-                  className={cn('state-layer flex flex-col items-start gap-1 rounded-xl border p-3 text-left',
-                    t === k ? 'border-2 border-primary bg-primary-container/40 p-[11px]' : 'border-outline-variant bg-surface')}>
-                  <span className="text-label-lg font-semibold">{TEMPLATES[k].label}</span>
-                  <span className="text-body-sm text-on-surface-variant">{TEMPLATES[k].hint}</span>
+                  className={cn('state-layer flex flex-col items-start gap-1 rounded-bo-md border p-3 text-left',
+                    t === k ? 'border-2 border-bo-ink bg-bo-brand-tint/40 p-[11px]' : 'border-bo-line bg-bo-surface')}>
+                  <span className="text-bo-nav font-semibold">{TEMPLATES[k].label}</span>
+                  <span className="text-bo-small text-bo-ink-muted">{TEMPLATES[k].hint}</span>
                 </button>
               ))}
             </div>
@@ -195,7 +199,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
           {t === 'announcement' && (
             <Section title="The programme" intro="Big and clear: the date is the first thing people see.">
               <button type="button" onClick={() => setFilling(true)}
-                className="state-layer inline-flex h-10 items-center gap-1.5 self-start rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold">
+                className="state-layer inline-flex h-11 items-center gap-1.5 self-start rounded-bo-pill border border-bo-line bg-bo-surface px-4 text-bo-nav font-semibold">
                 <Icon name="event" size={20} /> Fill from a programme
               </button>
               {filling && (
@@ -232,7 +236,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
           )}
 
           <Section title={t === 'announcement' ? 'A few words about it' : 'Message'} intro={`${t === 'letter' ? 'A letter is text only: no photos or cards, so it reads like a real letter. ' : t === 'announcement' ? 'One short paragraph works best. ' : ''}Type [First name] or [Full name] (or use “Name”) to greet each person by name.`}>
-            <div className="nl-editor overflow-hidden rounded-xl border border-outline">
+            <div className="nl-editor overflow-hidden rounded-bo-md border border-bo-line-strong">
               {editor && <Toolbar editor={editor} template={t} canUpload={canUpload} />}
               <EditorContent editor={editor} />
             </div>
@@ -246,7 +250,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
             <Section title="Signed by">
               <div className={cn('grid gap-4', t === 'letter' && 'medium:grid-cols-2')}>
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-label-lg font-semibold">Office</span>
+                  <span className="text-bo-nav font-semibold">Office</span>
                   <select value={draft.signatureOffice ?? 'Household Executive'} onChange={(e) => update((d) => ({ ...d, signatureOffice: e.target.value as Office }))} className={field}>
                     {OFFICES.map((o) => <option key={o} value={o}>{o === 'Household Executive' ? 'The Household Executive' : o}</option>)}
                   </select>
@@ -266,18 +270,28 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
           })}
         </div>
 
-        {renderPreview && <div className="min-w-0 large:sticky large:top-6">{renderPreview(draft)}</div>}
+        {renderPreview && <div className="hidden min-w-0 large:sticky large:top-6 large:block">{renderPreview(draft)}</div>}
+        {renderPreview && (
+          <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex justify-end min-[48rem]:bottom-6 large:hidden">
+            <Button type="button" icon="visibility" onClick={() => setPreviewOpen(true)} className="shadow-bo-pop">Preview</Button>
+          </div>
+        )}
+        {renderPreview && (
+          <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" side="full" className="large:hidden">
+            {previewOpen && renderPreview(draft)}
+          </Drawer>
+        )}
       </div>
     </div>
   );
 }
 
 function SaveStatus({ canSave, saved, dirty, save }: { canSave: boolean; saved: boolean; dirty: boolean; save: { state: string; at?: string; error?: string } }) {
-  if (!canSave) return <span className="text-body-md text-on-surface-variant">Preview: nothing is saved</span>;
-  if (!saved && save.state !== 'saving' && save.state !== 'error') return <span role="status" className="text-body-md text-on-surface-variant">Not saved yet. It saves once you write a subject or message.</span>;
+  if (!canSave) return <span className="text-bo-body text-bo-ink-muted">Preview: nothing is saved</span>;
+  if (!saved && save.state !== 'saving' && save.state !== 'error') return <span role="status" className="text-bo-body text-bo-ink-muted">Not saved yet. It saves once you write a subject or message.</span>;
   const time = save.at ? new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', timeStyle: 'short' }).format(new Date(save.at)) : '';
   return (
-    <span role="status" className={cn('text-body-md', save.state === 'error' ? 'text-error' : 'text-on-surface-variant')}>
+    <span role="status" className={cn('text-bo-body', save.state === 'error' ? 'text-bo-danger' : 'text-bo-ink-muted')}>
       {save.state === 'error' ? `Not saved: ${save.error}` : save.state === 'saving' ? 'Saving…' : dirty ? 'Unsaved changes' : time ? `Saved ${time}` : 'All changes saved'}
     </span>
   );
@@ -285,10 +299,10 @@ function SaveStatus({ canSave, saved, dirty, save }: { canSave: boolean; saved: 
 
 function Section({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+    <section className="flex flex-col gap-4 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
       <div>
-        <h2 className="text-title-md font-semibold">{title}</h2>
-        {intro && <p className="text-body-md text-on-surface-variant">{intro}</p>}
+        <h2 className="text-bo-title font-semibold">{title}</h2>
+        {intro && <p className="text-bo-body text-bo-ink-muted">{intro}</p>}
       </div>
       {children}
     </section>
@@ -298,9 +312,9 @@ function Section({ title, intro, children }: { title: string; intro?: string; ch
 function TextField({ label, value, onChange, max, placeholder, hint }: { label: string; value: string; onChange: (v: string) => void; max: number; placeholder?: string; hint?: string }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-label-lg font-semibold">{label}</span>
+      <span className="text-bo-nav font-semibold">{label}</span>
       <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} placeholder={placeholder} className={field} />
-      {hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+      {hint && <span className="text-bo-small text-bo-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -310,12 +324,12 @@ function Counted({ label, hint, value, warnAt, warn, onChange, max }: { label: s
   const idHint = `${label.replace(/\s/g, '-').toLowerCase()}-count`;
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="flex justify-between gap-3 text-label-lg font-semibold">
+      <span className="flex justify-between gap-3 text-bo-nav font-semibold">
         {label}
-        <span id={idHint} className={cn('font-normal tabular-nums', over ? 'text-on-tertiary-container' : 'text-on-surface-variant')}>{value.length}/{warnAt}</span>
+        <span id={idHint} className={cn('font-normal tabular-nums', over ? 'text-bo-warning' : 'text-bo-ink-muted')}>{value.length}/{warnAt}</span>
       </span>
       <input value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} className={field} aria-describedby={idHint} />
-      {over ? <span className="text-body-sm text-on-tertiary-container">{warn}</span> : hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+      {over ? <span className="text-bo-small text-bo-warning">{warn}</span> : hint && <span className="text-bo-small text-bo-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -332,19 +346,19 @@ function HeroImage({ hero, canUpload, onChange }: { hero: Hero; canUpload: boole
   }
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-label-lg font-semibold">Photo under the headline <span className="font-normal text-on-surface-variant">(optional)</span></span>
+      <span className="text-bo-nav font-semibold">Photo under the headline <span className="font-normal text-bo-ink-muted">(optional)</span></span>
       {hero.imageUrl && (
         <div className="flex items-start gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary preview in the admin only */}
-          <img src={hero.imageUrl} alt="" className="h-20 w-36 rounded-lg object-cover" />
-          <button type="button" onClick={() => onChange('', '')} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error"><Icon name="delete" size={20} /> Remove</button>
+          <img src={hero.imageUrl} alt="" className="h-20 w-36 rounded-bo-sm object-cover" />
+          <button type="button" onClick={() => onChange('', '')} className="state-layer inline-flex h-11 items-center gap-1 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-danger"><Icon name="delete" size={20} /> Remove</button>
         </div>
       )}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={onFile} disabled={!canUpload || busy} aria-label="Upload a photo for the top of the email"
-        className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
-      {busy && <p role="status" className="flex items-center gap-2 text-body-md"><Icon name="progress_activity" size={20} className="animate-spin" /> Uploading…</p>}
-      {!canUpload && <p className="text-body-sm text-on-surface-variant">Photo uploads need Cloudinary keys (SETUP.md).</p>}
-      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+        className="text-bo-body file:mr-3 file:h-11 file:rounded-bo-pill file:border file:border-bo-line file:bg-bo-surface file:px-4 file:font-semibold" />
+      {busy && <p role="status" className="flex items-center gap-2 text-bo-body"><Icon name="progress_activity" size={20} className="animate-spin" /> Uploading…</p>}
+      {!canUpload && <p className="text-bo-small text-bo-ink-muted">Photo uploads need Cloudinary keys (SETUP.md).</p>}
+      {error && <p role="alert" className="text-bo-small text-bo-danger">{error}</p>}
       {hero.imageUrl && (
         <TextField label="Describe the photo" value={hero.imageAlt} onChange={(v) => onChange(hero.imageUrl, v)} max={200}
           hint={hero.imageAlt.trim() ? undefined : 'Required: read aloud to people using screen readers.'} />
@@ -425,7 +439,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
   }
 
   return (
-    <div role="toolbar" aria-label="Formatting" className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-outline-variant bg-surface-container-low p-1.5">
+    <div role="toolbar" aria-label="Formatting" className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-bo-line bg-bo-surface-muted p-1.5">
       {headings && (<>
         <Tool icon="format_h2" label="Heading" active={s.h2} onClick={() => c().toggleHeading({ level: 2 }).run()} />
         <Tool icon="format_h3" label="Small heading" active={s.h3} onClick={() => c().toggleHeading({ level: 3 }).run()} />
@@ -456,11 +470,11 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
       {s.block && (
         <div className="ml-auto flex gap-1">
           {(BLOCK_KIND[s.block.type] || CARD_KIND[s.block.type]) && (
-            <button type="button" onClick={editBlock} className="state-layer inline-flex h-10 items-center gap-1 rounded-full bg-primary px-3 text-label-lg font-semibold text-on-primary">
+            <button type="button" onClick={editBlock} className="state-layer inline-flex h-11 items-center gap-1 rounded-bo-pill bg-bo-ink px-3 text-bo-nav font-semibold text-bo-on-ink">
               <Icon name="edit" size={20} /> {CARD_KIND[s.block.type] ? 'Choose another' : 'Edit block'}
             </button>
           )}
-          <button type="button" onClick={() => c().deleteSelection().run()} className="state-layer inline-flex h-10 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-error">
+          <button type="button" onClick={() => c().deleteSelection().run()} className="state-layer inline-flex h-11 items-center gap-1 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-danger">
             <Icon name="delete" size={20} /> Remove
           </button>
         </div>
@@ -481,7 +495,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
 function Tool({ icon, label, active, disabled, onClick }: { icon: string; label: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={active ?? undefined}
-      className={cn('state-layer inline-flex size-10 items-center justify-center rounded-lg disabled:opacity-40', active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+      className={cn('state-layer inline-flex size-11 items-center justify-center rounded-bo-sm disabled:opacity-40', active ? 'bg-bo-brand-tint text-bo-ink' : 'text-bo-ink')}>
       <Icon name={icon} size={20} />
     </button>
   );
@@ -489,7 +503,7 @@ function Tool({ icon, label, active, disabled, onClick }: { icon: string; label:
 
 /** "Name": puts [First name] or [Full name] at the cursor. Each person sees their own name. */
 function NameMenu({ onInsert }: { onInsert: (token: string) => void }) {
-  // Fixed to the viewport, so the editor's rounded (clipped) frame doesn't cut it off. Closes on scroll.
+  // Fixed to the viewport, so the editor's rounded-bo-sm (clipped) frame doesn't cut it off. Closes on scroll.
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const close = () => setAt(null);
   useEffect(() => {
@@ -508,22 +522,22 @@ function NameMenu({ onInsert }: { onInsert: (token: string) => void }) {
     <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) close(); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && at) { e.stopPropagation(); close(); } }}>
       <button type="button" onClick={toggle} aria-expanded={!!at} aria-haspopup="true" title="Add the reader’s name"
-        className={cn('state-layer inline-flex h-10 items-center gap-1 rounded-lg px-2 text-label-lg font-semibold', at ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+        className={cn('state-layer inline-flex h-11 items-center gap-1 rounded-bo-sm px-2 text-bo-nav font-semibold', at ? 'bg-bo-brand-tint text-bo-ink' : 'text-bo-ink')}>
         <Icon name="person" size={20} /> Name
       </button>
       {at && (
-        <div style={at} className="fixed z-30 flex w-64 flex-col rounded-xl border border-outline-variant bg-surface p-1 shadow-lg">
+        <div style={at} className="fixed z-30 flex w-64 flex-col rounded-bo-md border border-bo-line bg-bo-surface p-1 shadow-bo-pop">
           {([['[First name]', 'First name', 'Dear Tolu,'], ['[Full name]', 'Full name', 'Dear Tolu Adeyemi,']] as const).map(([token, label, eg]) => (
-            <button key={token} type="button" onClick={() => pick(token)} className="state-layer flex min-h-12 flex-col items-start justify-center rounded-lg px-3 text-left">
-              <span className="text-label-lg font-semibold">{label}</span>
-              <span className="text-body-sm text-on-surface-variant">e.g. “{eg}”</span>
+            <button key={token} type="button" onClick={() => pick(token)} className="state-layer flex min-h-12 flex-col items-start justify-center rounded-bo-sm px-3 text-left">
+              <span className="text-bo-nav font-semibold">{label}</span>
+              <span className="text-bo-small text-bo-ink-muted">e.g. “{eg}”</span>
             </button>
           ))}
-          <p className="border-t border-outline-variant px-3 py-2 text-body-sm text-on-surface-variant">People without a name on file see “friend”.</p>
+          <p className="border-t border-bo-line px-3 py-2 text-bo-small text-bo-ink-muted">People without a name on file see “friend”.</p>
         </div>
       )}
     </div>
   );
 }
 
-const Sep = () => <span aria-hidden className="mx-1 h-6 w-px bg-outline-variant" />;
+const Sep = () => <span aria-hidden className="mx-1 h-6 w-px bg-bo-line" />;

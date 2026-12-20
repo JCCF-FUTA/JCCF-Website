@@ -9,7 +9,7 @@ import { displayName, useUI } from './shared';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX = 5 * 1024 * 1024;
-const small = 'state-layer inline-flex h-9 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-primary disabled:opacity-50';
+const small = 'state-layer inline-flex h-9 items-center gap-1 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong disabled:opacity-50';
 
 /**
  * “Add photo” / “Change photo” and “Remove photo” on a Household Executive’s card. The file goes straight
@@ -83,35 +83,35 @@ export function PhotoControls({ m }: { m: Member }) {
       {preview && (
         <Modal title={`${m.photoUrl ? 'Change the photo' : 'Add a photo'} for ${displayName(m)}`} onClose={() => setPreview(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob URL) */}
-          <img src={preview.url} alt={`Preview of the photo for ${m.name}`} className="aspect-square w-full max-w-64 self-center rounded-2xl bg-surface-container-high object-cover" />
-          <p className="text-body-md text-on-surface-variant">
+          <img src={preview.url} alt={`Preview of the photo for ${m.name}`} className="aspect-square w-full max-w-64 self-center rounded-bo-xl bg-bo-surface-muted object-cover" />
+          <p className="text-bo-body text-bo-ink-muted">
             The square shows how the photo is cropped here. On the public Leadership page it is shown a little taller, cropped around the face.
             Only the current generation’s photos appear on the public page.
           </p>
-          {problem && <p role="alert" className="text-body-md text-error">{problem}</p>}
+          {problem && <p role="alert" className="text-bo-body text-bo-danger">{problem}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={(e) => void upload(e.currentTarget)}
-              className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+              className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
               <Icon name={busy ? 'progress_activity' : 'check'} size={20} className={busy ? 'animate-spin' : undefined} /> {busy ? 'Uploading…' : 'Use this photo'}
             </button>
             <button type="button" disabled={busy} onClick={() => input.current?.click()}
-              className="state-layer inline-flex h-11 items-center rounded-full border border-outline-variant px-5 text-label-lg font-semibold">Choose another</button>
+              className="state-layer inline-flex h-11 items-center rounded-bo-pill border border-bo-line px-5 text-bo-nav font-semibold">Choose another</button>
           </div>
         </Modal>
       )}
 
       {removing && (
         <Modal title={`Remove the photo of ${displayName(m)}?`} onClose={() => setRemoving(false)} tone="danger">
-          <p className="text-body-lg">
+          <p className="text-bo-body">
             The photo is deleted and can’t be brought back. {m.isCurrent ? 'The public Leadership page will show their initials instead. ' : ''}You can add a new photo any time.
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={(e) => void remove(e.currentTarget)}
-              className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-error px-5 text-label-lg font-semibold text-on-error disabled:opacity-50">
+              className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-danger px-5 text-bo-nav font-semibold text-bo-surface disabled:opacity-50">
               {busy && <Icon name="progress_activity" size={20} className="animate-spin" />} Remove photo
             </button>
             <button type="button" onClick={(e) => closeModal(e.currentTarget)}
-              className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Keep it</button>
+              className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Keep it</button>
           </div>
         </Modal>
       )}

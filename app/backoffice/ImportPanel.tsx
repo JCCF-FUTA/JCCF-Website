@@ -120,57 +120,57 @@ export function ImportPanel({ specKey, disabled }: { specKey: string; disabled?:
   const shown = checked ? (onlyProblems ? checked.checks.filter((c) => c.action === 'error') : checked.checks) : [];
 
   return (
-    <details className="group rounded-2xl border border-outline-variant bg-surface" open={Boolean(checked || error || done) || undefined}>
-      <summary className="state-layer flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-5 text-label-lg font-semibold">
+    <details className="group rounded-bo-xl border border-bo-line bg-bo-surface" open={Boolean(checked || error || done) || undefined}>
+      <summary className="state-layer flex min-h-14 cursor-pointer items-center gap-3 rounded-bo-xl px-5 text-bo-nav font-semibold">
         <Icon name="upload" size={20} /> Import or export a spreadsheet (Excel or CSV)
         <Icon name="keyboard_arrow_down" size={20} className="ml-auto transition-transform group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-4 px-5 pb-5">
-        <p className="text-body-md text-on-surface-variant">
+        <p className="text-bo-body text-bo-ink-muted">
           One row per {spec.label.toLowerCase()}, with a heading row. A row updates the {spec.label.toLowerCase()} with the same {spec.match === 'name' ? 'name' : 'web address (or title)'}; otherwise it’s added.
           Blank cells leave what’s there; nothing is deleted. Pictures are added in the form afterwards.
         </p>
         <div className="flex flex-wrap gap-2">
-          <label className={`state-layer inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-label-lg font-semibold text-on-primary ${disabled || busy ? 'pointer-events-none opacity-50' : ''}`}>
+          <label className={`state-layer inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-bo-pill bg-bo-ink px-4 text-bo-nav font-semibold text-bo-on-ink ${disabled || busy ? 'pointer-events-none opacity-50' : ''}`}>
             {busy ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="upload" size={20} />}
             {busy ? 'Working…' : 'Choose a file'}
             <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="sr-only" disabled={disabled || busy}
               onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-          <button type="button" onClick={() => download(`jccf-${specKey}-template.csv`, [csvRow(columns.map((c) => c.name))])} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
+          <button type="button" onClick={() => download(`jccf-${specKey}-template.csv`, [csvRow(columns.map((c) => c.name))])} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line px-4 text-bo-nav font-semibold">
             <Icon name="download" size={20} /> Template
           </button>
-          <a href={`${s ? adminHref(s) : `/backoffice/${specKey}`}/export`} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
+          <a href={`${s ? adminHref(s) : `/backoffice/${specKey}`}/export`} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line px-4 text-bo-nav font-semibold">
             <Icon name="download" size={20} /> Export all ({spec.plural.toLowerCase()})
           </a>
         </div>
-        <p className="text-body-sm text-on-surface-variant">Columns: {columns.map((c) => c.name).join(', ')}. Dates like 2026-12-08 18:00 or 8/12/2026 6:00 PM; several items in one cell separated by |.</p>
+        <p className="text-bo-small text-bo-ink-muted">Columns: {columns.map((c) => c.name).join(', ')}. Dates like 2026-12-08 18:00 or 8/12/2026 6:00 PM; several items in one cell separated by |.</p>
 
-        {error && <p role="alert" className="rounded-lg bg-error-container p-3 text-body-md text-on-error-container">{error}</p>}
-        {done && <p role="status" className="rounded-lg bg-[#dcf5e3] p-3 text-body-md text-[#0b5a28]">{done}</p>}
+        {error && <p role="alert" className="rounded-bo-sm bg-bo-danger-tint p-3 text-bo-body text-bo-danger">{error}</p>}
+        {done && <p role="status" className="rounded-bo-sm bg-bo-success-tint p-3 text-bo-body text-bo-success">{done}</p>}
 
         {checked && counts && (
           <div className="flex flex-col gap-3">
-            <p className="text-body-md"><strong>{file}</strong>: {counts.add} to add, {counts.update} to update{counts.error ? `, ${counts.error} with problems (skipped)` : ''}.</p>
-            {checked.ignored.length > 0 && <p className="text-body-sm text-on-surface-variant">Columns not used: {checked.ignored.join(', ')}.</p>}
+            <p className="text-bo-body"><strong>{file}</strong>: {counts.add} to add, {counts.update} to update{counts.error ? `, ${counts.error} with problems (skipped)` : ''}.</p>
+            {checked.ignored.length > 0 && <p className="text-bo-small text-bo-ink-muted">Columns not used: {checked.ignored.join(', ')}.</p>}
             {counts.error > 0 && (
-              <label className="flex items-center gap-2 text-body-md"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} /> Show only rows with problems</label>
+              <label className="flex items-center gap-2 text-bo-body"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} /> Show only rows with problems</label>
             )}
-            <div className="max-h-96 overflow-auto rounded-xl border border-outline-variant">
-              <table className="w-full text-left text-body-md">
-                <thead className="sticky top-0 bg-surface-container text-label-md uppercase text-on-surface-variant">
+            <div className="max-h-96 overflow-auto rounded-bo-md border border-bo-line">
+              <table className="w-full text-left text-bo-body">
+                <thead className="sticky top-0 bg-bo-surface-muted text-bo-caption uppercase text-bo-ink-muted">
                   <tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">{spec.titleField === 'name' ? 'Name' : 'Title'}</th><th className="px-3 py-2">What happens</th></tr>
                 </thead>
-                <tbody className="divide-y divide-outline-variant">
+                <tbody className="divide-y divide-bo-line">
                   {shown.map((c) => (
                     <tr key={c.row} className="align-top">
-                      <td className="px-3 py-2 tabular-nums text-on-surface-variant">{c.row}</td>
+                      <td className="px-3 py-2 tabular-nums text-bo-ink-muted">{c.row}</td>
                       <td className="px-3 py-2">{c.title}</td>
                       <td className="px-3 py-2">
                         {c.action === 'error' ? (
                           <>
                             <StatusPill tone="warn">Skipped</StatusPill>
-                            <ul className="mt-1 list-disc pl-5 text-body-sm text-error">{c.errors.map((e) => <li key={e}>{e}</li>)}</ul>
+                            <ul className="mt-1 list-disc pl-5 text-bo-small text-bo-danger">{c.errors.map((e) => <li key={e}>{e}</li>)}</ul>
                           </>
                         ) : <StatusPill tone={c.action === 'add' ? 'ok' : 'neutral'}>{c.action === 'add' ? 'Add' : 'Update'}</StatusPill>}
                       </td>
@@ -180,11 +180,11 @@ export function ImportPanel({ specKey, disabled }: { specKey: string; disabled?:
               </table>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy || counts.add + counts.update === 0} onClick={() => void run()} className="state-layer inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+              <button type="button" disabled={busy || counts.add + counts.update === 0} onClick={() => void run()} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill bg-bo-ink px-6 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
                 {busy ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="check" size={20} />}
                 Import {counts.add + counts.update} {counts.add + counts.update === 1 ? 'row' : 'rows'}
               </button>
-              <button type="button" disabled={busy} onClick={() => setChecked(null)} className="state-layer inline-flex h-12 items-center rounded-full border border-outline-variant px-6 text-label-lg font-semibold">Cancel</button>
+              <button type="button" disabled={busy} onClick={() => setChecked(null)} className="state-layer inline-flex h-12 items-center rounded-bo-pill border border-bo-line px-6 text-bo-nav font-semibold">Cancel</button>
             </div>
           </div>
         )}

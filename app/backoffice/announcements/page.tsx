@@ -23,8 +23,8 @@ function AnnouncementFields({ a }: { a?: Row }) {
         <Field label="First day" required><input type="date" name="starts_on" required defaultValue={a?.starts_on ?? today} className={fieldClass} /></Field>
         <Field label="Last day" hint="Leave as the first day for a one-day notice."><input type="date" name="ends_on" defaultValue={a?.ends_on ?? today} className={fieldClass} /></Field>
       </div>
-      <label className="flex min-h-12 items-center gap-3 text-body-lg">
-        <input type="checkbox" name="include_in_gs_email" defaultChecked={a?.include_in_gs_email ?? true} className="size-5 accent-primary" />
+      <label className="flex min-h-12 items-center gap-3 text-bo-body">
+        <input type="checkbox" name="include_in_gs_email" defaultChecked={a?.include_in_gs_email ?? true} className="size-5 accent-bo-brand" />
         Put it in the Saturday email to General Secretaries
       </label>
     </>
@@ -56,20 +56,20 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         </form>
       </Panel>
 
-      <h2 className="text-title-lg font-semibold">Running now and coming up</h2>
+      <h2 className="text-bo-title-lg font-semibold">Running now and coming up</h2>
       {!rows.length ? <Empty>No announcements running or coming up.</Empty> : (
         <ul className="flex flex-col gap-3">
           {rows.map((a) => (
-            <li key={a.id} className="rounded-2xl border border-outline-variant bg-surface p-5">
+            <li key={a.id} className="rounded-bo-xl border border-bo-line bg-bo-surface p-5">
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                <h3 className="text-title-md font-semibold">{a.title}</h3>
+                <h3 className="text-bo-title font-semibold">{a.title}</h3>
                 <StatusPill tone={a.starts_on <= today ? 'ok' : 'neutral'}>{a.starts_on <= today ? 'Running' : 'Coming up'}</StatusPill>
                 {!a.include_in_gs_email && <StatusPill tone="off">Not in the GS email</StatusPill>}
               </div>
-              <p className="text-body-md text-on-surface-variant">{a.starts_on === a.ends_on ? day(a.starts_on) : `${day(a.starts_on)} to ${day(a.ends_on)}`}</p>
-              {a.body && <p className="mt-2 whitespace-pre-line text-body-md">{a.body}</p>}
+              <p className="text-bo-body text-bo-ink-muted">{a.starts_on === a.ends_on ? day(a.starts_on) : `${day(a.starts_on)} to ${day(a.ends_on)}`}</p>
+              {a.body && <p className="mt-2 whitespace-pre-line text-bo-body">{a.body}</p>}
               <details className="mt-3">
-                <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Edit</summary>
+                <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Edit</summary>
                 <form action={saveAnnouncement} className="mt-3 flex flex-col gap-4">
                   <AnnouncementFields a={a} />
                   <div><AdminButton icon="check">Save changes</AdminButton></div>
@@ -85,16 +85,16 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
       )}
 
       {gone.length > 0 && (
-        <details className="rounded-2xl border border-outline-variant">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-title-sm font-semibold">Recently deleted ({gone.length})</summary>
-          <ul className="flex flex-col divide-y divide-outline-variant">
+        <details className="rounded-bo-xl border border-bo-line">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-bo-body-strong font-semibold">Recently deleted ({gone.length})</summary>
+          <ul className="flex flex-col divide-y divide-bo-line">
             {gone.map((g) => (
               <li key={g.id} className="flex flex-col gap-2 px-4 py-3 min-[40rem]:flex-row min-[40rem]:items-center">
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-semibold">{g.title}</p>
-                  <p className="text-body-sm text-on-surface-variant">Deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
+                  <p className="text-bo-small text-bo-ink-muted">Deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
                 </div>
-                <form action={restoreAnnouncement}><input type="hidden" name="id" value={g.id} /><AdminButton variant="outlined" icon="restore">Restore</AdminButton></form>
+                <form action={restoreAnnouncement}><input type="hidden" name="id" value={g.id} /><AdminButton variant="outlined" icon="restore_from_trash">Restore</AdminButton></form>
               </li>
             ))}
           </ul>

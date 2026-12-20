@@ -20,7 +20,7 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'off' | 'warn' }> = {
   bounced: { label: 'Bounced', tone: 'warn' },
   complained: { label: 'Marked as spam', tone: 'warn' },
 };
-const field = 'h-10 rounded-lg border border-outline bg-surface px-3 text-body-md text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px]';
+const field = 'h-11 min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 text-bo-body text-bo-ink';
 
 /** One email list: who's on it, add people four ways, rename, export, write to it, delete. */
 export default async function ListPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
@@ -40,9 +40,9 @@ export default async function ListPage({ params, searchParams }: { params: Promi
     return (
       <div className="flex flex-col gap-6">
         <Panel title={list.name}>
-          <p className="text-body-md text-on-surface-variant">This list was deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''}. {canRestore(g.deleted_at) ? `You can restore it until ${restoreUntil(g.deleted_at)}.` : 'It can no longer be restored here.'}</p>
+          <p className="text-bo-body text-bo-ink-muted">This list was deleted{g.deleted_by ? ` by ${g.deleted_by}` : ''}. {canRestore(g.deleted_at) ? `You can restore it until ${restoreUntil(g.deleted_at)}.` : 'It can no longer be restored here.'}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {canRestore(g.deleted_at) && <form action={restoreList.bind(null, id)}><AdminButton icon="restore">Restore this list</AdminButton></form>}
+            {canRestore(g.deleted_at) && <form action={restoreList.bind(null, id)}><AdminButton icon="restore_from_trash">Restore this list</AdminButton></form>}
             <AdminButton href="/backoffice/lists" variant="text">Back to email lists</AdminButton>
           </div>
         </Panel>
@@ -80,8 +80,8 @@ export default async function ListPage({ params, searchParams }: { params: Promi
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-headline-sm font-semibold break-words">{list.name}</h1>
-          <p className="text-body-md text-on-surface-variant">
+          <h1 className="text-bo-title-lg font-semibold break-words">{list.name}</h1>
+          <p className="text-bo-body text-bo-ink-muted">
             {total} {total === 1 ? 'person' : 'people'} · {list.kind === 'imported' ? 'imported' : 'made'} {when(list.created_at)}{list.created_by ? ` by ${list.created_by}` : ''}
           </p>
         </div>
@@ -98,7 +98,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
       <Panel title="People on this list">
         <div className="flex flex-col gap-4">
           <form method="get" className="flex flex-wrap items-end gap-3" role="search" aria-label="Search this list">
-            <label className="flex min-w-56 flex-1 flex-col gap-1 text-label-lg font-semibold">
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-bo-nav font-semibold">
               Search
               <input name="q" defaultValue={q} placeholder="Email or name" className={field} />
             </label>
@@ -109,11 +109,11 @@ export default async function ListPage({ params, searchParams }: { params: Promi
             <Empty>{q ? 'Nobody matches.' : 'Nobody on this list yet. Add people above.'}</Empty>
           ) : (
             <div>
-              <p className="mb-2 text-body-sm text-on-surface-variant" aria-live="polite">{matching} {q ? 'match' : matching === 1 ? 'person' : 'people'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}</p>
-              <div className="overflow-x-auto rounded-xl border border-outline-variant">
-                <table className="w-full text-left text-body-md">
-                  <thead>
-                    <tr className="border-b border-outline-variant text-on-surface-variant">
+              <p className="mb-2 text-bo-small text-bo-ink-muted" aria-live="polite">{matching} {q ? 'match' : matching === 1 ? 'person' : 'people'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}</p>
+              <div className="overflow-x-auto rounded-bo-md border border-bo-line">
+                <table className="w-full text-left text-bo-body">
+                  <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
+                    <tr>
                       {['Person', 'Status', 'Added', ''].map((h, i) => <th key={i} className="p-3 font-semibold">{h || <span className="sr-only">Actions</span>}</th>)}
                     </tr>
                   </thead>
@@ -121,14 +121,14 @@ export default async function ListPage({ params, searchParams }: { params: Promi
                     {members.map((m) => {
                       const c = contacts.get(m.email.toLowerCase());
                       return (
-                        <tr key={m.email} className="border-b border-outline-variant align-top last:border-0">
+                        <tr key={m.email} className="border-b border-bo-line align-top last:border-0">
                           <td className="p-3">
-                            {c ? <Link href={`/backoffice/subscribers/${c.id}`} className="break-all font-semibold text-primary">{m.email}</Link> : <span className="break-all">{m.email}</span>}
-                            {m.name && <span className="block text-body-sm text-on-surface-variant">{m.name}</span>}
+                            {c ? <Link href={`/backoffice/subscribers/${c.id}`} className="break-all font-semibold text-bo-brand-strong">{m.email}</Link> : <span className="break-all">{m.email}</span>}
+                            {m.name && <span className="block text-bo-small text-bo-ink-muted">{m.name}</span>}
                           </td>
                           <td className="p-3">
                             {c ? <StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill>
-                              : <span className="text-body-sm text-on-surface-variant">Not emailed yet</span>}
+                              : <span className="text-bo-small text-bo-ink-muted">Not emailed yet</span>}
                           </td>
                           <td className="p-3 whitespace-nowrap">{when(m.created_at)}</td>
                           <td className="p-3 text-right">
@@ -156,14 +156,14 @@ export default async function ListPage({ params, searchParams }: { params: Promi
       <Panel title="List settings">
         <div className="flex flex-col gap-5">
           <form action={renameList.bind(null, id)} className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-56 flex-1 flex-col gap-1 text-label-lg font-semibold">
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-bo-nav font-semibold">
               Name
               <input name="name" defaultValue={list.name} maxLength={80} required className={field} />
             </label>
             <AdminButton variant="outlined">Rename</AdminButton>
           </form>
           <form action={deleteList.bind(null, id)}>
-            <ConfirmButton question={`Delete the list “${list.name}”? The people stay in your contacts, and anyone who unsubscribed stays unsubscribed. You can restore it from Recently deleted for 30 days.`} icon="delete" className="text-error">Delete this list</ConfirmButton>
+            <ConfirmButton question={`Delete the list “${list.name}”? The people stay in your contacts, and anyone who unsubscribed stays unsubscribed. You can restore it from Recently deleted for 30 days.`} icon="delete" variant="danger-text">Delete this list</ConfirmButton>
           </form>
         </div>
       </Panel>

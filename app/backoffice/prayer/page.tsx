@@ -13,24 +13,24 @@ export default async function PrayerRequestsPage({ searchParams }: { searchParam
       <PageTitle
         title="Prayer requests"
         intro="Only the backoffice accounts can see these. Don’t copy requests into email or chats."
-        actions={<a href={showAll ? '/backoffice/prayer' : '/backoffice/prayer?show=all'} className="inline-flex h-10 items-center text-label-lg font-semibold text-primary">{showAll ? 'Show only waiting' : 'Show all, including prayed for'}</a>}
+        actions={<a href={showAll ? '/backoffice/prayer' : '/backoffice/prayer?show=all'} className="inline-flex h-11 items-center text-bo-nav font-semibold text-bo-brand-strong">{showAll ? 'Show only waiting' : 'Show all, including prayed for'}</a>}
       />
-      {error && <p className="text-error">Could not load requests.</p>}
+      {error && <p className="text-bo-danger">Could not load requests.</p>}
       {!data?.length ? (
         <Empty>No requests waiting.</Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {data.map((r) => (
-            <li key={r.id} className={`rounded-xl border border-outline-variant bg-surface p-5 ${r.prayed_for ? 'opacity-60' : ''}`}>
-              <div className="mb-2 flex flex-wrap gap-x-4 text-body-sm text-on-surface-variant">
+            <li key={r.id} className={`rounded-bo-md border border-bo-line bg-bo-surface p-5 ${r.prayed_for ? 'opacity-60' : ''}`}>
+              <div className="mb-2 flex flex-wrap gap-x-4 text-bo-small text-bo-ink-muted">
                 <span>{when(r.created_at)}</span>
                 <span>{r.name || 'Anonymous'}</span>
                 {r.contact && <span>{r.contact}</span>}
-                {r.may_contact && <span className="font-semibold text-primary">May contact</span>}
+                {r.may_contact && <span className="font-semibold text-bo-brand-strong">May contact</span>}
               </div>
-              <p className="whitespace-pre-wrap text-body-lg">{r.request}</p>
+              <p className="whitespace-pre-wrap text-bo-body">{r.request}</p>
               <form action={setPrayed.bind(null, r.id, !r.prayed_for)} className="mt-3">
-                <button className="inline-flex h-10 items-center rounded-full border border-outline-variant px-4 text-label-lg font-semibold">
+                <button className="inline-flex h-11 items-center rounded-bo-pill border border-bo-line px-4 text-bo-nav font-semibold">
                   {r.prayed_for ? 'Mark as waiting' : 'Mark as prayed for'}
                 </button>
               </form>

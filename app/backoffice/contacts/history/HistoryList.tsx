@@ -19,23 +19,23 @@ const LABEL: Record<string, string> = {
 export function HistoryList({ rows, lists, personLinks = true }: { rows: HistoryRow[]; lists: ContactList[]; personLinks?: boolean }) {
   if (!rows.length) return <Empty>Nothing in the history matches.</Empty>;
   return (
-    <ol className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface">
+    <ol className="flex flex-col divide-y divide-bo-line rounded-bo-md border border-bo-line bg-bo-surface">
       {rows.map((r) => {
         const list = lists.find((l) => l.slug === r.list_slug);
         return (
           <li key={r.id} className="flex flex-col gap-1 p-3 medium:flex-row medium:items-start medium:gap-4">
-            <span className="flex shrink-0 flex-col text-body-sm text-on-surface-variant medium:w-44">
+            <span className="flex shrink-0 flex-col text-bo-small text-bo-ink-muted medium:w-44">
               <time dateTime={new Date(r.created_at).toISOString()}>{when(new Date(r.created_at).toISOString())}</time>
               <span className="break-all">{r.actor}</span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <StatusPill tone={TONE[r.action] ?? 'off'}>{LABEL[r.action] ?? r.action}</StatusPill>
-                {list && <Link href={`/backoffice/contacts/${list.slug}`} className="text-body-sm font-semibold text-primary">{list.name}</Link>}
+                {list && <Link href={`/backoffice/contacts/${list.slug}`} className="text-bo-small font-semibold text-bo-brand-strong">{list.name}</Link>}
               </span>
-              <span className="text-body-md break-words">{r.summary}</span>
+              <span className="text-bo-body break-words">{r.summary}</span>
               {personLinks && r.contact_id && r.action !== 'deleted permanently' && (
-                <Link href={`/backoffice/contacts/history?person=${r.contact_id}`} className="self-start text-body-sm font-semibold text-primary">Only this person</Link>
+                <Link href={`/backoffice/contacts/history?person=${r.contact_id}`} className="self-start text-bo-small font-semibold text-bo-brand-strong">Only this person</Link>
               )}
             </span>
           </li>

@@ -43,7 +43,7 @@ const FILTERS: Record<string, { label: string; statuses: string[] }> = {
   failed: { label: 'Failed', statuses: ['failed'] },
   cancelled: { label: 'Cancelled', statuses: ['cancelled'] },
 };
-const field = 'h-10 rounded-lg border border-outline bg-surface px-3 text-body-md text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[11px]';
+const field = 'h-11 min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 text-bo-body text-bo-ink';
 const finishDay = (days: number) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.now() + days * 86_400_000));
 
@@ -106,8 +106,8 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-headline-sm font-semibold break-words">{c.subject || 'Untitled message'}</h1>
-          <p className="flex flex-wrap items-center gap-2 text-body-md text-on-surface-variant">
+          <h1 className="text-bo-title-lg font-semibold break-words">{c.subject || 'Untitled message'}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-bo-body text-bo-ink-muted">
             <StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill>
             {TEMPLATES[c.template]?.label}
             {c.sent_started_at && <> · started {when(c.sent_started_at)}</>}
@@ -124,15 +124,15 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
 
       {scheduled && c.scheduled_at && (
         <Panel title="Scheduled">
-          <p className="text-body-lg">Goes out <strong>{when(c.scheduled_at)}</strong> to {total} {total === 1 ? 'person' : 'people'}.</p>
-          <p className="mt-1 text-body-md text-on-surface-variant">
+          <p className="text-bo-body">Goes out <strong>{when(c.scheduled_at)}</strong> to {total} {total === 1 ? 'person' : 'people'}.</p>
+          <p className="mt-1 text-bo-body text-bo-ink-muted">
             {new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.scheduled_at)) < '09:00'
               ? 'Before 7 AM, so it goes with the morning run between 6 and 7 AM that day.'
               : 'The morning run that day hands it to Brevo, which sends it at exactly this time.'}
             {total > cap ? ` Up to ${cap} go that day; the rest follow on the next mornings.` : ''}
           </p>
           <form action={cancelCampaign.bind(null, c.id)} className="mt-4">
-            <ConfirmButton question="Cancel this scheduled send? Nobody gets it. You can duplicate it later to send again." icon="cancel" className="text-error">Cancel this send</ConfirmButton>
+            <ConfirmButton question="Cancel this scheduled send? Nobody gets it. You can duplicate it later to send again." icon="cancel" variant="danger-text">Cancel this send</ConfirmButton>
           </form>
         </Panel>
       )}
@@ -151,23 +151,23 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
 
       {sending && (
         <Panel title="Progress">
-          <p className="text-body-lg">
+          <p className="text-bo-body">
             <strong className="tabular-nums">{n.sent}</strong> of <span className="tabular-nums">{total}</span> sent
             {n.waiting > 0 && (left > 0 ? ` · ${left} more can go today` : ' · next batch tomorrow around 7 AM')}
             {daysLeft > 0 && ` · finishes around ${finishDay(daysLeft)}`}
           </p>
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface-container-high" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label="Sent">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
+          <div className="mt-3 h-3 overflow-hidden rounded-bo-pill bg-bo-surface-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label="Sent">
+            <div className="h-full rounded-bo-pill bg-bo-ink" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {n.waiting > 0 && left > 0 && (
               <form action={sendNextBatch.bind(null, c.id)}><AdminButton icon="send" variant="outlined">Send next batch now</AdminButton></form>
             )}
             <form action={cancelCampaign.bind(null, c.id)}>
-              <ConfirmButton question={`Cancel the ${n.waiting} emails that haven’t gone out yet? Emails already sent stay sent.`} icon="cancel" className="text-error">Cancel the rest</ConfirmButton>
+              <ConfirmButton question={`Cancel the ${n.waiting} emails that haven’t gone out yet? Emails already sent stay sent.`} icon="cancel" variant="danger-text">Cancel the rest</ConfirmButton>
             </form>
           </div>
-          {n.waiting > 0 && <p className="mt-3 text-body-sm text-on-surface-variant">The rest goes out automatically each morning, up to {cap} a day.</p>}
+          {n.waiting > 0 && <p className="mt-3 text-bo-small text-bo-ink-muted">The rest goes out automatically each morning, up to {cap} a day.</p>}
         </Panel>
       )}
 
@@ -177,24 +177,24 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
         )}
         <dl className="grid grid-cols-2 gap-3 medium:grid-cols-3 expanded:grid-cols-6">
           {tiles.map((t) => (
-            <div key={t.label} className="rounded-xl border border-outline-variant bg-surface p-4">
-              <dt className="text-body-sm text-on-surface-variant">{t.label}</dt>
-              <dd className="mt-1 text-title-lg font-semibold tabular-nums">{t.value}</dd>
-              {t.note && <dd className="text-body-sm text-on-surface-variant tabular-nums">{t.note}</dd>}
+            <div key={t.label} className="rounded-bo-md border border-bo-line bg-bo-surface p-4">
+              <dt className="text-bo-small text-bo-ink-muted">{t.label}</dt>
+              <dd className="mt-1 text-bo-title-lg font-semibold tabular-nums">{t.value}</dd>
+              {t.note && <dd className="text-bo-small text-bo-ink-muted tabular-nums">{t.note}</dd>}
             </div>
           ))}
         </dl>
-        <p className="text-body-sm text-on-surface-variant">Estimated views are rough: some email apps open every email by themselves, and some block the count. Clicks, deliveries, bounces and unsubscribes are exact.</p>
-        {extra.length > 0 && <p className="text-body-md text-on-surface-variant">Also: {extra.join(' · ')}.</p>}
+        <p className="text-bo-small text-bo-ink-muted">Estimated views are rough: some email apps open every email by themselves, and some block the count. Clicks, deliveries, bounces and unsubscribes are exact.</p>
+        {extra.length > 0 && <p className="text-bo-body text-bo-ink-muted">Also: {extra.join(' · ')}.</p>}
       </section>
 
       {links.length > 0 && (
         <Panel title="Most clicked links">
-          <ol className="flex flex-col divide-y divide-outline-variant">
+          <ol className="flex flex-col divide-y divide-bo-line">
             {links.map((l) => (
               <li key={l.link} className="flex items-center gap-4 py-2.5">
-                <a href={l.link} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-primary underline">{l.link.replace(/^https?:\/\//, '')}</a>
-                <span className="shrink-0 text-body-md tabular-nums">{l.clicks} click{l.clicks === 1 ? '' : 's'} <span className="text-on-surface-variant">· {l.people} {l.people === 1 ? 'person' : 'people'}</span></span>
+                <a href={l.link} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-bo-brand-strong underline">{l.link.replace(/^https?:\/\//, '')}</a>
+                <span className="shrink-0 text-bo-body tabular-nums">{l.clicks} click{l.clicks === 1 ? '' : 's'} <span className="text-bo-ink-muted">· {l.people} {l.people === 1 ? 'person' : 'people'}</span></span>
               </li>
             ))}
           </ol>
@@ -204,11 +204,11 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
       <Panel title="Recipients" action={<AdminButton href={`/backoffice/newsletters/${c.id}/recipients`} icon="download" variant="outlined" external>Export CSV</AdminButton>}>
         <div id="recipients" className="flex flex-col gap-4">
           <form method="get" className="flex flex-wrap items-end gap-3" role="search" aria-label="Filter recipients">
-            <label className="flex min-w-56 flex-1 flex-col gap-1 text-label-lg font-semibold">
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-bo-nav font-semibold">
               Search
               <input name="q" defaultValue={q} placeholder="Email or name" className={field} />
             </label>
-            <label className="flex flex-col gap-1 text-label-lg font-semibold">
+            <label className="flex flex-col gap-1 text-bo-nav font-semibold">
               Status
               <select name="rs" defaultValue={rs} className={field}>
                 <option value="">Everyone</option>
@@ -223,21 +223,21 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
             <Empty>{q || rs ? 'Nobody matches.' : 'No recipients.'}</Empty>
           ) : (
             <div>
-              <p className="mb-2 text-body-sm text-on-surface-variant" aria-live="polite">{matching} {q || rs ? 'match' : 'people'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}</p>
-              <div className="overflow-x-auto rounded-xl border border-outline-variant">
-                <table className="w-full text-left text-body-md">
-                  <thead>
-                    <tr className="border-b border-outline-variant text-on-surface-variant">
+              <p className="mb-2 text-bo-small text-bo-ink-muted" aria-live="polite">{matching} {q || rs ? 'match' : 'people'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}</p>
+              <div className="overflow-x-auto rounded-bo-md border border-bo-line">
+                <table className="w-full text-left text-bo-body">
+                  <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
+                    <tr>
                       {['Person', 'Status', 'Sent', 'Views', 'Clicks'].map((h) => <th key={h} className="p-3 font-semibold">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {recipients.map((r) => (
-                      <tr key={r.id} className="border-b border-outline-variant align-top last:border-0">
+                      <tr key={r.id} className="border-b border-bo-line align-top last:border-0">
                         <td className="p-3">
-                          {r.subscriber_id ? <Link href={`/backoffice/subscribers/${r.subscriber_id}`} className="break-all font-semibold text-primary">{r.email}</Link> : <span className="break-all">{r.email}</span>}
-                          {r.name && <span className="block text-body-sm text-on-surface-variant">{r.name}</span>}
-                          {r.error && <span className="block text-body-sm text-on-surface-variant">{r.error}</span>}
+                          {r.subscriber_id ? <Link href={`/backoffice/subscribers/${r.subscriber_id}`} className="break-all font-semibold text-bo-brand-strong">{r.email}</Link> : <span className="break-all">{r.email}</span>}
+                          {r.name && <span className="block text-bo-small text-bo-ink-muted">{r.name}</span>}
+                          {r.error && <span className="block text-bo-small text-bo-ink-muted">{r.error}</span>}
                         </td>
                         <td className="p-3"><StatusPill tone={RECIPIENT_STATUS[r.status]?.tone ?? 'off'}>{RECIPIENT_STATUS[r.status]?.label ?? r.status}</StatusPill></td>
                         <td className="p-3 whitespace-nowrap">{r.sent_at ? when(r.sent_at) : '–'}</td>

@@ -9,6 +9,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
+import { Tabs } from '@/components/backoffice/ui/Tabs';
 import { restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, restoreDeleted, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
@@ -26,10 +27,16 @@ type Opp = {
 type Src = { id: string; name: string; url: string; kind: 'rss' | 'page'; active: boolean; check_every_days: number; last_checked_at: string | null; last_result: string | null; notes: string | null };
 type Watch = { id: string; name: string; aliases: string[]; fields: string | null; levels: string[]; min_cgpa: string | null; usual_opening: string | null; opening_months: number[]; amount: string | null; other_requirements: string | null; official_url: string | null; source: string | null };
 
+// Every address that works (old links included). Expired shows on Live, the watchlist with the sources, and
+// Add manually is the button in the header: five tabs at most (DESIGN-BACKOFFICE.md › Tabs).
 const TABS = [
   { key: 'review', label: 'To review' }, { key: 'all', label: 'All opportunities' }, { key: 'live', label: 'Live' }, { key: 'expired', label: 'Expired' },
   { key: 'add', label: 'Add manually' }, { key: 'sources', label: 'Sources' }, { key: 'watchlist', label: 'Watchlist' }, { key: 'deleted', label: 'Recently deleted' },
 ] as const;
+const SHOWN = [
+  { key: 'review', label: 'To review', also: [] as string[] }, { key: 'live', label: 'Live', also: ['expired'] }, { key: 'all', label: 'All', also: [] },
+  { key: 'sources', label: 'Sources & watchlist', also: ['watchlist'] }, { key: 'deleted', label: 'Recently deleted', also: [] },
+];
 const SAVED: Record<string, string> = {
   'deadline-used': 'Deadline changed to the date the watcher found.', 'opps-imported': 'Opportunities file imported. New ones are drafts: nothing went live.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
   approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
@@ -118,7 +125,10 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
       <PageTitle
         title="Opportunities"
         intro="Scholarships, internships, fellowships and grants for FUTA students. Each morning the daily job checks your sources and suggests new ones here. Nothing appears on /scholarships until you approve it with the sponsor’s own link and a summary in your own words."
-        actions={<AdminButton href="/scholarships" variant="outlined" icon="open_in_new" external>See the public page</AdminButton>}
+        actions={<>
+          <AdminButton href="/scholarships" variant="outlined" icon="open_in_new" external>See the public page</AdminButton>
+          <AdminButton href="/backoffice/scholarships?tab=add" icon="add">Add manually</AdminButton>
+        </>}
       />
       {missing && <Notice tone="warn" title="Not set up yet">{missing}. Run <code>supabase/migrations/0014_scholarships.sql</code> in the Supabase SQL editor.</Notice>}
       {sp.error && <Notice tone="error" title="That didn’t work">{sp.error}</Notice>}
@@ -126,38 +136,36 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
         <Notice>{SAVED[sp.saved]}{sp.n ? ` (${sp.n})` : ''}{sp.added || sp.updated ? ` ${sp.added ?? 0} added, ${sp.updated ?? 0} updated.` : ''}{sp.note ? ` Note: ${sp.note}` : ''}</Notice>
       )}
 
-      <nav aria-label="Opportunities" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-        {TABS.map((t) => (
-          <Link key={t.key} href={`/backoffice/scholarships?tab=${t.key}`} aria-current={tab === t.key ? 'page' : undefined}
-            className={cn('inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-label-lg font-semibold', tab === t.key ? 'bg-primary-container text-on-primary-container' : 'hover:bg-surface-container')}>
-            {t.label}{counts[t.key] ? <span className="tabular-nums text-on-surface-variant">{counts[t.key]}</span> : null}
-          </Link>
-        ))}
-      </nav>
+      {tab !== 'add' && (
+        <Tabs label="Opportunities" items={SHOWN.map((t) => ({
+          label: t.label, href: `/backoffice/scholarships?tab=${t.key}`, current: tab === t.key || t.also.includes(tab),
+          count: t.key === 'sources' ? counts.sources + counts.watchlist : counts[t.key],
+        }))} />
+      )}
 
       {tab === 'review' && (
         !review.length ? <Empty>Nothing to review. New suggestions appear here after the morning run, newest first; watchlist matches at the top.</Empty> : (
           <>
-            <form id="bulk" action={bulkReject} className="flex flex-col gap-3 rounded-2xl bg-surface-container-low p-4 medium:flex-row medium:items-end">
+            <form id="bulk" action={bulkReject} className="flex flex-col gap-3 rounded-bo-xl bg-bo-surface-muted p-4 medium:flex-row medium:items-end">
               <Field label="Reject the ticked ones" hint="Optional reason, for the other executives."><input name="reason" maxLength={300} className={fieldClass} placeholder="e.g. Not for undergraduates" /></Field>
               <ConfirmButton question="Reject every ticked suggestion?" icon="block">Reject ticked</ConfirmButton>
             </form>
             <ul className="flex flex-col gap-3">
               {review.map((o) => (
-                <li key={o.id} className="flex gap-3 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
-                  <input type="checkbox" form="bulk" name="ids" value={o.id} aria-label={`Tick “${o.title}”`} className="mt-1 size-5 shrink-0 accent-primary" />
+                <li key={o.id} className="flex gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
+                  <input type="checkbox" form="bulk" name="ids" value={o.id} aria-label={`Tick “${o.title}”`} className="mt-1 size-5 shrink-0 accent-bo-brand" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                      <h2 className="min-w-0 break-words text-title-md font-semibold">{o.title}</h2>
+                      <h2 className="min-w-0 break-words text-bo-title font-semibold">{o.title}</h2>
                       {o.watchlist_id && <StatusPill tone="warn">Watchlist: {watchName.get(o.watchlist_id) ?? 'match'}</StatusPill>}
                     </div>
-                    <p className="text-body-sm text-on-surface-variant">Found {when(o.found_at)} · {o.source_id ? sourceName.get(o.source_id) ?? 'a source' : 'added by hand'} · looks like a {TYPE_LABEL[o.type].toLowerCase()}{o.dates_found ? ` · dates seen: ${o.dates_found}` : ''}</p>
-                    {o.excerpt && <p className="text-body-md text-on-surface-variant">“{o.excerpt}”</p>}
+                    <p className="text-bo-small text-bo-ink-muted">Found {when(o.found_at)} · {o.source_id ? sourceName.get(o.source_id) ?? 'a source' : 'added by hand'} · looks like a {TYPE_LABEL[o.type].toLowerCase()}{o.dates_found ? ` · dates seen: ${o.dates_found}` : ''}</p>
+                    {o.excerpt && <p className="text-bo-body text-bo-ink-muted">“{o.excerpt}”</p>}
                     <div className="flex flex-wrap items-center gap-1">
                       <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check">Approve</AdminButton>
-                      {o.found_at_url && <a href={o.found_at_url} {...EXT} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-label-lg font-semibold text-primary"><Icon name="open_in_new" size={20} />Open source</a>}
+                      {o.found_at_url && <a href={o.found_at_url} {...EXT} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong"><Icon name="open_in_new" size={20} />Open source</a>}
                       <details>
-                        <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Reject</summary>
+                        <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Reject</summary>
                         <form action={rejectOpportunity} className="mt-2 flex flex-col gap-2 medium:flex-row medium:items-end">
                           <input type="hidden" name="id" value={o.id} />
                           <Field label="Reason (optional)"><input name="reason" maxLength={300} className={fieldClass} /></Field>
@@ -175,7 +183,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
 
       {tab === 'all' && (
         <>
-          <form method="get" action="/backoffice/scholarships" aria-label="Filter opportunities" className="flex flex-col gap-3 rounded-2xl bg-surface-container-low p-4">
+          <form method="get" action="/backoffice/scholarships" aria-label="Filter opportunities" className="flex flex-col gap-3 rounded-bo-xl bg-bo-surface-muted p-4">
             <input type="hidden" name="tab" value="all" />
             <div className="grid gap-3 medium:grid-cols-4">
               <Field label="Type">
@@ -187,20 +195,20 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
               <Field label="Open to FUTA">
                 <select name="futa" defaultValue={sp.futa ?? ''} className={fieldClass}><option value="">Any</option><option value="Yes">Yes</option><option value="Maybe">Maybe</option><option value="No">No (reference only)</option></select>
               </Field>
-              <label className="flex min-h-12 items-center gap-3 self-end pb-1 text-body-lg">
-                <input type="checkbox" name="link" value="missing" defaultChecked={sp.link === 'missing'} className="size-5 accent-primary" /> Needs a link
+              <label className="flex min-h-12 items-center gap-3 self-end pb-1 text-bo-body">
+                <input type="checkbox" name="link" value="missing" defaultChecked={sp.link === 'missing'} className="size-5 accent-bo-brand" /> Needs a link
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <AdminButton icon="filter_list" variant="outlined">Show</AdminButton>
-              <Link href="/backoffice/scholarships?tab=all" className="inline-flex h-10 items-center px-3 text-label-lg font-semibold text-primary underline">Clear</Link>
-              <span className="text-body-md text-on-surface-variant">{all.length} of {opps.length}{drafts ? ` · ${drafts} imported drafts` : ''}</span>
+              <Link href="/backoffice/scholarships?tab=all" className="inline-flex h-11 items-center px-3 text-bo-nav font-semibold text-bo-brand-strong underline">Clear</Link>
+              <span className="text-bo-body text-bo-ink-muted">{all.length} of {opps.length}{drafts ? ` · ${drafts} imported drafts` : ''}</span>
             </div>
           </form>
           {!watchReady && <Notice tone="warn" title="The watcher isn’t set up yet">Run <code>supabase/migrations/0015_opportunity_watch.sql</code> in the Supabase SQL editor, then import the opportunities file below.</Notice>}
-          <details className="rounded-2xl border border-outline-variant bg-surface p-4" open={!opps.length}>
-            <summary className="cursor-pointer text-title-sm font-semibold">Import opportunities (CSV)</summary>
-            <p className="mt-2 text-body-md text-on-surface-variant">
+          <details className="rounded-bo-xl border border-bo-line bg-bo-surface p-4" open={!opps.length}>
+            <summary className="cursor-pointer text-bo-body-strong font-semibold">Import opportunities (CSV)</summary>
+            <p className="mt-2 text-bo-body text-bo-ink-muted">
               The opportunities file, with the columns type, title, sponsor, official_link, reference_link, deadline, rolling, opens_on, usual_window, levels, field_of_study, min_cgpa, amount, summary, eligibility_notes, open_to_futa, status_15_dec_2026, checked. Optional: watch_mode, watch_query, watch_urls, documents_required, how_to_apply, key_requirements, requirements_source.
               Everything new goes in as a draft. Rows already here are matched by type and title, so importing the same file again changes nothing; published ones are never touched.
             </p>
@@ -216,13 +224,13 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
               {all.map((o) => {
                 const st = statusOf(o, today);
                 return (
-                  <li key={o.id} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4">
+                  <li key={o.id} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4">
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 break-words font-semibold">{o.title}</p>
                       <StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill>
                     </div>
-                    <p className="text-body-sm text-on-surface-variant">{[TYPE_LABEL[o.type], o.sponsor, o.rolling ? 'Rolling' : o.deadline ? `deadline ${day(o.deadline)}` : null].filter(Boolean).join(' · ')}</p>
-                    {!o.official_url && <p className="text-body-sm font-semibold text-error">Needs a link</p>}
+                    <p className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.rolling ? 'Rolling' : o.deadline ? `deadline ${day(o.deadline)}` : null].filter(Boolean).join(' · ')}</p>
+                    {!o.official_url && <p className="text-bo-small font-semibold text-bo-danger">Needs a link</p>}
                     <div>
                       {o.status === 'suggested'
                         ? <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="outlined">Publish</AdminButton>
@@ -232,10 +240,10 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                 );
               })}
             </ul>
-            <div className="hidden overflow-x-auto rounded-2xl border border-outline-variant bg-surface min-[40rem]:block">
-              <table className="w-full min-w-[60rem] text-left text-body-md">
-                <thead><tr className="border-b border-outline-variant text-on-surface-variant">
-                  {['Opportunity', 'Status', 'FUTA', 'Watcher', 'Deadline', 'Checked', ''].map((h) => <th key={h} className="p-3 text-label-lg font-semibold whitespace-nowrap">{h}</th>)}
+            <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface min-[40rem]:block">
+              <table className="w-full min-w-[60rem] text-left text-bo-body">
+                <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted"><tr>
+                  {['Opportunity', 'Status', 'FUTA', 'Watcher', 'Deadline', 'Checked', ''].map((h) => <th key={h} className="p-3 text-bo-nav font-semibold whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {all.map((o) => {
@@ -243,11 +251,11 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                     const suggest = found && found !== d10(o.deadline) && found >= today ? found : null;
                     const st = statusOf(o, today);
                     return (
-                      <tr key={o.id} id={`opp-${o.id}`} className={cn('border-b border-outline-variant align-top last:border-0', sp.open === o.id && 'bg-primary-container/40')}>
+                      <tr key={o.id} id={`opp-${o.id}`} className={cn('border-b border-bo-line align-top last:border-0', sp.open === o.id && 'bg-bo-brand-tint/40')}>
                         <td className="max-w-80 p-3">
                           <p className="font-semibold break-words">{o.title}</p>
-                          <p className="text-body-sm text-on-surface-variant">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</p>
-                          {o.official_url ? <a href={o.official_url} {...EXT} className="text-body-sm break-all text-primary underline">{o.official_url}</a> : <p className="text-body-sm font-semibold text-error">Needs a link</p>}
+                          <p className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</p>
+                          {o.official_url ? <a href={o.official_url} {...EXT} className="text-bo-small break-all text-bo-brand-strong underline">{o.official_url}</a> : <p className="text-bo-small font-semibold text-bo-danger">Needs a link</p>}
                         </td>
                         <td className="p-3"><StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill></td>
                         <td className="p-3 whitespace-nowrap">{o.open_to_futa ?? '–'}</td>
@@ -257,12 +265,12 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                           {suggest && (
                             <form action={applyFoundDeadline} className="mt-1 flex flex-col items-start gap-1">
                               <input type="hidden" name="id" value={o.id} /><input type="hidden" name="date" value={suggest} />
-                              <span className="text-body-sm text-on-surface-variant">Seen on the page: {day(suggest)}</span>
+                              <span className="text-bo-small text-bo-ink-muted">Seen on the page: {day(suggest)}</span>
                               <AdminButton variant="text" icon="event">Use this date</AdminButton>
                             </form>
                           )}
                         </td>
-                        <td className="max-w-56 p-3 text-body-sm text-on-surface-variant">{o.checked_note ?? '–'}</td>
+                        <td className="max-w-56 p-3 text-bo-small text-bo-ink-muted">{o.checked_note ?? '–'}</td>
                         <td className="p-3">
                           <div className="flex flex-col items-start gap-1">
                             {o.status === 'suggested'
@@ -270,13 +278,13 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                               : <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="outlined">Edit</AdminButton>}
                             {watchReady && (
                               <details>
-                                <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Watching</summary>
+                                <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Watching</summary>
                                 <form action={setWatch} className="mt-2 flex w-72 flex-col gap-2">
                                   <input type="hidden" name="id" value={o.id} />
                                   <Field label="Page to watch" hint="The sponsor’s page about this programme works best (a home page says little).">
                                     <input name="watch_url" type="url" defaultValue={o.watch_url ?? o.official_url ?? ''} placeholder="https://" className={fieldClass} />
                                   </Field>
-                                  <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-primary" /> Check it automatically</label>
+                                  <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-bo-brand" /> Check it automatically</label>
                                   <AdminButton icon="check">Save</AdminButton>
                                 </form>
                               </details>
@@ -294,66 +302,75 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
         </>
       )}
 
-      {(tab === 'live' || tab === 'expired') && (() => {
-        const list = tab === 'live' ? live : expired;
-        if (!list.length) return <Empty>{tab === 'live' ? 'Nothing live. Approve a suggestion or add one by hand.' : 'Nothing has expired yet. Items expire by themselves the day after their deadline.'}</Empty>;
+      {(tab === 'live' || tab === 'expired') && (
+        <>
+          {[{ key: 'live' as const, list: live }, { key: 'expired' as const, list: expired }].map(({ key: part, list }) => (
+            <section key={part} aria-labelledby={`opps-${part}`} className="flex flex-col gap-3">
+              <h2 id={`opps-${part}`} className="text-bo-title text-bo-ink">{part === 'live' ? `Live (${live.length})` : `Expired (${expired.length})`}</h2>
+              {(() => {
+        if (!list.length) return <Empty>{part === 'live' ? 'Nothing live. Approve a suggestion or add one by hand.' : 'Nothing has expired yet. Items expire by themselves the day after their deadline.'}</Empty>;
         return (
           <ul className="flex flex-col gap-3">
             {list.map((o) => {
               const left = o.deadline ? Math.round((Date.parse(`${d10(o.deadline)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
               return (
-                <li key={o.id} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
+                <li key={o.id} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                    <h2 className="min-w-0 break-words text-title-md font-semibold">{o.title}</h2>
+                    <h3 className="min-w-0 break-words text-bo-title font-semibold">{o.title}</h3>
                     <StatusPill tone="neutral">{TYPE_LABEL[o.type]}</StatusPill>
-                    {tab === 'live' && <StatusPill tone={left != null && left <= 7 ? 'warn' : 'ok'}>{o.rolling ? 'Rolling' : left === 0 ? 'Closes today' : `Closes in ${left} day${left === 1 ? '' : 's'}`}</StatusPill>}
+                    {part === 'live' && <StatusPill tone={left != null && left <= 7 ? 'warn' : 'ok'}>{o.rolling ? 'Rolling' : left === 0 ? 'Closes today' : `Closes in ${left} day${left === 1 ? '' : 's'}`}</StatusPill>}
                   </div>
-                  <p className="text-body-sm text-on-surface-variant">{[o.sponsor, o.levels?.join(', '), o.deadline ? `deadline ${day(o.deadline)}` : null, o.approved_by ? `approved by ${o.approved_by}` : null].filter(Boolean).join(' · ')}</p>
-                  {o.summary && <p className="text-body-md">{o.summary}</p>}
+                  <p className="text-bo-small text-bo-ink-muted">{[o.sponsor, o.levels?.join(', '), o.deadline ? `deadline ${day(o.deadline)}` : null, o.approved_by ? `approved by ${o.approved_by}` : null].filter(Boolean).join(' · ')}</p>
+                  {o.summary && <p className="text-bo-body">{o.summary}</p>}
                   <div className="flex flex-wrap items-center gap-1">
                     <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} variant="outlined" icon="edit">Edit</AdminButton>
-                    {o.official_url && <a href={o.official_url} {...EXT} className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-label-lg font-semibold text-primary"><Icon name="open_in_new" size={20} />Official site</a>}
-                    {tab === 'live' && <form action={expireOpportunity}><input type="hidden" name="id" value={o.id} /><ConfirmButton question={`Take “${o.title}” off the site now, as expired?`} icon="event_busy">Mark as expired</ConfirmButton></form>}
-                    <form action={removeOpportunity}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value={tab} /><ConfirmButton question={`Delete “${o.title}”? It comes off the site. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
+                    {o.official_url && <a href={o.official_url} {...EXT} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong"><Icon name="open_in_new" size={20} />Official site</a>}
+                    {part === 'live' && <form action={expireOpportunity}><input type="hidden" name="id" value={o.id} /><ConfirmButton question={`Take “${o.title}” off the site now, as expired?`} icon="event_busy">Mark as expired</ConfirmButton></form>}
+                    <form action={removeOpportunity}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value={part} /><ConfirmButton question={`Delete “${o.title}”? It comes off the site. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
                   </div>
                 </li>
               );
             })}
           </ul>
         );
-      })()}
+              })()}
+            </section>
+          ))}
+        </>
+      )}
 
       {tab === 'add' && (
         <Panel title={editing ? `Edit “${editing.title}”` : from ? 'Approve a suggestion' : w ? `Add “${w.name}”` : 'Add an opportunity'}>
-          {from && <p className="mb-4 text-body-md text-on-surface-variant">Found on {from.source_id ? sourceName.get(from.source_id) : 'a source'}. Open it, find the sponsor’s own page, and write the summary yourself.</p>}
-          {w && <p className="mb-4 text-body-md text-on-surface-variant">From the watchlist ({openingLabel(w.usual_opening) || 'opening time not known'}). Check the official site first: add it only if it’s open now.</p>}
+          {from && <p className="mb-4 text-bo-body text-bo-ink-muted">Found on {from.source_id ? sourceName.get(from.source_id) : 'a source'}. Open it, find the sponsor’s own page, and write the summary yourself.</p>}
+          {w && <p className="mb-4 text-bo-body text-bo-ink-muted">From the watchlist ({openingLabel(w.usual_opening) || 'opening time not known'}). Check the official site first: add it only if it’s open now.</p>}
           {(sp.tab === 'edit' && !editing) ? <Empty>That opportunity wasn’t found.</Empty> : (
             <OpportunityForm key={editing?.id ?? from?.id ?? w?.id ?? 'new'} initial={initial} today={today} submitLabel={editing ? 'Save changes' : from ? 'Approve and publish' : 'Add and publish'} />
           )}
         </Panel>
       )}
 
-      {tab === 'sources' && (
+      {(tab === 'sources' || tab === 'watchlist') && (
         <>
+          <h2 className="text-bo-title text-bo-ink">Sources</h2>
           <Panel title="Add a source">
             <SourceFields />
           </Panel>
           {!sources.length ? <Empty>No sources yet. Add the scholarship sites and feeds you trust, or import a CSV below.</Empty> : (
             <ul className="flex flex-col gap-3">
               {sources.map((s) => (
-                <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
+                <li key={s.id} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                    <h2 className="text-title-md font-semibold">{s.name}</h2>
+                    <h3 className="text-bo-title font-semibold">{s.name}</h3>
                     <StatusPill tone={s.active ? 'ok' : 'off'}>{s.active ? 'On' : 'Off'}</StatusPill>
                     <StatusPill tone="neutral">{s.kind === 'rss' ? 'Feed' : 'Web page'}</StatusPill>
                   </div>
-                  <a href={s.url} {...EXT} className="break-all text-body-sm text-primary underline">{s.url}</a>
-                  <p className="text-body-md">{s.last_checked_at ? <>Last checked {when(s.last_checked_at)}: {s.last_result}</> : 'Not checked yet.'} <span className="text-on-surface-variant">Checked every {s.check_every_days === 1 ? 'day' : `${s.check_every_days} days`}.</span></p>
-                  {s.notes && <p className="text-body-sm text-on-surface-variant">{s.notes}</p>}
+                  <a href={s.url} {...EXT} className="break-all text-bo-small text-bo-brand-strong underline">{s.url}</a>
+                  <p className="text-bo-body">{s.last_checked_at ? <>Last checked {when(s.last_checked_at)}: {s.last_result}</> : 'Not checked yet.'} <span className="text-bo-ink-muted">Checked every {s.check_every_days === 1 ? 'day' : `${s.check_every_days} days`}.</span></p>
+                  {s.notes && <p className="text-bo-small text-bo-ink-muted">{s.notes}</p>}
                   <TestSource id={s.id} />
                   <div className="flex flex-wrap items-center gap-1">
                     <details>
-                      <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Edit</summary>
+                      <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Edit</summary>
                       <div className="mt-2"><SourceFields s={s} /></div>
                     </details>
                     <form action={setSourceActive}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={String(!s.active)} /><AdminButton variant="text" icon={s.active ? 'pause' : 'play_arrow'}>{s.active ? 'Switch off' : 'Switch on'}</AdminButton></form>
@@ -364,7 +381,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
             </ul>
           )}
           <Panel title="Import or export sources">
-            <p className="mb-3 text-body-md text-on-surface-variant">CSV columns: name, url, kind (rss or page), active (yes or no), check_every_days, notes. Sources with the same web address are updated.</p>
+            <p className="mb-3 text-bo-body text-bo-ink-muted">CSV columns: name, url, kind (rss or page), active (yes or no), check_every_days, notes. Sources with the same web address are updated.</p>
             <div className="flex flex-col gap-3 medium:flex-row medium:items-end">
               <form action={importSources} className="flex flex-col gap-3 medium:flex-row medium:items-end">
                 <Field label="CSV file"><input type="file" name="file" accept=".csv,text/csv" required className={fieldClass} /></Field>
@@ -376,26 +393,27 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
         </>
       )}
 
-      {tab === 'watchlist' && (
+      {(tab === 'sources' || tab === 'watchlist') && (
         <>
+          <h2 id="watchlist" className="mt-4 text-bo-title text-bo-ink">Watchlist</h2>
           <Panel title="Add to the watchlist">
             <WatchFields />
           </Panel>
           {!watch.length ? <Empty>The watchlist is empty. Import the CSV below.</Empty> : (
             <ul className="flex flex-col gap-3">
               {watch.map((x) => (
-                <li key={x.id} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
+                <li key={x.id} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
                   <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                    <h2 className="min-w-0 break-words text-title-md font-semibold">{x.name}</h2>
+                    <h3 className="min-w-0 break-words text-bo-title font-semibold">{x.name}</h3>
                     <StatusPill tone={x.opening_months.length ? 'neutral' : 'off'}>{x.usual_opening ? `Usually ${openingLabel(x.usual_opening)}` : 'Opening not known'}</StatusPill>
                   </div>
-                  <p className="text-body-sm text-on-surface-variant">{[x.fields, x.levels.join(', '), x.min_cgpa ? `CGPA ${x.min_cgpa}` : null, x.amount, x.source].filter(Boolean).join(' · ')}</p>
-                  {x.other_requirements && <p className="text-body-md">{x.other_requirements}</p>}
-                  <p className="text-body-sm text-on-surface-variant">Matched by: {[x.name, ...x.aliases].join(', ')}</p>
+                  <p className="text-bo-small text-bo-ink-muted">{[x.fields, x.levels.join(', '), x.min_cgpa ? `CGPA ${x.min_cgpa}` : null, x.amount, x.source].filter(Boolean).join(' · ')}</p>
+                  {x.other_requirements && <p className="text-bo-body">{x.other_requirements}</p>}
+                  <p className="text-bo-small text-bo-ink-muted">Matched by: {[x.name, ...x.aliases].join(', ')}</p>
                   <div className="flex flex-wrap items-center gap-1">
                     <AdminButton href={`/backoffice/scholarships?tab=add&watch=${x.id}`} variant="outlined" icon="add">Add it now</AdminButton>
                     <details>
-                      <summary className="inline-flex h-10 cursor-pointer items-center rounded-full px-3 text-label-lg font-semibold text-primary">Edit</summary>
+                      <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Edit</summary>
                       <div className="mt-2"><WatchFields x={x} /></div>
                     </details>
                     <form action={deleteWatch}><input type="hidden" name="id" value={x.id} /><ConfirmButton question={`Delete “${x.name}” from the watchlist? Opportunities already added stay. You can restore it from Recently deleted for 30 days.`} icon="delete">Delete</ConfirmButton></form>
@@ -405,7 +423,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
             </ul>
           )}
           <Panel title="Import or export the watchlist">
-            <p className="mb-3 text-body-md text-on-surface-variant">CSV columns, exactly: name, fields, levels, min_cgpa, usual_opening, amount, other_requirements, source. “November-December” becomes November and December; “Flexible” means no set month. A name already on the list is updated.</p>
+            <p className="mb-3 text-bo-body text-bo-ink-muted">CSV columns, exactly: name, fields, levels, min_cgpa, usual_opening, amount, other_requirements, source. “November-December” becomes November and December; “Flexible” means no set month. A name already on the list is updated.</p>
             <div className="flex flex-col gap-3 medium:flex-row medium:items-end">
               <form action={importWatchlist} className="flex flex-col gap-3 medium:flex-row medium:items-end">
                 <Field label="CSV file"><input type="file" name="file" accept=".csv,text/csv" required className={fieldClass} /></Field>
@@ -421,12 +439,12 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
         !recentlyDeleted.length ? <Empty>Nothing deleted in the last 30 days.</Empty> : (
           <ul className="flex flex-col gap-2">
             {recentlyDeleted.map((g) => (
-              <li key={`${g.kind}-${g.id}`} className="flex flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-4 min-[40rem]:flex-row min-[40rem]:items-center">
+              <li key={`${g.kind}-${g.id}`} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4 min-[40rem]:flex-row min-[40rem]:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="break-words text-title-sm font-semibold">{g.label}</p>
-                  <p className="text-body-sm text-on-surface-variant">{g.what} · deleted {when(g.deleted_at)}{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
+                  <p className="break-words text-bo-body-strong font-semibold">{g.label}</p>
+                  <p className="text-bo-small text-bo-ink-muted">{g.what} · deleted {when(g.deleted_at)}{g.deleted_by ? ` by ${g.deleted_by}` : ''} · restore until {restoreUntil(g.deleted_at)}</p>
                 </div>
-                <form action={restoreDeleted}><input type="hidden" name="kind" value={g.kind} /><input type="hidden" name="id" value={g.id} /><AdminButton variant="outlined" icon="restore">Restore</AdminButton></form>
+                <form action={restoreDeleted}><input type="hidden" name="kind" value={g.kind} /><input type="hidden" name="id" value={g.id} /><AdminButton variant="outlined" icon="restore_from_trash">Restore</AdminButton></form>
               </li>
             ))}
           </ul>
@@ -461,15 +479,15 @@ const SIGNAL: Record<string, { label: string; tone: 'ok' | 'off' | 'warn' | 'neu
 
 /** What the watcher last saw, and when. */
 function WatchBadge({ o }: { o: Opp }) {
-  if (o.watch_enabled === false) return <span className="text-body-sm text-on-surface-variant">Not watched{o.open_to_futa === 'No' ? ' (not for FUTA)' : ''}</span>;
-  if (!o.official_url && !o.watch_url) return <span className="text-body-sm text-on-surface-variant">Nothing to watch yet</span>;
-  if (!o.last_checked_at) return <span className="text-body-sm text-on-surface-variant">Not checked yet</span>;
+  if (o.watch_enabled === false) return <span className="text-bo-small text-bo-ink-muted">Not watched{o.open_to_futa === 'No' ? ' (not for FUTA)' : ''}</span>;
+  if (!o.official_url && !o.watch_url) return <span className="text-bo-small text-bo-ink-muted">Nothing to watch yet</span>;
+  if (!o.last_checked_at) return <span className="text-bo-small text-bo-ink-muted">Not checked yet</span>;
   const sig = SIGNAL[o.last_signal ?? 'unknown'] ?? SIGNAL.unknown;
   return (
     <div className="flex flex-col items-start gap-1">
       <StatusPill tone={(o.fail_count ?? 0) >= 3 ? 'warn' : sig.tone}>{(o.fail_count ?? 0) >= 3 ? 'Check by hand' : sig.label}</StatusPill>
-      <span className="text-body-sm text-on-surface-variant">Checked {ago(o.last_checked_at)}</span>
-      {o.last_signal_detail && <span className="text-body-sm text-on-surface-variant break-words">{o.last_signal_detail}</span>}
+      <span className="text-bo-small text-bo-ink-muted">Checked {ago(o.last_checked_at)}</span>
+      {o.last_signal_detail && <span className="text-bo-small text-bo-ink-muted break-words">{o.last_signal_detail}</span>}
     </div>
   );
 }

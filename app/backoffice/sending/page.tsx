@@ -48,18 +48,18 @@ export default async function SendingRoomPage() {
 
       <Panel title="Newsletters going out">
         {going.length === 0 ? <Empty>No newsletter is waiting to go out.</Empty> : (
-          <ul className="flex flex-col divide-y divide-outline-variant">
+          <ul className="flex flex-col divide-y divide-bo-line">
             {going.map((c) => (
               <li key={c.id}>
-                <Link href={`/backoffice/newsletters/${c.id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2.5 hover:text-primary">
+                <Link href={`/backoffice/newsletters/${c.id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2.5 hover:text-bo-brand-strong">
                   <span className="font-semibold">{c.subject || 'Untitled newsletter'}</span>
-                  <span className="text-body-sm text-on-surface-variant">{c.status === 'scheduled' ? 'Scheduled' : 'Sending'}{c.total_recipients ? ` · ${plural(c.total_recipients, 'person', 'people')}` : ''}</span>
+                  <span className="text-bo-small text-bo-ink-muted">{c.status === 'scheduled' ? 'Scheduled' : 'Sending'}{c.total_recipients ? ` · ${plural(c.total_recipients, 'person', 'people')}` : ''}</span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 text-body-sm text-on-surface-variant">A newsletter uses whatever room is left each day after the automatic emails, and carries on the next day if it doesn’t fit.</p>
+        <p className="mt-3 text-bo-small text-bo-ink-muted">A newsletter uses whatever room is left each day after the automatic emails, and carries on the next day if it doesn’t fit.</p>
       </Panel>
 
       <Panel title="Automatic emails, next 14 days">
@@ -67,11 +67,11 @@ export default async function SendingRoomPage() {
       </Panel>
 
       <Panel title="Alerts and replies (Resend)">
-        <p className="mb-4 text-body-md text-on-surface-variant">New-message alerts, “you’re subscribed” notes and the executives’ birthday list go by Resend, which has its own limit. When it’s full, Brevo sends them instead.</p>
+        <p className="mb-4 text-bo-body text-bo-ink-muted">New-message alerts, “you’re subscribed” notes and the executives’ birthday list go by Resend, which has its own limit. When it’s full, Brevo sends them instead.</p>
         <dl className="grid gap-4 medium:grid-cols-3">
-          <div><dt className="text-label-md font-semibold text-on-surface-variant">Today</dt><dd className="text-title-md font-semibold tabular-nums">{resendToday?.sent ?? 0} of {RESEND_DAILY()}</dd></div>
-          <div><dt className="text-label-md font-semibold text-on-surface-variant">This month</dt><dd className="text-title-md font-semibold tabular-nums">{resendMonth} of {RESEND_MONTHLY().toLocaleString('en-GB')}</dd></div>
-          <div><dt className="text-label-md font-semibold text-on-surface-variant">Brevo backup</dt><dd className="text-title-md font-semibold">{resendFull ? 'In use: Resend’s limit is reached' : backupToday ? `Used ${plural(backupToday, 'time')} today` : 'Not needed today'}</dd></div>
+          <div><dt className="text-bo-caption font-semibold text-bo-ink-muted">Today</dt><dd className="text-bo-title font-semibold tabular-nums">{resendToday?.sent ?? 0} of {RESEND_DAILY()}</dd></div>
+          <div><dt className="text-bo-caption font-semibold text-bo-ink-muted">This month</dt><dd className="text-bo-title font-semibold tabular-nums">{resendMonth} of {RESEND_MONTHLY().toLocaleString('en-GB')}</dd></div>
+          <div><dt className="text-bo-caption font-semibold text-bo-ink-muted">Brevo backup</dt><dd className="text-bo-title font-semibold">{resendFull ? 'In use: Resend’s limit is reached' : backupToday ? `Used ${plural(backupToday, 'time')} today` : 'Not needed today'}</dd></div>
         </dl>
       </Panel>
     </div>

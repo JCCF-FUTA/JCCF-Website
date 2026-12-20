@@ -37,24 +37,24 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         intro={<>From the contact form, newest first. Counselling messages are kept permanently and seen only by the backoffice accounts; ones waiting more than {COUNSELLING_OVERDUE_DAYS} days are highlighted. Don’t copy them into email or chats.</>}
       />
 
-      <nav aria-label="Message folders" className="mb-6 flex gap-1 overflow-x-auto border-b border-outline-variant">
+      <nav aria-label="Message folders" className="mb-6 flex gap-1 overflow-x-auto border-b border-bo-line">
         {TABS.map((t) => (
           <Link
             key={t.id}
             href={t.id === 'inbox' ? '/backoffice/messages' : `/backoffice/messages?tab=${t.id}`}
             aria-current={tab === t.id ? 'page' : undefined}
             className={cn(
-              '-mb-px inline-flex min-h-12 items-center gap-2 border-b-2 px-4 text-label-lg font-semibold',
-              tab === t.id ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface',
+              '-mb-px inline-flex min-h-12 items-center gap-2 border-b-2 px-4 text-bo-nav font-semibold',
+              tab === t.id ? 'border-bo-ink text-bo-brand-strong' : 'border-transparent text-bo-ink-muted hover:text-bo-ink',
             )}
           >
             {t.label}
-            <span className="tabular-nums text-body-sm font-normal">{counts[t.id]}</span>
+            <span className="tabular-nums text-bo-small font-normal">{counts[t.id]}</span>
           </Link>
         ))}
       </nav>
 
-      {error && <p className="mb-4 text-error">Could not load messages.</p>}
+      {error && <p className="mb-4 text-bo-danger">Could not load messages.</p>}
       {!groups.length ? (
         <Empty>{TABS.find((t) => t.id === tab)!.empty}</Empty>
       ) : (
@@ -63,9 +63,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
             const unread = g.items.filter((m) => !m.readAt).length;
             return (
               <section key={g.id} aria-labelledby={`group-${g.id}`}>
-                <h2 id={`group-${g.id}`} className="mb-3 flex items-baseline gap-3 text-title-md font-semibold">
+                <h2 id={`group-${g.id}`} className="mb-3 flex items-baseline gap-3 text-bo-title font-semibold">
                   {g.label}
-                  <span className="text-body-md font-normal text-on-surface-variant">
+                  <span className="text-bo-body font-normal text-bo-ink-muted">
                     {g.items.length}{unread ? `, ${unread} unread` : ''}
                   </span>
                 </h2>
@@ -90,26 +90,26 @@ function Row({ m }: { m: InboxMessage }) {
       <Link
         href={`/backoffice/messages/${m.id}`}
         className={cn(
-          'state-layer flex gap-3 rounded-xl border bg-surface p-4 medium:p-5',
-          overdue ? 'border-error bg-error-container/40' : 'border-outline-variant',
+          'state-layer flex gap-3 rounded-bo-md border bg-bo-surface p-4 medium:p-5',
+          overdue ? 'border-bo-danger bg-bo-danger-tint/40' : 'border-bo-line',
         )}
       >
-        <span aria-hidden="true" className={cn('mt-2 size-2.5 shrink-0 rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />
+        <span aria-hidden="true" className={cn('mt-2 size-2.5 shrink-0 rounded-bo-pill', unread ? 'bg-bo-ink' : 'bg-transparent')} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cn('text-title-sm', unread ? 'font-bold' : 'font-medium')}>{m.name}</span>
+            <span className={cn('text-bo-body-strong', unread ? 'font-bold' : 'font-medium')}>{m.name}</span>
             {unread && <span className="sr-only">(unread)</span>}
             {overdue && <StatusPill tone="warn"><Icon name="schedule" size={16} /> Waiting {daysWaiting(m.createdAt)} days</StatusPill>}
             {m.attendedAt && <StatusPill tone="ok">Attended {when(m.attendedAt)}</StatusPill>}
-            <span className="ml-auto text-body-sm text-on-surface-variant">{when(m.createdAt)}</span>
+            <span className="ml-auto text-bo-small text-bo-ink-muted">{when(m.createdAt)}</span>
           </div>
-          <p className={cn('truncate text-body-lg', unread && 'font-semibold')}>{m.subject}</p>
+          <p className={cn('truncate text-bo-body', unread && 'font-semibold')}>{m.subject}</p>
           {counselling ? (
-            <p className="text-body-md text-on-surface-variant">
+            <p className="text-bo-body text-bo-ink-muted">
               Reach by {REACH_BY.find((r) => r.id === m.reachBy)?.label.toLowerCase() ?? 'email'}. Open to read.
             </p>
           ) : (
-            <p className="line-clamp-2 text-body-md text-on-surface-variant">{m.message}</p>
+            <p className="line-clamp-2 text-bo-body text-bo-ink-muted">{m.message}</p>
           )}
         </div>
       </Link>

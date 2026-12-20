@@ -43,7 +43,7 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const barButton = 'state-layer inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold text-on-surface disabled:opacity-50';
+const barButton = 'state-layer inline-flex h-11 shrink-0 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-4 text-bo-nav font-semibold text-bo-ink disabled:opacity-50';
 
 /**
  * One list screen: its views (tabs), “Add person”, and the selection bar that appears at the bottom when
@@ -105,7 +105,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setEntry({ kind: 'add' })}
-            className="state-layer inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-label-lg font-semibold text-on-primary">
+            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-4 text-bo-nav font-semibold text-bo-on-ink">
             <Icon name="person_add" size={20} /> Add person
           </button>
           <Link href={`/backoffice/contacts/${o.slug}/import`} className={barButton}>
@@ -120,12 +120,12 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
 
         {views.length > 0 && (
           <nav aria-label="Views" className="-mx-4 overflow-x-auto px-4 medium:mx-0 medium:px-0">
-            <ul className="flex min-w-max gap-1 border-b border-outline-variant">
+            <ul className="flex min-w-max gap-1 border-b border-bo-line">
               {views.map((v) => (
                 <li key={v.key}>
                   <Link href={`/backoffice/contacts/${o.slug}?view=${v.key}`} scroll={false} aria-current={v.key === active ? 'page' : undefined}
-                    className={cn('state-layer -mb-px inline-flex h-12 items-center border-b-2 px-4 text-label-lg font-semibold',
-                      v.key === active ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface',
+                    className={cn('state-layer -mb-px inline-flex h-12 items-center border-b-2 px-4 text-bo-nav font-semibold',
+                      v.key === active ? 'border-bo-ink text-bo-brand-strong' : 'border-transparent text-bo-ink-muted hover:text-bo-ink',
                       v.key === 'grid' && 'hidden expanded:inline-flex')}>
                     {v.label}
                   </Link>
@@ -144,32 +144,32 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
 
         {n > 0 && (
           <div role="region" aria-label="Selected people"
-            className="sticky bottom-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgb(0_0_0/0.08)] medium:mx-0 medium:rounded-2xl medium:border medium:pb-3">
-            <span className="mr-auto text-body-lg" aria-live="polite"><strong className="tabular-nums">{n}</strong> selected</span>
+            className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex min-[48rem]:bottom-0 flex-wrap items-center gap-2 border-t border-bo-line bg-bo-surface-muted px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bo-pop medium:mx-0 medium:rounded-bo-xl medium:border medium:pb-3">
+            <span className="mr-auto text-bo-body" aria-live="polite"><strong className="tabular-nums">{n}</strong> selected</span>
             {canBulk && <button type="button" onClick={() => setBulk(true)} className={barButton}><Icon name="edit" size={20} /> Change selected</button>}
             <button type="button" onClick={() => setDanger('remove')} className={barButton}><Icon name="person_remove" size={20} /> Remove from this list</button>
-            <button type="button" onClick={() => setDanger('delete')} className={cn(barButton, 'border-error text-error')}><Icon name="delete" size={20} /> Delete person completely</button>
+            <button type="button" onClick={() => setDanger('delete')} className={cn(barButton, 'border-bo-danger text-bo-danger')}><Icon name="delete" size={20} /> Delete person completely</button>
             <button type="button" onClick={() => setExporting('csv')} className={barButton}><Icon name="download" size={20} /> Export CSV</button>
             {TO_ALUMNI.has(o.slug) && (
               <button type="button" disabled={pending} onClick={copyToAlumni} className={barButton}><Icon name="school" size={20} /> Copy to Alumni</button>
             )}
-            <button type="button" onClick={() => setSelected(new Set())} className="state-layer inline-flex h-10 items-center rounded-full px-3 text-label-lg font-semibold text-primary">Clear</button>
+            <button type="button" onClick={() => setSelected(new Set())} className="state-layer inline-flex h-11 items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Clear</button>
           </div>
         )}
       </div>
 
       {snack && (
         <div role={snack.tone === 'error' ? 'alert' : 'status'}
-          className={cn('fixed inset-x-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-xl px-4 py-3 text-body-md shadow-lg',
+          className={cn('fixed inset-x-4 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-bo-md px-4 py-3 text-bo-body shadow-bo-pop',
             n > 0 ? 'bottom-28 medium:bottom-24' : 'bottom-4',
-            snack.tone === 'error' ? 'bg-error-container text-on-error-container' : 'bg-inverse-surface text-inverse-on-surface')}>
+            snack.tone === 'error' ? 'bg-bo-danger-tint text-bo-danger' : 'bg-bo-ink text-bo-on-ink')}>
           <Icon name={snack.tone === 'error' ? 'error' : 'check_circle'} size={20} className="shrink-0" />
           <span className="flex-1">{snack.text}</span>
           {snack.undo && (
             <button type="button" onClick={() => { const u = snack.undo!; setSnack(null); void u(); }}
-              className="state-layer inline-flex h-10 items-center rounded-full px-3 font-semibold text-inverse-primary">Undo</button>
+              className="state-layer inline-flex h-11 items-center rounded-bo-pill px-3 font-semibold text-bo-on-ink underline">Undo</button>
           )}
-          <button type="button" onClick={() => setSnack(null)} aria-label="Dismiss" className="state-layer inline-flex size-10 items-center justify-center rounded-full"><Icon name="close" size={20} /></button>
+          <button type="button" onClick={() => setSnack(null)} aria-label="Dismiss" className="state-layer inline-flex size-11 items-center justify-center rounded-bo-pill"><Icon name="close" size={20} /></button>
         </div>
       )}
 
@@ -202,19 +202,19 @@ function CsvExport({ o, chosen, onClose, say }: { o: ScreenOptions; chosen: Memb
   }
   return (
     <Modal title={`Export ${people(chosen.length)} as CSV`} onClose={onClose}>
-      <label className="flex cursor-pointer gap-3 rounded-xl border border-outline-variant p-3">
-        <input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+      <label className="flex cursor-pointer gap-3 rounded-bo-md border border-bo-line p-3">
+        <input type="checkbox" checked={contact} onChange={(e) => setContact(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
         <span className="flex flex-col">
-          <span className="text-body-lg font-semibold">Include email, phone and birthday</span>
-          <span className="text-body-md text-on-surface-variant">{contact ? 'Keep the file private and delete it when you’re done.' : 'Off: the file has names and positions only.'}</span>
+          <span className="text-bo-body font-semibold">Include email, phone and birthday</span>
+          <span className="text-bo-body text-bo-ink-muted">{contact ? 'Keep the file private and delete it when you’re done.' : 'Off: the file has names and positions only.'}</span>
         </span>
       </label>
-      <p className="text-body-md text-on-surface-variant">Columns: {cols.join(', ')}. The export is noted in the change history.</p>
+      <p className="text-bo-body text-bo-ink-muted">Columns: {cols.join(', ')}. The export is noted in the change history.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={(e) => void go(e.currentTarget)} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary">
+        <button type="button" onClick={(e) => void go(e.currentTarget)} className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink">
           <Icon name="download" size={20} /> Download
         </button>
-        <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+        <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
       </div>
     </Modal>
   );

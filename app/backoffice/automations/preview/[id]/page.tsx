@@ -15,7 +15,7 @@ export default async function AutomationPreview({ params }: { params: Promise<{ 
         actions={<AdminButton href="/backoffice/automations#upcoming" variant="outlined" icon="arrow_back">Automatic emails</AdminButton>}
       />
       {'error' in res ? <Notice tone="warn" title="No preview">{res.error}</Notice> : (
-        <iframe title="Email preview" srcDoc={res.html} sandbox="" className="h-[80svh] w-full max-w-[640px] rounded-xl border border-outline-variant bg-white" />
+        <iframe title="Email preview" srcDoc={res.html} sandbox="" data-bo="" data-theme="light" className="h-[80svh] w-full max-w-[40rem] rounded-bo-md border border-bo-line bg-bo-surface" />
       )}
     </div>
   );

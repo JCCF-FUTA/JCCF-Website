@@ -14,8 +14,8 @@ export async function Budget({ sb }: { sb: SupabaseClient | null }) {
     ? 'Brevo has fewer emails left today than the usual daily cap, so its number is used. It resets at midnight, Lagos time.'
     : 'Emails Brevo can still send today: newsletters, automatic emails, tests and backup alerts. It resets at midnight, Lagos time.';
   return (
-    <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-surface-container px-4 text-label-lg font-semibold tabular-nums" title={title}>
-      <Icon name="send" size={20} className="text-on-surface-variant" /> {a.left} of {a.limit} left today
+    <span className="inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-surface-muted px-4 text-bo-nav font-semibold tabular-nums" title={title}>
+      <Icon name="send" size={20} className="text-bo-ink-muted" /> {a.left} of {a.limit} left today
     </span>
   );
 }

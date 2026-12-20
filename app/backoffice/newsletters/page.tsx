@@ -2,11 +2,10 @@ import Link from 'next/link';
 import { integrations } from '@/lib/integrations';
 import { TEMPLATES, type Template } from '@/lib/newsletter/content';
 import { requireExecutive, when } from '../guard';
-import { cn } from '@/lib/cn';
 import { missingColumn, restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { ConfirmButton } from '../ConfirmButton';
-import { RowMenu } from '../RowMenu';
-import { AdminButton, Empty, Notice, PageTitle, StatusPill } from '../ui';
+import { Button, Card, DataTable, StatusChip, Tabs, type ChipTone } from '@/components/backoffice/ui';
+import { AdminButton, Empty, Notice, PageTitle } from '../ui';
 import { deleteDraft, restoreDraft } from './actions';
 import { Budget } from './Budget';
 import { subscriberCounts } from './data';
@@ -78,111 +77,86 @@ export default async function NewslettersPage({ searchParams }: { searchParams: 
       {sp.error && <Notice tone="warn" title="That didn’t work">{sp.error}</Notice>}
       {sp.done === 'deleted' && <Notice title="Draft deleted">It’s under Recently deleted for 30 days if you need it back.</Notice>}
 
-      <nav aria-label="Filter messages" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-        {FILTERS.map((f) => (
-          <Link key={f.key} href={f.key ? `/backoffice/newsletters?filter=${f.key}` : '/backoffice/newsletters'} aria-current={filter === f.key ? 'page' : undefined}
-            className={cn('inline-flex h-12 shrink-0 items-center rounded-full border px-4 text-label-lg font-semibold', filter === f.key ? 'border-transparent bg-primary-container text-on-primary-container' : 'border-outline-variant hover:bg-surface-container')}>
-            {f.label}
-          </Link>
-        ))}
-      </nav>
+      <DataTable<Row>
+        label="Messages"
+        rows={filter === 'deleted' ? [] : rows}
+        rowKey={(c) => c.id}
+        filters={<Tabs label="Filter messages" items={FILTERS.map((f) => ({ label: f.label, href: f.key ? `/backoffice/newsletters?filter=${f.key}` : '/backoffice/newsletters', current: filter === f.key }))} />}
+        empty={filter === 'deleted' && rows.length ? undefined : <Empty>{emptyText[filter]}</Empty>}
+        columns={[
+          {
+            key: 'subject', header: 'Subject',
+            cell: (c) => (
+              <span className="flex min-w-0 flex-col">
+                <Link href={`/backoffice/newsletters/${c.id}`} className="break-words text-bo-body-strong text-bo-ink hover:text-bo-brand-strong hover:underline">{c.subject.trim() || 'Untitled message'}</Link>
+                <span className="text-bo-small text-bo-ink-muted">{TEMPLATES[c.template]?.label ?? c.template}</span>
+              </span>
+            ),
+          },
+          { key: 'status', header: 'Status', cell: (c) => <StatusChip tone={toneOf(c.status)}>{STATUS[c.status]?.label ?? c.status}</StatusChip> },
+          { key: 'date', header: 'Date', className: 'whitespace-nowrap', cell: (c) => when(c.sent_started_at ?? c.updated_at) },
+          { key: 'sent', header: 'Sent', className: 'whitespace-nowrap tabular-nums', cell: (c) => <SentCell total={c.total_recipients} s={stats.get(c.id)} /> },
+          { key: 'opened', header: 'Opened', className: 'whitespace-nowrap tabular-nums', cell: (c) => <Share s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} what="views" /> },
+          { key: 'clicked', header: 'Clicked', className: 'whitespace-nowrap tabular-nums', hideOnCard: true, cell: (c) => <Share s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} what="clickers" /> },
+        ]}
+        menu={(c) => (isDraft(c.status) && softDeleteReady ? <DraftMenuItems id={c.id} /> : null)}
+        menuLabel={(c) => `More for ${c.subject.trim() || 'this draft'}`}
+      />
 
-      {!rows.length ? (
-        <Empty>{emptyText[filter]}</Empty>
-      ) : filter === 'deleted' ? (
-        <ul className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface">
-          {rows.map((c) => (
-            <li key={c.id} className="flex flex-col gap-2 p-4 medium:flex-row medium:items-center medium:gap-4">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-semibold break-words">{c.subject.trim() || 'Untitled message'}</span>
-                <span className="text-body-sm text-on-surface-variant">Deleted {when(c.deleted_at!)}{c.deleted_by ? ` by ${c.deleted_by}` : ''} · restore until {restoreUntil(c.deleted_at!)}</span>
-              </div>
-              <form action={restoreDraft.bind(null, c.id)}><AdminButton icon="restore_from_trash" variant="outlined">Restore</AdminButton></form>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <>
-          {/* Phones: one card per message; tap for the full numbers. */}
-          <ul className="flex flex-col gap-3 min-[40rem]:hidden">
+      {filter === 'deleted' && rows.length > 0 && (
+        <Card>
+          <ul className="flex flex-col divide-y divide-bo-line">
             {rows.map((c) => (
-              <li key={c.id} className="relative flex items-start gap-2 rounded-xl border border-outline-variant bg-surface p-4">
-                <Link href={`/backoffice/newsletters/${c.id}`} className="flex min-w-0 flex-1 flex-col gap-1.5 after:absolute after:inset-0 after:rounded-xl">
-                  <span className="font-semibold break-words text-on-surface">{c.subject.trim() || 'Untitled message'}</span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-on-surface-variant">
-                    <StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill>
-                    <span>{when(c.sent_started_at ?? c.updated_at)}</span>
-                    <span>{c.total_recipients == null ? 'Draft' : `Sent to ${stats.get(c.id)?.sent ?? 0}`}</span>
-                  </span>
-                </Link>
-                {isDraft(c.status) && softDeleteReady && <div className="relative z-10 -my-2 -mr-2"><DraftMenu id={c.id} /></div>}
+              <li key={c.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 min-[40rem]:flex-row min-[40rem]:items-center min-[40rem]:gap-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="break-words text-bo-body-strong">{c.subject.trim() || 'Untitled message'}</span>
+                  <span className="text-bo-small text-bo-ink-muted">Deleted {when(c.deleted_at!)}{c.deleted_by ? ` by ${c.deleted_by}` : ''} · restore until {restoreUntil(c.deleted_at!)}</span>
+                </div>
+                <form action={restoreDraft.bind(null, c.id)}><Button icon="restore_from_trash" variant="secondary">Restore</Button></form>
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-xl border border-outline-variant bg-surface min-[40rem]:block">
-            <table className="w-full text-left text-body-md">
-              <thead>
-                <tr className="border-b border-outline-variant text-on-surface-variant">
-                  {['Subject', 'Template', 'Status', 'Date', 'Sent', 'Delivered', 'Est. views', 'Clicked', 'Bounced', 'Unsubscribed'].map((h) => <th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}
-                  <th className="p-3"><span className="sr-only">More</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => (
-                  <tr key={c.id} className="border-b border-outline-variant last:border-0">
-                    <td className="p-3"><Link href={`/backoffice/newsletters/${c.id}`} className="font-semibold text-primary">{c.subject.trim() || 'Untitled message'}</Link></td>
-                    <td className="p-3">{TEMPLATES[c.template]?.label ?? c.template}</td>
-                    <td className="p-3"><StatusPill tone={STATUS[c.status]?.tone ?? 'off'}>{STATUS[c.status]?.label ?? c.status}</StatusPill></td>
-                    <td className="p-3 whitespace-nowrap">{when(c.sent_started_at ?? c.updated_at)}</td>
-                    <td className="p-3 whitespace-nowrap tabular-nums"><SentCell total={c.total_recipients} s={stats.get(c.id)} /></td>
-                    <Rates s={c.total_recipients == null ? undefined : { ...EMPTY_STATS, ...stats.get(c.id) }} />
-                    <td className="p-1 text-right">{isDraft(c.status) && softDeleteReady && <DraftMenu id={c.id} />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+        </Card>
       )}
     </div>
   );
 }
 
-function DraftMenu({ id }: { id: string }) {
+/** The ⋯ menu on a draft: Delete is last and always confirms (a soft delete). */
+function DraftMenuItems({ id }: { id: string }) {
   return (
-    <RowMenu label="More for this draft">
-      <form action={deleteDraft.bind(null, id)}>
-        <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" className="text-error">Delete draft</ConfirmButton>
-      </form>
-    </RowMenu>
+    <form action={deleteDraft.bind(null, id)}>
+      <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." confirmLabel="Delete draft" icon="delete" variant="danger-text">Delete draft</ConfirmButton>
+    </form>
   );
 }
 
+const toneOf = (status: string): ChipTone => {
+  const t = STATUS[status]?.tone;
+  return t === 'ok' ? 'success' : t === 'warn' ? 'warning' : t === 'neutral' ? 'info' : 'muted';
+};
+
 /** "120 of 300", with what's still waiting or failed underneath. Drafts show a dash. */
 function SentCell({ total, s }: { total: number | null; s?: Stats }) {
-  if (total == null) return <span className="text-on-surface-variant">–</span>;
+  if (total == null) return <span className="text-bo-ink-muted">–</span>;
   const sent = s?.sent ?? 0;
   const extra = [s?.waiting ? `${s.waiting} waiting` : '', s?.failed ? `${s.failed} failed` : ''].filter(Boolean).join(' · ');
   return (
     <>
-      {sent === total ? sent : <>{sent} <span className="text-on-surface-variant">of {total}</span></>}
-      {extra && <span className="block text-body-sm text-on-surface-variant">{extra}</span>}
+      {sent === total ? sent : <>{sent} <span className="text-bo-ink-muted">of {total}</span></>}
+      {extra && <span className="block text-bo-small text-bo-ink-muted">{extra}</span>}
     </>
   );
 }
 
-/** Delivered, estimated views and clicks as a share of what was delivered (or sent); bounces and unsubscribes of what was sent. */
-function Rates({ s }: { s?: Omit<Stats, 'campaign_id'> }) {
-  if (!s || !s.sent) return <>{[0, 1, 2, 3, 4].map((i) => <td key={i} className="p-3 text-on-surface-variant">–</td>)}</>;
+/** Views or clickers out of what was delivered (or sent): the count first, then the share. Drafts show a dash. */
+function Share({ s, what }: { s?: Omit<Stats, 'campaign_id'>; what: 'views' | 'clickers' }) {
+  if (!s || !s.sent) return <span className="text-bo-ink-muted">–</span>;
   const base = s.delivered || s.sent;
-  const cell = (v: string, sub?: string) => <td className="p-3 whitespace-nowrap tabular-nums">{v}{sub && <span className="block text-body-sm text-on-surface-variant">{sub}</span>}</td>;
   return (
     <>
-      {cell(pct(s.delivered, s.sent))}
-      {cell(pct(s.views, base))}
-      {cell(pct(s.clickers, base), s.clicks ? `${s.clicks} click${s.clicks === 1 ? '' : 's'}` : undefined)}
-      {cell(String(s.bounced))}
-      {cell(String(s.unsubscribed))}
+      {s[what]} <span className="text-bo-ink-muted">of {base}</span>
+      <span className="block text-bo-small text-bo-ink-muted">{pct(s[what], base)}{what === 'clickers' && s.clicks ? ` · ${s.clicks} click${s.clicks === 1 ? '' : 's'}` : ''}</span>
     </>
   );
 }

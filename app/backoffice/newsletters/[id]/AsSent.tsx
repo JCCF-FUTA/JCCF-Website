@@ -24,13 +24,13 @@ export function AsSent({ html, text }: { html: string; text: string }) {
     return () => { f.removeEventListener('load', fit); window.removeEventListener('resize', fit); };
   }, [view, html]);
   return (
-    <section aria-label="As sent" className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-4 medium:p-5">
+    <section aria-label="As sent" className="flex flex-col gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-4 medium:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-title-md font-semibold">View as sent</h2>
+        <h2 className="text-bo-title font-semibold">View as sent</h2>
         <div className="flex gap-1" role="group" aria-label="Show">
           {(['email', 'text'] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={cn('state-layer inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-label-lg font-semibold', view === v ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+              className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill px-3 text-bo-nav font-semibold', view === v ? 'bg-bo-ink text-bo-on-ink' : 'text-bo-ink')}>
               <Icon name={v === 'email' ? 'mail' : 'article'} size={20} /> {v === 'email' ? 'Email' : 'Plain text'}
             </button>
           ))}
@@ -39,11 +39,11 @@ export function AsSent({ html, text }: { html: string; text: string }) {
       {view === 'email' ? (
         <iframe ref={frame} title="The email as sent" srcDoc={html} sandbox="allow-same-origin"
           style={height ? { height: Math.min(height, 4000) } : undefined}
-          className="h-[80svh] w-full rounded-xl border-0 bg-[#f3eeed]" />
+          data-bo="" data-theme="light" className="h-[80svh] w-full rounded-bo-md border-0 bg-bo-surface-muted" />
       ) : (
-        <pre className="max-h-[80svh] overflow-auto whitespace-pre-wrap rounded-xl bg-surface-container-low p-4 font-sans text-body-md">{text}</pre>
+        <pre className="max-h-[80svh] overflow-auto whitespace-pre-wrap rounded-bo-md bg-bo-surface-muted p-4 font-sans text-bo-body">{text}</pre>
       )}
-      <p className="text-body-sm text-on-surface-variant">Each person’s unsubscribe link and “why you’re getting this” line were filled in for them; samples are shown here.</p>
+      <p className="text-bo-small text-bo-ink-muted">Each person’s unsubscribe link and “why you’re getting this” line were filled in for them; samples are shown here.</p>
     </section>
   );
 }

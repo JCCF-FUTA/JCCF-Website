@@ -45,7 +45,7 @@ export function DocForm({ specKey, id, raw, studioOnly, canSave, refOptions = {}
       case 'body': return <BodyField name={f.name} label={f.label} hint={f.hint} initial={v} studioOnly={studioOnly[f.name]} studioHref={studioHref} postBlocks={f.postBlocks} disabled={off} onBusy={onBusy} />;
       case 'boolean':
         return (
-          <label className="flex min-h-12 items-center gap-3 text-body-lg">
+          <label className="flex min-h-12 items-center gap-3 text-bo-body">
             <input type="checkbox" name={f.name} defaultChecked={v === 'on' || v === 'true'} disabled={off} className="size-5 accent-[var(--color-primary)]"
               onChange={f.name === 'allDay' ? (e) => setAllDay(e.target.checked) : undefined} />
             {f.label}
@@ -55,11 +55,11 @@ export function DocForm({ specKey, id, raw, studioOnly, canSave, refOptions = {}
         const on = new Set(v.split(',').filter(Boolean));
         return (
           <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 text-label-lg font-semibold">{f.label}</legend>
-            {f.hint && <p className="mb-1 text-body-sm text-on-surface-variant">{f.hint}</p>}
+            <legend className="mb-1 text-bo-nav font-semibold">{f.label}</legend>
+            {f.hint && <p className="mb-1 text-bo-small text-bo-ink-muted">{f.hint}</p>}
             <div className="grid gap-x-6 medium:grid-cols-2">
               {f.options?.map((o) => (
-                <label key={o.value} className="flex min-h-12 items-center gap-3 text-body-lg">
+                <label key={o.value} className="flex min-h-12 items-center gap-3 text-bo-body">
                   <input type="checkbox" name={f.name} value={o.value} defaultChecked={on.has(o.value)} disabled={off} className="size-5 accent-[var(--color-primary)]" />
                   {o.title}
                 </label>
@@ -123,33 +123,33 @@ export function DocForm({ specKey, id, raw, studioOnly, canSave, refOptions = {}
         </Section>
       ))}
       {settingsAction ? (
-        <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-outline-variant bg-surface-container-low/95 px-4 py-4 backdrop-blur medium:mx-0 medium:rounded-2xl medium:border medium:px-5">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] min-[48rem]:bottom-0 -mx-4 flex flex-col gap-3 border-t border-bo-line bg-bo-surface-muted px-4 py-4  medium:mx-0 medium:rounded-bo-xl medium:border medium:px-5">
           {state?.done && (
-            <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md">
-              <span className="inline-flex items-center gap-1.5 font-semibold"><Icon name="check_circle" size={20} className="text-primary" /> Draft saved. The website hasn’t changed.</span>
-              {state.preview && <a href={state.preview} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1 font-semibold text-primary">Open the preview <Icon name="open_in_new" size={20} /></a>}
+            <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-bo-body">
+              <span className="inline-flex items-center gap-1.5 font-semibold"><Icon name="check_circle" size={20} className="text-bo-brand-strong" /> Draft saved. The website hasn’t changed.</span>
+              {state.preview && <a href={state.preview} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-bo-brand-strong">Open the preview <Icon name="open_in_new" size={20} /></a>}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button name="intent" value="publish" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+            <button name="intent" value="publish" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill bg-bo-ink px-6 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
               {pending ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="check" size={20} />} Publish
             </button>
-            <button name="intent" value="preview" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold disabled:opacity-50">
+            <button name="intent" value="preview" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill border border-bo-line bg-bo-surface px-5 text-bo-nav font-semibold disabled:opacity-50">
               <Icon name="visibility" size={20} /> Preview
             </button>
-            <button name="intent" value="draft" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-full px-4 text-label-lg font-semibold text-primary disabled:opacity-50">
+            <button name="intent" value="draft" disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill px-4 text-bo-nav font-semibold text-bo-brand-strong disabled:opacity-50">
               <Icon name="drafts" size={20} /> Save draft
             </button>
           </div>
-          <p className="text-body-sm text-on-surface-variant">{busy > 0 ? 'Wait for the pictures to finish uploading.' : 'Publish puts it on the website within a minute. You can undo it from History.'}</p>
+          <p className="text-bo-small text-bo-ink-muted">{busy > 0 ? 'Wait for the pictures to finish uploading.' : 'Publish puts it on the website within a minute. You can undo it from History.'}</p>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
-        <button disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+        <button disabled={off || pending || busy > 0} className="state-layer inline-flex h-12 items-center gap-2 rounded-bo-pill bg-bo-ink px-6 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
           {pending ? <Icon name="progress_activity" size={20} className="animate-spin" /> : <Icon name="check" size={20} />}
           {id ? 'Save changes' : `Publish ${spec.label.toLowerCase()}`}
         </button>
-        <span className="text-body-sm text-on-surface-variant">{busy > 0 ? 'Wait for the pictures to finish uploading.' : 'It shows on the website within a minute.'}</span>
+        <span className="text-bo-small text-bo-ink-muted">{busy > 0 ? 'Wait for the pictures to finish uploading.' : 'It shows on the website within a minute.'}</span>
       </div>
       )}
     </form>

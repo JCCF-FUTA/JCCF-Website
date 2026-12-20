@@ -9,14 +9,14 @@ export type DialogKind = 'link' | 'button' | 'scripture' | 'image';
 export type DialogValues = Record<string, string>;
 
 const TITLES: Record<DialogKind, string> = { link: 'Link', button: 'Button', scripture: 'Scripture', image: 'Photo' };
-export const field = 'w-full rounded-lg border border-outline bg-surface px-4 py-3 text-body-lg text-on-surface outline-none focus:border-2 focus:border-primary focus:px-[15px] aria-invalid:border-error';
+export const field = 'w-full min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-4 py-3 text-bo-body text-bo-ink aria-invalid:border-bo-danger';
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-label-lg font-semibold">{label}</span>
+      <span className="text-bo-nav font-semibold">{label}</span>
       {children}
-      {error ? <span className="text-body-sm text-error">{error}</span> : hint && <span className="text-body-sm text-on-surface-variant">{hint}</span>}
+      {error ? <span className="text-bo-small text-bo-danger">{error}</span> : hint && <span className="text-bo-small text-bo-ink-muted">{hint}</span>}
     </label>
   );
 }
@@ -75,9 +75,9 @@ export function BlockDialog({ kind, initial, editing, canUpload, onSave, onRemov
 
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="block-dialog-title"
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-surface p-0 text-on-surface shadow-xl backdrop:bg-black/40">
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-bo-xl bg-bo-surface p-0 text-bo-ink shadow-bo-pop backdrop:bg-bo-ink/40">
       <form onSubmit={submit} className="flex flex-col gap-4 p-6">
-        <h2 id="block-dialog-title" className="text-title-lg font-semibold">{editing ? 'Edit' : 'Add'} {TITLES[kind].toLowerCase()}</h2>
+        <h2 id="block-dialog-title" className="text-bo-title-lg font-semibold">{editing ? 'Edit' : 'Add'} {TITLES[kind].toLowerCase()}</h2>
 
         {kind === 'link' && (
           <Field label="Web address" error={errors.href}>
@@ -106,14 +106,14 @@ export function BlockDialog({ kind, initial, editing, canUpload, onSave, onRemov
         {kind === 'image' && (<>
           {v.src && (
             // eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary preview in the admin only
-            <img src={v.src} alt="" className="max-h-56 w-full rounded-xl object-cover" />
+            <img src={v.src} alt="" className="max-h-56 w-full rounded-bo-md object-cover" />
           )}
           <Field label={v.src ? 'Replace the photo' : 'Photo'} hint={canUpload ? 'JPG or PNG, up to 10 MB. It’s resized for email automatically.' : undefined} error={errors.src}>
             <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={onFile} disabled={!canUpload || uploading}
-              className="text-body-md file:mr-3 file:h-10 file:rounded-full file:border file:border-outline-variant file:bg-surface file:px-4 file:font-semibold" />
+              className="text-bo-body file:mr-3 file:h-11 file:rounded-bo-pill file:border file:border-bo-line file:bg-bo-surface file:px-4 file:font-semibold" />
           </Field>
-          {!canUpload && <p className="text-body-sm text-on-tertiary-container">Uploads need Cloudinary keys (SETUP.md, Cloudinary).</p>}
-          {uploading && <p role="status" className="flex items-center gap-2 text-body-md"><Icon name="progress_activity" size={20} className="animate-spin" /> Uploading…</p>}
+          {!canUpload && <p className="text-bo-small text-bo-warning">Uploads need Cloudinary keys (SETUP.md, Cloudinary).</p>}
+          {uploading && <p role="status" className="flex items-center gap-2 text-bo-body"><Icon name="progress_activity" size={20} className="animate-spin" /> Uploading…</p>}
           <Field label="Describe the photo" hint="Read aloud to people using screen readers, and shown when images are off." error={errors.alt}>
             <input value={v.alt ?? ''} onChange={set('alt')} maxLength={200} placeholder="e.g. Students worshipping at the combined service" className={field} aria-invalid={!!errors.alt || undefined} />
           </Field>
@@ -123,10 +123,10 @@ export function BlockDialog({ kind, initial, editing, canUpload, onSave, onRemov
         </>)}
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button disabled={uploading} className="state-layer inline-flex h-10 items-center rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">{editing ? 'Save' : 'Add'}</button>
-          <button type="button" onClick={() => ref.current?.close()} className="state-layer inline-flex h-10 items-center rounded-full px-4 text-label-lg font-semibold text-primary">Cancel</button>
+          <button disabled={uploading} className="state-layer inline-flex h-11 items-center rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">{editing ? 'Save' : 'Add'}</button>
+          <button type="button" onClick={() => ref.current?.close()} className="state-layer inline-flex h-11 items-center rounded-bo-pill px-4 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
           {editing && onRemove && (
-            <button type="button" onClick={onRemove} className="state-layer ml-auto inline-flex h-10 items-center gap-1 rounded-full px-4 text-label-lg font-semibold text-error">
+            <button type="button" onClick={onRemove} className="state-layer ml-auto inline-flex h-11 items-center gap-1 rounded-bo-pill px-4 text-bo-nav font-semibold text-bo-danger">
               <Icon name="delete" size={20} /> Remove
             </button>
           )}

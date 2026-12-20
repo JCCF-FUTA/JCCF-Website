@@ -61,14 +61,14 @@ function timeLeft(sec: number) {
 
 function Bar({ pct, label }: { pct: number; label: string }) {
   return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-surface-container-high">
-      <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-standard" style={{ width: `${pct}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-bo-pill bg-bo-surface-muted">
+      <div className="h-full rounded-bo-pill bg-bo-ink transition-[width] duration-300 ease-standard" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-const outlineButton = 'state-layer inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-4 text-label-lg font-semibold';
-const filledButton = 'state-layer inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-label-lg font-semibold text-on-primary';
+const outlineButton = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-4 text-bo-nav font-semibold';
+const filledButton = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-4 text-bo-nav font-semibold text-bo-on-ink';
 
 /**
  * Sermon audio upload, straight from the browser to Cloudinary (a signed upload: the server signs, the secret
@@ -198,23 +198,23 @@ export function AudioUpload({ title, date, onUploaded, onBusyChange, disabled }:
   const sizes = (c: Converted, total: number, done = false) => `Original: ${formatMb(c.original)} → ${done ? 'Uploaded' : 'Uploading'}: ${formatMb(total)}`;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-dashed border-outline-variant p-4">
+    <div className="flex flex-col gap-3 rounded-bo-md border border-dashed border-bo-line p-4">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={disabled || busy || state.phase === 'warn'}
           onClick={() => input.current?.click()}
-          className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold disabled:opacity-50"
+          className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-5 text-bo-nav font-semibold disabled:opacity-50"
         >
           <Icon name="upload" size={20} /> {state.phase === 'done' ? 'Upload a different file' : 'Choose the audio file'}
         </button>
-        <span className="text-body-sm text-on-surface-variant">Audio or video, up to {MAX_SOURCE_MB} MB. Big files are made into a small MP3 here first.</span>
+        <span className="text-bo-small text-bo-ink-muted">Audio or video, up to {MAX_SOURCE_MB} MB. Big files are made into a small MP3 here first.</span>
         <input ref={input} type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.opus,.mp4,.mov,.webm,audio/*,video/mp4,video/quicktime,video/webm" className="sr-only" tabIndex={-1}
           onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
 
       {state.phase === 'warn' && (
-        <div role="alert" className="flex flex-col gap-3 rounded-lg bg-surface-container-high p-4 text-body-md">
+        <div role="alert" className="flex flex-col gap-3 rounded-bo-sm bg-bo-surface-muted p-4 text-bo-body">
           <p className="flex items-start gap-2"><Icon name="error" size={20} className="mt-0.5 shrink-0" /> {BIG_ON_PHONE}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void prepare(state.file)} className={filledButton}>Continue anyway</button>
@@ -229,22 +229,22 @@ export function AudioUpload({ title, date, onUploaded, onBusyChange, disabled }:
         const eta = pct >= 2 && elapsed > 3 ? (elapsed * (100 - pct)) / pct : null;
         return (
           <div className="flex flex-col gap-2">
-            <span className="text-label-md font-semibold text-on-surface-variant">Step 1 of 2</span>
-            <div className="flex justify-between gap-3 text-body-sm">
+            <span className="text-bo-caption font-semibold text-bo-ink-muted">Step 1 of 2</span>
+            <div className="flex justify-between gap-3 text-bo-small">
               <span className="font-semibold">Preparing your audio</span>
               <span className="shrink-0 tabular-nums">{state.loading ? 'Starting…'
                 : state.durationSec ? `${pct}%${eta != null ? ` · ${timeLeft(eta)}` : ''}`
                 : `${formatDuration(state.doneSec)} done`}</span>
             </div>
             <Bar pct={pct} label="Preparing the audio" />
-            <p className="text-body-sm text-on-surface-variant">
+            <p className="text-bo-small text-bo-ink-muted">
               <span className="break-all">{state.name}</span>
               {state.durationSec && state.kbps
                 ? ` (${formatDuration(state.durationSec)}, ${formatMb(state.original)}) becomes an MP3 of about ${formatMb(expectedMp3Bytes(state.durationSec, state.kbps))} (${state.kbps} kbps, mono).`
                 : ` (${formatMb(state.original)}) becomes a small MP3.`}
               {state.loading && ' The converter loads the first time (about 32 MB).'}
             </p>
-            <p className="text-body-sm text-on-surface-variant">Keep this page open. Nothing is uploaded until this step is finished.</p>
+            <p className="text-bo-small text-bo-ink-muted">Keep this page open. Nothing is uploaded until this step is finished.</p>
             <div>
               <button type="button" onClick={() => abort.current?.abort()} className={outlineButton}>
                 <Icon name="close" size={20} /> Cancel
@@ -258,16 +258,16 @@ export function AudioUpload({ title, date, onUploaded, onBusyChange, disabled }:
         const pct = state.total ? Math.floor((state.sent / state.total) * 100) : 0;
         return (
           <div className="flex flex-col gap-2">
-            {state.converted && <span className="text-label-md font-semibold text-on-surface-variant">Step 2 of 2</span>}
-            <div className="flex justify-between gap-3 text-body-sm">
+            {state.converted && <span className="text-bo-caption font-semibold text-bo-ink-muted">Step 2 of 2</span>}
+            <div className="flex justify-between gap-3 text-bo-small">
               <span className={state.converted ? 'font-semibold' : 'truncate'}>{state.converted ? 'Uploading' : state.name}</span>
               <span className="shrink-0 tabular-nums">{pct}% · {Math.round(state.sent / 1024 / 1024)} of {Math.round(state.total / 1024 / 1024)} MB</span>
             </div>
             <Bar pct={pct} label="Upload progress" />
-            {state.converted && <p className="text-body-sm text-on-surface-variant tabular-nums">{sizes(state.converted, state.total)}</p>}
-            {state.phase === 'uploading' && <p className="text-body-sm text-on-surface-variant">Keep this page open until it reaches 100%.</p>}
+            {state.converted && <p className="text-bo-small text-bo-ink-muted tabular-nums">{sizes(state.converted, state.total)}</p>}
+            {state.phase === 'uploading' && <p className="text-bo-small text-bo-ink-muted">Keep this page open until it reaches 100%.</p>}
             {state.phase === 'paused' && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-body-md">
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-bo-body">
                 <span>{state.error} The upload is paused at {pct}%; it carries on from there.</span>
                 <button type="button" onClick={() => void run()} className={filledButton}>
                   <Icon name="refresh" size={20} /> Retry
@@ -279,16 +279,16 @@ export function AudioUpload({ title, date, onUploaded, onBusyChange, disabled }:
       })()}
 
       {state.phase === 'done' && (
-        <div role="status" className="flex flex-col gap-1 text-body-md">
-          <p className="flex items-center gap-2 text-[#0b5a28]"><Icon name="check_circle" size={20} /> {state.name} uploaded. Save the sermon to publish it.</p>
-          {state.converted && <p className="text-body-sm text-on-surface-variant tabular-nums">{sizes(state.converted, state.total, true)}</p>}
+        <div role="status" className="flex flex-col gap-1 text-bo-body">
+          <p className="flex items-center gap-2 text-bo-success"><Icon name="check_circle" size={20} /> {state.name} uploaded. Save the sermon to publish it.</p>
+          {state.converted && <p className="text-bo-small text-bo-ink-muted tabular-nums">{sizes(state.converted, state.total, true)}</p>}
           {state.converted?.video && <p className="flex items-start gap-2 font-semibold"><Icon name="info" size={20} className="mt-0.5 shrink-0" /> {VIDEO_REMINDER}</p>}
         </div>
       )}
       {state.phase === 'error' && (
-        <div role="alert" className="text-body-md text-error">
+        <div role="alert" className="text-bo-body text-bo-danger">
           <p>{state.error}</p>
-          {state.tip && !state.error.includes(AUDIO_TIP) && <p className="mt-1 text-on-surface-variant">Tip: {AUDIO_TIP}</p>}
+          {state.tip && !state.error.includes(AUDIO_TIP) && <p className="mt-1 text-bo-ink-muted">Tip: {AUDIO_TIP}</p>}
         </div>
       )}
     </div>

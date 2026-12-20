@@ -12,11 +12,11 @@ const slugPart = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/
 
 function Choice({ name, value, checked, onChange, title, hint }: { name: string; value: string; checked: boolean; onChange: () => void; title: string; hint?: string }) {
   return (
-    <label className={cn('flex cursor-pointer gap-3 rounded-xl border p-3', checked ? 'border-primary bg-primary-container/40' : 'border-outline-variant')}>
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="mt-0.5 size-5 shrink-0 accent-primary" />
+    <label className={cn('flex cursor-pointer gap-3 rounded-bo-md border p-3', checked ? 'border-bo-ink bg-bo-brand-tint/40' : 'border-bo-line')}>
+      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
       <span className="flex flex-col">
-        <span className="text-body-lg font-semibold">{title}</span>
-        {hint && <span className="text-body-md text-on-surface-variant">{hint}</span>}
+        <span className="text-bo-body font-semibold">{title}</span>
+        {hint && <span className="text-bo-body text-bo-ink-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -45,10 +45,10 @@ export function ExportDialog({ o, onClose }: { o: ScreenOptions; onClose: () => 
       <form method="get" action="/backoffice/contacts/export/household" className="flex flex-col gap-5"
         onSubmit={(e) => { const el = e.currentTarget; setTimeout(() => closeModal(el), 300); }}>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-title-sm font-semibold">What to export</legend>
+          <legend className="mb-2 text-bo-body-strong font-semibold">What to export</legend>
           <Choice name="what" value="office" checked={what === 'office'} onChange={() => setWhat('office')} title="One office" hint="Everyone who has held it, newest first." />
           {what === 'office' && (
-            <label className="ml-8 flex max-w-sm flex-col gap-1 text-label-lg font-semibold">
+            <label className="ml-8 flex max-w-sm flex-col gap-1 text-bo-nav font-semibold">
               Office
               <select name="office" value={office} onChange={(e) => setOffice(e.target.value)} className={field}>
                 {o.offices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
@@ -60,18 +60,18 @@ export function ExportDialog({ o, onClose }: { o: ScreenOptions; onClose: () => 
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-title-sm font-semibold">Sessions</legend>
+          <legend className="mb-2 text-bo-body-strong font-semibold">Sessions</legend>
           <Choice name="sessions" value="all" checked={range === 'all'} onChange={() => setRange('all')} title="All sessions" />
           <Choice name="sessions" value="range" checked={range === 'range'} onChange={() => setRange('range')} title="A range of generations" />
           {range === 'range' && (
             <div className="ml-8 grid max-w-sm grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 text-label-lg font-semibold">
+              <label className="flex flex-col gap-1 text-bo-nav font-semibold">
                 From
                 <select name="from" value={from} onChange={(e) => setFrom(e.target.value)} className={field}>
                   {[...o.sessions].reverse().map((s) => <option key={s.id} value={s.generation}>{s.generation} · {s.label}</option>)}
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-label-lg font-semibold">
+              <label className="flex flex-col gap-1 text-bo-nav font-semibold">
                 To
                 <select name="to" value={to} onChange={(e) => setTo(e.target.value)} className={field}>
                   {o.sessions.map((s) => <option key={s.id} value={s.generation}>{s.generation} · {s.label}</option>)}
@@ -81,32 +81,32 @@ export function ExportDialog({ o, onClose }: { o: ScreenOptions; onClose: () => 
           )}
         </fieldset>
 
-        <label className="flex cursor-pointer gap-3 rounded-xl border border-outline-variant p-3">
-          <input type="checkbox" name="contact" value="1" checked={contact} onChange={(e) => setContact(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+        <label className="flex cursor-pointer gap-3 rounded-bo-md border border-bo-line p-3">
+          <input type="checkbox" name="contact" value="1" checked={contact} onChange={(e) => setContact(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
           <span className="flex flex-col">
-            <span className="text-body-lg font-semibold">Include email, phone and birthday</span>
-            <span className="text-body-md text-on-surface-variant">
+            <span className="text-bo-body font-semibold">Include email, phone and birthday</span>
+            <span className="text-bo-body text-bo-ink-muted">
               {contact ? 'The file will hold people’s contact details. Keep it private and delete it when you’re done.' : 'Without this, the file has only generation, session, office, full name and fellowship.'}
             </span>
           </span>
         </label>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-title-sm font-semibold">File type</legend>
+          <legend className="mb-2 text-bo-body-strong font-semibold">File type</legend>
           <div className="grid gap-2 medium:grid-cols-2">
             <Choice name="format" value="xlsx" checked={format === 'xlsx'} onChange={() => setFormat('xlsx')} title="Excel (.xlsx)" hint={what === 'office' ? undefined : 'Separate sheets.'} />
             <Choice name="format" value="csv" checked={format === 'csv'} onChange={() => setFormat('csv')} title="CSV" hint="One file, with office and generation columns." />
           </div>
         </fieldset>
 
-        <p className="text-body-md text-on-surface-variant">
-          You’ll get <span className="font-semibold text-on-surface break-all">{filename}</span>. People in Recently deleted are never included. The export is noted in the change history.
+        <p className="text-bo-body text-bo-ink-muted">
+          You’ll get <span className="font-semibold text-bo-ink break-all">{filename}</span>. People in Recently deleted are never included. The export is noted in the change history.
         </p>
         <div className="flex flex-wrap gap-2">
-          <button className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary">
+          <button className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink">
             <Icon name="download" size={20} /> Download
           </button>
-          <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+          <button type="button" onClick={(e) => closeModal(e.currentTarget)} className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
         </div>
       </form>
     </Modal>

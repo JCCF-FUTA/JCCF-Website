@@ -72,10 +72,10 @@ export const squarePhoto = (url: string, px: number) =>
 export function Avatar({ m, size = 56, className }: { m: Pick<Member, 'name' | 'photoUrl'>; size?: number; className?: string }) {
   if (m.photoUrl) {
     // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already resizes; no second optimiser
-    return <img src={squarePhoto(m.photoUrl, size * 2)} alt="" width={size} height={size} loading="lazy" className={cn('shrink-0 rounded-xl bg-surface-container-high object-cover', className)} style={{ width: size, height: size }} />;
+    return <img src={squarePhoto(m.photoUrl, size * 2)} alt="" width={size} height={size} loading="lazy" className={cn('shrink-0 rounded-bo-md bg-bo-surface-muted object-cover', className)} style={{ width: size, height: size }} />;
   }
   return (
-    <span aria-hidden="true" className={cn('flex shrink-0 items-center justify-center rounded-xl bg-primary-container font-semibold text-on-primary-container', className)}
+    <span aria-hidden="true" className={cn('flex shrink-0 items-center justify-center rounded-bo-md bg-bo-brand-tint font-semibold text-bo-ink', className)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>
       {initials(m.name)}
     </span>
@@ -87,14 +87,14 @@ export function Tick({ m, className }: { m: Member; className?: string }) {
   const { selected, toggle, o } = useUI();
   return (
     <input type="checkbox" checked={selected.has(m.id)} onChange={() => toggle(m.id)}
-      aria-label={`Select ${entryLabel(m, o.slug)}`} className={cn('size-5 shrink-0 accent-primary', className)} />
+      aria-label={`Select ${entryLabel(m, o.slug)}`} className={cn('size-5 shrink-0 accent-bo-brand', className)} />
   );
 }
 
 /** A person’s name, linked to their page. */
 export function PersonLink({ m, className }: { m: Member; className?: string }) {
   const { o } = useUI();
-  return <Link href={personHref(m, o.slug)} className={cn('font-semibold text-primary', className)}>{displayName(m)}</Link>;
+  return <Link href={personHref(m, o.slug)} className={cn('font-semibold text-bo-brand-strong', className)}>{displayName(m)}</Link>;
 }
 
 /** The small “Change” button on an entry. */
@@ -102,7 +102,7 @@ export function ChangeButton({ m }: { m: Member }) {
   const { edit } = useUI();
   return (
     <button type="button" onClick={() => edit(m)}
-      className="state-layer inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-label-lg font-semibold text-primary">
+      className="state-layer inline-flex h-9 shrink-0 items-center gap-1 rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">
       Change<span className="sr-only"> {m.name}</span>
     </button>
   );
@@ -112,17 +112,17 @@ export function ChangeButton({ m }: { m: Member }) {
 export function EmptySeat({ label, prefill, className }: { label?: string; prefill: EntryInput; className?: string }) {
   const { add } = useUI();
   return (
-    <span className={cn('flex flex-wrap items-center gap-x-2 text-body-md text-on-surface-variant', className)}>
+    <span className={cn('flex flex-wrap items-center gap-x-2 text-bo-body text-bo-ink-muted', className)}>
       Empty
       <span aria-hidden="true">—</span>
-      <button type="button" onClick={() => add(prefill)} className="state-layer -mx-2 inline-flex min-h-10 items-center rounded-full px-2 font-semibold text-primary">
+      <button type="button" onClick={() => add(prefill)} className="state-layer -mx-2 inline-flex min-h-11 items-center rounded-bo-pill px-2 font-semibold text-bo-brand-strong">
         Add{label && <span className="sr-only"> {label}</span>}
       </button>
     </span>
   );
 }
 
-export const dash = <span className="text-on-surface-variant">–</span>;
+export const dash = <span className="text-bo-ink-muted">–</span>;
 
 export function sessionHeading(s: SessionOpt) {
   return `${ordinalWord(s.generation)} Generation${s.name ? ` · ${s.name}` : ''}`;

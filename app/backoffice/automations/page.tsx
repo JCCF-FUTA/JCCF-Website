@@ -115,7 +115,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <Check name="test_mode" label="Test mode" hint="Only the executives get the emails, marked [TEST]." checked={on('test_mode')} />
             <Check name="paused_all" label="Pause everything" hint="Nothing automatic goes out until you untick this." checked={on('paused_all')} />
           </div>
-          <div className="grid gap-3 border-t border-outline-variant pt-5 medium:grid-cols-2">
+          <div className="grid gap-3 border-t border-bo-line pt-5 medium:grid-cols-2">
             {SWITCHES.filter((s) => !settings || s.key in settings).map((s) => <Check key={s.key} name={s.key} label={s.label} hint={s.hint} checked={settings ? on(s.key) : true} />)}
             {settings && 'scholarships_on' in settings && <input type="hidden" name="has_scholarships" value="1" />}
           </div>
@@ -124,14 +124,14 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       </Panel>
 
       <Panel title="Sending room">
-        <p className="text-body-md text-on-surface-variant">The next 14 days of planned emails against the daily limit, with newsletters, now has its own tab under Messages.</p>
-        <Link href="/backoffice/sending" className="mt-3 inline-flex h-10 items-center gap-1 text-label-lg font-semibold text-primary">Open the Sending room <Icon name="arrow_forward" size={20} /></Link>
+        <p className="text-bo-body text-bo-ink-muted">The next 14 days of planned emails against the daily limit, with newsletters, now has its own tab under Messages.</p>
+        <Link href="/backoffice/sending" className="mt-3 inline-flex h-11 items-center gap-1 text-bo-nav font-semibold text-bo-brand-strong">Open the Sending room <Icon name="arrow_forward" size={20} /></Link>
       </Panel>
 
       <Panel title="Next 30 days" className="scroll-mt-8">
         <span id="upcoming" />
         {!upcoming.length ? <Empty>Nothing planned yet. The daily job plans the next 30 days each morning; press Plan now to do it straight away.</Empty> : (
-          <ul className="flex flex-col divide-y divide-outline-variant">
+          <ul className="flex flex-col divide-y divide-bo-line">
             {upcoming.map((m) => (
               <li key={m.id} className="flex flex-col gap-2 py-3">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -145,12 +145,12 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                     <AdminButton href={`/backoffice/automations/preview/${m.id}`} variant="text" icon="visibility">Preview</AdminButton>
                     {m.kind !== 'birthday_admin_digest' && (
                       <details className="group">
-                        <summary className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-label-lg font-semibold text-primary">Edit</summary>
+                        <summary className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-bo-pill px-4 text-bo-nav font-semibold text-bo-brand-strong">Edit</summary>
                         <form action={editMessage} className="mt-2 flex w-full max-w-xl flex-col gap-3">
                           <input type="hidden" name="id" value={m.id} />
-                          <label className="flex flex-col gap-1.5"><span className="text-label-lg font-semibold">Subject</span>
+                          <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">Subject</span>
                             <input name="subject" defaultValue={m.subject_override ?? ''} maxLength={150} placeholder="Leave empty for the usual subject" className={fieldClass} /></label>
-                          <label className="flex flex-col gap-1.5"><span className="text-label-lg font-semibold">{m.kind === 'gs_weekly' ? 'This week’s note' : 'Opening words'}</span>
+                          <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">{m.kind === 'gs_weekly' ? 'This week’s note' : 'Opening words'}</span>
                             <textarea name="body" rows={3} defaultValue={m.body_override ?? ''} maxLength={4000} placeholder="Leave empty for the usual words" className={fieldClass} /></label>
                           <div><AdminButton icon="check">Save</AdminButton></div>
                         </form>
@@ -160,7 +160,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                   </div>
                 )}
                 {m.status === 'skipped' && <form action={unskipMessage} className="medium:pl-[8.5rem]"><input type="hidden" name="id" value={m.id} /><AdminButton variant="text" icon="undo">Send it after all</AdminButton></form>}
-                {m.kind === 'custom' && <p className="text-body-sm text-on-surface-variant medium:pl-[8.5rem]">A “Send later” message. <Link className="font-semibold text-primary underline" href={`/backoffice/newsletters/${m.ref}`}>Open it in Newsletters</Link> to change it.</p>}
+                {m.kind === 'custom' && <p className="text-bo-small text-bo-ink-muted medium:pl-[8.5rem]">A “Send later” message. <Link className="font-semibold text-bo-brand-strong underline" href={`/backoffice/newsletters/${m.ref}`}>Open it in Newsletters</Link> to change it.</p>}
               </li>
             ))}
           </ul>
@@ -171,42 +171,42 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         <span id="texts" />
         <form action={saveTexts} className="flex flex-col gap-5">
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Note in the Saturday email to General Secretaries</span>
+            <span className="text-bo-nav font-semibold">Note in the Saturday email to General Secretaries</span>
             <textarea name="gs_weekly_note" rows={3} maxLength={1000} defaultValue={String(settings?.gs_weekly_note ?? '')} className={fieldClass} placeholder="e.g. Please send your fellowship’s attendance for the Love Feast by Friday." />
-            <span className="text-body-sm text-on-surface-variant">Goes in every Saturday email until you change or clear it. Announcements have their own page.</span>
+            <span className="text-bo-small text-bo-ink-muted">Goes in every Saturday email until you change or clear it. Announcements have their own page.</span>
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">New-month message</span>
+            <span className="text-bo-nav font-semibold">New-month message</span>
             <textarea name="new_month_message" rows={4} maxLength={2000} defaultValue={String(settings?.new_month_message ?? '')} className={fieldClass} placeholder="Leave empty for the standard greeting." />
-            <span className="text-body-sm text-on-surface-variant">Opens the email on the 1st, above the month’s programmes. Leave a blank line between paragraphs.</span>
+            <span className="text-bo-small text-bo-ink-muted">Opens the email on the 1st, above the month’s programmes. Leave a blank line between paragraphs.</span>
           </label>
           <div><AdminButton icon="check" disabled={!settings}>Save words</AdminButton></div>
         </form>
       </Panel>
 
       <Panel title="History (last 30 days)">
-        <h3 className="mb-2 text-title-sm font-semibold">Emails sent each day</h3>
-        <p className="mb-3 text-body-sm text-on-surface-variant">Newsletters, automatic emails, tests and backup alerts, against today’s limit of {limit}.</p>
+        <h3 className="mb-2 text-bo-body-strong font-semibold">Emails sent each day</h3>
+        <p className="mb-3 text-bo-small text-bo-ink-muted">Newsletters, automatic emails, tests and backup alerts, against today’s limit of {limit}.</p>
         <ul className="mb-6 flex flex-col gap-1.5" aria-label="Emails sent per day, last 14 days">
           {days.map((d) => {
             const n = sentBy.get(d) ?? 0;
             return (
-              <li key={d} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 text-body-sm tabular-nums">
-                <span className={d === today ? 'font-semibold' : 'text-on-surface-variant'}>{d === today ? 'Today' : shortDay(d)}</span>
-                <span className="relative h-3 rounded-full bg-surface-container">
-                  <span className={`absolute inset-y-0 left-0 rounded-full ${n >= limit ? 'bg-error' : 'bg-primary'}`} style={{ width: `${Math.min(100, (n / max) * 100)}%` }} />
-                  <span className="absolute inset-y-[-3px] w-px bg-on-surface-variant" style={{ left: `${(limit / max) * 100}%` }} aria-hidden="true" />
+              <li key={d} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 text-bo-small tabular-nums">
+                <span className={d === today ? 'font-semibold' : 'text-bo-ink-muted'}>{d === today ? 'Today' : shortDay(d)}</span>
+                <span className="relative h-3 rounded-bo-pill bg-bo-surface-muted">
+                  <span className={`absolute inset-y-0 left-0 rounded-bo-pill ${n >= limit ? 'bg-bo-danger' : 'bg-bo-ink'}`} style={{ width: `${Math.min(100, (n / max) * 100)}%` }} />
+                  <span className="absolute inset-y-[-3px] w-px bg-bo-ink-muted" style={{ left: `${(limit / max) * 100}%` }} aria-hidden="true" />
                 </span>
                 <span className="text-right">{n}</span>
               </li>
             );
           })}
         </ul>
-        <h3 className="mb-2 text-title-sm font-semibold">Automatic emails</h3>
+        <h3 className="mb-2 text-bo-body-strong font-semibold">Automatic emails</h3>
         {!history.length ? <Empty>Nothing yet.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-body-md">
-              <thead><tr className="border-b border-outline-variant text-on-surface-variant">
+            <table className="w-full text-left text-bo-body">
+              <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted"><tr>
                 {['Day', 'Email', 'Result', 'People', 'Delivered', 'Est. views', 'Clicked', 'What happened'].map((h) => <th key={h} className="p-3 font-semibold whitespace-nowrap">{h}</th>)}
               </tr></thead>
               <tbody>
@@ -215,15 +215,15 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                   const base = s ? (s.delivered || s.sent) : 0;
                   const st = STATUS_WORDS[m.status] ?? STATUS_WORDS.planned;
                   return (
-                    <tr key={m.id} className="border-b border-outline-variant align-top last:border-0">
+                    <tr key={m.id} className="border-b border-bo-line align-top last:border-0">
                       <td className="p-3 whitespace-nowrap tabular-nums">{shortDay(m.due_date)}</td>
-                      <td className="p-3">{KIND_LABEL[m.kind]}{m.title ? <span className="block text-body-sm text-on-surface-variant">{m.title}</span> : null}</td>
+                      <td className="p-3">{KIND_LABEL[m.kind]}{m.title ? <span className="block text-bo-small text-bo-ink-muted">{m.title}</span> : null}</td>
                       <td className="p-3"><StatusPill tone={st.tone}>{m.test && m.status === 'sent' ? 'Test copy' : m.status === 'planned' ? 'Waiting' : st.label}</StatusPill></td>
                       <td className="p-3 whitespace-nowrap tabular-nums">{m.test ? `${m.audience_size ?? 0} would have` : m.audience_size == null ? '–' : `${m.sent_count} of ${m.audience_size}`}</td>
                       <td className="p-3 tabular-nums">{s?.sent ? pct(s.delivered, s.sent) : '–'}</td>
                       <td className="p-3 tabular-nums">{s?.sent ? pct(s.views, base) : '–'}</td>
                       <td className="p-3 tabular-nums">{s?.sent ? pct(s.clickers, base) : '–'}</td>
-                      <td className="p-3 text-body-sm text-on-surface-variant">{m.error ?? (m.status === 'sent' ? 'Sent by Brevo.' : '')}</td>
+                      <td className="p-3 text-bo-small text-bo-ink-muted">{m.error ?? (m.status === 'sent' ? 'Sent by Brevo.' : '')}</td>
                     </tr>
                   );
                 })}
@@ -231,13 +231,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             </table>
           </div>
         )}
-        <h3 className="mt-6 mb-2 text-title-sm font-semibold">Alerts and notes to people</h3>
-        {!logSummary.length ? <p className="text-body-md text-on-surface-variant">None in the last 30 days.</p> : (
-          <ul className="flex flex-col gap-1 text-body-md">
+        <h3 className="mt-6 mb-2 text-bo-body-strong font-semibold">Alerts and notes to people</h3>
+        {!logSummary.length ? <p className="text-bo-body text-bo-ink-muted">None in the last 30 days.</p> : (
+          <ul className="flex flex-col gap-1 text-bo-body">
             {logSummary.map((l) => (
               <li key={`${l.kind}|${l.provider}|${l.status}`} className="flex flex-wrap gap-x-2">
                 <span className="font-semibold">{l.n} × {alertLabel(l.kind)}</span>
-                <span className="text-on-surface-variant">{l.status === 'sent' ? `sent by ${l.provider === 'brevo' ? 'Brevo (backup)' : 'Resend'}` : 'not sent: both Resend and Brevo failed'} · last {shortDay(lagosDayOf(l.last))}</span>
+                <span className="text-bo-ink-muted">{l.status === 'sent' ? `sent by ${l.provider === 'brevo' ? 'Brevo (backup)' : 'Resend'}` : 'not sent: both Resend and Brevo failed'} · last {shortDay(lagosDayOf(l.last))}</span>
               </li>
             ))}
           </ul>
@@ -265,12 +265,12 @@ function LastRun({ runs, lastDaily, lastRun, missing }: { runs: RunRow[]; lastDa
       {lastDaily && (
         lastDaily.error
           ? <Notice tone="error" title={`Last run: ${runTime(lastDaily.started_at)}. It had a problem.`}>{lastDaily.error}</Notice>
-          : <p className="text-body-md text-on-surface-variant"><span className="font-semibold text-on-surface">Last run: {runTime(lastDaily.started_at)}</span> · planned {lastDaily.planned_count} · sent {lastDaily.sent_count}{lastDaily.dropped_count ? ` · ${n(lastDaily.dropped_count, 'person', 'people')} missed out (limit)` : ''}{testCopies ? ` · ${n(testCopies, 'test copy', 'test copies')} to the executives` : ''}{!lastDaily.finished_at ? ' · still running or stopped part-way' : ''}</p>
+          : <p className="text-bo-body text-bo-ink-muted"><span className="font-semibold text-bo-ink">Last run: {runTime(lastDaily.started_at)}</span> · planned {lastDaily.planned_count} · sent {lastDaily.sent_count}{lastDaily.dropped_count ? ` · ${n(lastDaily.dropped_count, 'person', 'people')} missed out (limit)` : ''}{testCopies ? ` · ${n(testCopies, 'test copy', 'test copies')} to the executives` : ''}{!lastDaily.finished_at ? ' · still running or stopped part-way' : ''}</p>
       )}
-      {lastRun && lastRun.kind === 'plan' && lastRun !== lastDaily && <p className="text-body-sm text-on-surface-variant">Plan now pressed {runTime(lastRun.started_at)}: {lastRun.error ?? `${n(lastRun.planned_count, 'email')} in the plan.`}</p>}
+      {lastRun && lastRun.kind === 'plan' && lastRun !== lastDaily && <p className="text-bo-small text-bo-ink-muted">Plan now pressed {runTime(lastRun.started_at)}: {lastRun.error ?? `${n(lastRun.planned_count, 'email')} in the plan.`}</p>}
       {runs.length > 1 && (
-        <details className="text-body-sm text-on-surface-variant">
-          <summary className="cursor-pointer font-semibold text-primary">Earlier runs</summary>
+        <details className="text-bo-small text-bo-ink-muted">
+          <summary className="cursor-pointer font-semibold text-bo-brand-strong">Earlier runs</summary>
           <ul className="mt-2 flex flex-col gap-1">
             {runs.slice(1).map((r) => <li key={r.id}>{runTime(r.started_at)} · {r.kind === 'plan' ? 'Plan now' : 'Daily job'} · {r.error ? r.error : `planned ${r.planned_count} · sent ${r.sent_count}`}</li>)}
           </ul>
@@ -282,9 +282,9 @@ function LastRun({ runs, lastDaily, lastRun, missing }: { runs: RunRow[]; lastDa
 
 function Check({ name, label, hint, checked }: { name: string; label: string; hint: string; checked: boolean }) {
   return (
-    <label className="flex min-h-12 items-start gap-3 rounded-xl p-2 hover:bg-surface-container-low">
-      <input type="checkbox" name={name} defaultChecked={checked} className="mt-0.5 size-5 shrink-0 accent-primary" />
-      <span><span className="font-semibold">{label}</span><span className="block text-body-sm text-on-surface-variant">{hint}</span></span>
+    <label className="flex min-h-12 items-start gap-3 rounded-bo-md p-2 hover:bg-bo-surface-muted">
+      <input type="checkbox" name={name} defaultChecked={checked} className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
+      <span><span className="font-semibold">{label}</span><span className="block text-bo-small text-bo-ink-muted">{hint}</span></span>
     </label>
   );
 }

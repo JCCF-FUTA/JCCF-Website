@@ -68,19 +68,19 @@ function download(name: string, body: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const chip = (on: boolean) => cn('state-layer inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-label-lg font-semibold',
-  on ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant');
-const primary = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50';
-const outlined = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-5 text-label-lg font-semibold disabled:opacity-50';
-const small = 'state-layer inline-flex min-h-10 items-center rounded-full px-3 text-label-lg font-semibold text-primary';
+const chip = (on: boolean) => cn('state-layer inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-bo-pill border px-4 text-bo-nav font-semibold',
+  on ? 'border-bo-ink bg-bo-brand-tint text-bo-ink' : 'border-bo-line');
+const primary = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50';
+const outlined = 'state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill border border-bo-line bg-bo-surface px-5 text-bo-nav font-semibold disabled:opacity-50';
+const small = 'state-layer inline-flex min-h-11 items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong';
 
 function Section({ title, count, tone, children, open = true }: { title: string; count: number; tone?: 'warn' | 'error'; children: React.ReactNode; open?: boolean }) {
   if (!count) return null;
   return (
-    <details open={open} className={cn('group rounded-2xl border bg-surface', tone === 'error' ? 'border-error' : tone === 'warn' ? 'border-tertiary' : 'border-outline-variant')}>
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 text-title-sm font-semibold">
-        {tone && <Icon name={tone === 'error' ? 'error' : 'help'} size={20} className={tone === 'error' ? 'text-error' : 'text-on-tertiary-container'} />}
-        {title} <span className="font-normal text-on-surface-variant">({count})</span>
+    <details open={open} className={cn('group rounded-bo-xl border bg-bo-surface', tone === 'error' ? 'border-bo-danger' : tone === 'warn' ? 'border-bo-warning' : 'border-bo-line')}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 text-bo-body-strong font-semibold">
+        {tone && <Icon name={tone === 'error' ? 'error' : 'help'} size={20} className={tone === 'error' ? 'text-bo-danger' : 'text-bo-warning'} />}
+        {title} <span className="font-normal text-bo-ink-muted">({count})</span>
         <Icon name="keyboard_arrow_down" size={20} className="ml-auto transition-transform group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-3 px-4 pb-4">{children}</div>
@@ -89,13 +89,13 @@ function Section({ title, count, tone, children, open = true }: { title: string;
 }
 
 const Names = ({ rows }: { rows: PlanRow[] }) => (
-  <ul className="flex flex-col divide-y divide-outline-variant text-body-md">
+  <ul className="flex flex-col divide-y divide-bo-line text-bo-body">
     {rows.map((r) => (
       <li key={r.row} className="flex flex-wrap gap-x-2 py-1.5">
-        <span className="text-on-surface-variant tabular-nums">Row {r.row}</span>
+        <span className="text-bo-ink-muted tabular-nums">Row {r.row}</span>
         <span className="font-semibold">{r.name}</span>
-        {r.label && <span className="text-on-surface-variant">· {r.label}</span>}
-        {r.who.kind === 'existing' && <span className="text-on-surface-variant">· already in contacts</span>}
+        {r.label && <span className="text-bo-ink-muted">· {r.label}</span>}
+        {r.who.kind === 'existing' && <span className="text-bo-ink-muted">· already in contacts</span>}
       </li>
     ))}
   </ul>
@@ -236,8 +236,8 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
     <div className="flex flex-col gap-6">
       <ol className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Steps">
         {STEPS.map((s, i) => (
-          <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('flex items-center gap-2 text-label-lg font-semibold', i === step ? 'text-primary' : i < step ? 'text-on-surface' : 'text-on-surface-variant')}>
-            <span className={cn('flex size-7 items-center justify-center rounded-full text-label-md', i < step ? 'bg-primary text-on-primary' : i === step ? 'border-2 border-primary' : 'border border-outline-variant')}>
+          <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('flex items-center gap-2 text-bo-nav font-semibold', i === step ? 'text-bo-brand-strong' : i < step ? 'text-bo-ink' : 'text-bo-ink-muted')}>
+            <span className={cn('flex size-7 items-center justify-center rounded-bo-pill text-bo-caption', i < step ? 'bg-bo-ink text-bo-on-ink' : i === step ? 'border-2 border-bo-ink' : 'border border-bo-line')}>
               {i < step ? <Icon name="check" size={16} /> : i + 1}
             </span>
             {s}
@@ -246,10 +246,10 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
       </ol>
 
       {step === 0 && (
-        <section className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+        <section className="flex flex-col gap-5 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
           <div className="flex flex-col gap-2">
-            <h2 className="text-title-md font-semibold">1. Upload the file</h2>
-            <p className="text-body-md text-on-surface-variant">
+            <h2 className="text-bo-title font-semibold">1. Upload the file</h2>
+            <p className="text-bo-body text-bo-ink-muted">
               Columns for {listName}: {fieldsFor(slug).filter((f) => f !== 'birthday').join(', ')}. Headings can be in any case. A single “birthday” column works too (any year is dropped).
             </p>
             <div className="flex flex-wrap gap-2">
@@ -262,23 +262,23 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
             </div>
           </div>
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-lg font-semibold">Spreadsheet (.xlsx or .csv, up to 5 MB)</span>
+            <span className="text-bo-nav font-semibold">Spreadsheet (.xlsx or .csv, up to 5 MB)</span>
             <input ref={fileRef} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => void onFile(e)} className={field} />
           </label>
-          {readError && <p role="alert" className="text-body-md text-error">{readError}</p>}
-          {table && <p className="text-body-md text-on-surface-variant">{filename}: {rowsWord(table.length - 1)} under the headings.</p>}
+          {readError && <p role="alert" className="text-bo-body text-bo-danger">{readError}</p>}
+          {table && <p className="text-bo-body text-bo-ink-muted">{filename}: {rowsWord(table.length - 1)} under the headings.</p>}
           {photos && (
             <label className="flex flex-col gap-1.5">
-              <span className="text-label-lg font-semibold">Photos (optional)</span>
-              <span className="text-body-md text-on-surface-variant">Choose the photos named in the photo_file column (JPEG, PNG or WebP, up to 5 MB each). They are matched by file name.</span>
+              <span className="text-bo-nav font-semibold">Photos (optional)</span>
+              <span className="text-bo-body text-bo-ink-muted">Choose the photos named in the photo_file column (JPEG, PNG or WebP, up to 5 MB each). They are matched by file name.</span>
               <input type="file" multiple accept={PHOTO_TYPES.join(',')} onChange={onPhotos} className={field} />
-              {photoFiles.length > 0 && <span className="text-body-md">{photoFiles.length} {photoFiles.length === 1 ? 'photo' : 'photos'} chosen.</span>}
-              {photoNote && <span className="text-body-md text-error">{photoNote}</span>}
+              {photoFiles.length > 0 && <span className="text-bo-body">{photoFiles.length} {photoFiles.length === 1 ? 'photo' : 'photos'} chosen.</span>}
+              {photoNote && <span className="text-bo-body text-bo-danger">{photoNote}</span>}
             </label>
           )}
-          <label className="flex cursor-pointer gap-3 rounded-xl border border-outline-variant p-3">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 size-5 shrink-0 accent-primary" />
-            <span className="text-body-lg font-semibold">Everyone in this file knows JCCF FUTA will contact them by email.</span>
+          <label className="flex cursor-pointer gap-3 rounded-bo-md border border-bo-line p-3">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
+            <span className="text-bo-body font-semibold">Everyone in this file knows JCCF FUTA will contact them by email.</span>
           </label>
           <button type="button" className={cn(primary, 'self-start')} disabled={!table || !consent} onClick={() => setStep(1)}>
             Next: check columns <Icon name="arrow_forward" size={20} />
@@ -287,20 +287,20 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
       )}
 
       {step === 1 && table && (
-        <section className="flex flex-col gap-5 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+        <section className="flex flex-col gap-5 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
           <div>
-            <h2 className="text-title-md font-semibold">2. Check the columns</h2>
-            <p className="text-body-md text-on-surface-variant">Each heading in your file, and what it is. Change any that are wrong; choose for headings we didn’t recognise.</p>
+            <h2 className="text-bo-title font-semibold">2. Check the columns</h2>
+            <p className="text-bo-body text-bo-ink-muted">Each heading in your file, and what it is. Change any that are wrong; choose for headings we didn’t recognise.</p>
           </div>
-          <ul className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant">
+          <ul className="flex flex-col divide-y divide-bo-line rounded-bo-md border border-bo-line">
             {table[0].map((h, i) => (
               <li key={i} className="grid gap-2 p-3 medium:grid-cols-[1fr_16rem] medium:items-center">
                 <span className="flex flex-col">
                   <span className="font-semibold">{h || `Column ${i + 1} (no heading)`}</span>
-                  <span className="truncate text-body-sm text-on-surface-variant">e.g. {table.slice(1).map((r) => r[i]).find((c) => String(c ?? '').trim()) ?? '(empty)'}</span>
+                  <span className="truncate text-bo-small text-bo-ink-muted">e.g. {table.slice(1).map((r) => r[i]).find((c) => String(c ?? '').trim()) ?? '(empty)'}</span>
                 </span>
                 <select aria-label={`What “${h}” is`} value={columns[i] ?? ''} onChange={(e) => setColumns((c) => c.map((x, j) => (j === i ? ((e.target.value || null) as Field | null) : x)))}
-                  className={cn(field, !columns[i] && 'border-tertiary')}>
+                  className={cn(field, !columns[i] && 'border-bo-warning')}>
                   <option value="">Ignore this column</option>
                   {allowed.map((f) => <option key={f} value={f} disabled={columns.includes(f) && columns[i] !== f}>{LABELS[f]}</option>)}
                 </select>
@@ -308,11 +308,11 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
             ))}
           </ul>
           {missing.length > 0 && (
-            <p role="alert" className="text-body-md text-error">
+            <p role="alert" className="text-bo-body text-bo-danger">
               The file needs a column for: {missing.map((m) => (Array.isArray(m) ? m.map((x) => LABELS[x]).join(' or ') : LABELS[m])).join(', ')}.
             </p>
           )}
-          {error && <p role="alert" className="text-body-md text-error">{error}</p>}
+          {error && <p role="alert" className="text-bo-body text-bo-danger">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={outlined} onClick={() => setStep(0)}><Icon name="arrow_back" size={20} /> Back</button>
             <button type="button" className={primary} disabled={!!missing.length || busy} onClick={() => void toReview()}>
@@ -325,18 +325,18 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
       {step === 2 && p && (
         <section className="flex flex-col gap-4">
           <div>
-            <h2 className="text-title-md font-semibold">3. Review</h2>
-            <p className="text-body-md text-on-surface-variant">
+            <h2 className="text-bo-title font-semibold">3. Review</h2>
+            <p className="text-bo-body text-bo-ink-muted">
               {filename}: {rowsWord(rows.length)}.{tooMany ? ' Only the first 2,000 rows are read; import the rest as another file.' : ''} Nothing is saved until you press Import.
             </p>
           </div>
 
           <Section title="Seat already taken by someone else" count={clashes.length} tone="warn">
-            <p className="text-body-md">Choose for each. Nothing is chosen for you, and Import stays off until every one is decided. Replacing takes the other person off this seat only; they stay in your contacts.</p>
+            <p className="text-bo-body">Choose for each. Nothing is chosen for you, and Import stays off until every one is decided. Replacing takes the other person off this seat only; they stay in your contacts.</p>
             <ul className="flex flex-col gap-3">
               {p.rows.filter((r) => r.holder && (r.status === 'clash' || d.clash[r.row])).map((r) => (
-                <li key={r.row} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-3">
-                  <p className="text-body-lg"><strong>{clashSentence(slug, r)}</strong> Your file says: {r.name}. <span className="text-on-surface-variant">(row {r.row})</span></p>
+                <li key={r.row} className="flex flex-col gap-2 rounded-bo-md border border-bo-line p-3">
+                  <p className="text-bo-body"><strong>{clashSentence(slug, r)}</strong> Your file says: {r.name}. <span className="text-bo-ink-muted">(row {r.row})</span></p>
                   <div className="flex flex-wrap gap-2" role="group" aria-label={`Row ${r.row}`}>
                     {(['keep', 'replace'] as Choice[]).map((c) => (
                       <button key={c} type="button" aria-pressed={d.clash[r.row] === c} onClick={() => set({ clash: { ...d.clash, [r.row]: c } })} className={chip(d.clash[r.row] === c)}>
@@ -357,12 +357,12 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           <Section title="Two or more rows want the same seat" count={twice.size} tone="warn">
             <ul className="flex flex-col gap-3">
               {[...twice].map(([seat, group]) => (
-                <li key={seat} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-3">
-                  <p className="text-body-lg"><strong>{group[0].label}</strong>: which row?</p>
+                <li key={seat} className="flex flex-col gap-2 rounded-bo-md border border-bo-line p-3">
+                  <p className="text-bo-body"><strong>{group[0].label}</strong>: which row?</p>
                   <div className="flex flex-wrap gap-2">
                     {group.map((r) => (
                       <button key={r.row} type="button" onClick={() => set({ pick: { ...d.pick, [seat]: r.row } })} className={chip(false)}>
-                        {r.name} <span className="font-normal text-on-surface-variant">(row {r.row})</span>
+                        {r.name} <span className="font-normal text-bo-ink-muted">(row {r.row})</span>
                       </button>
                     ))}
                   </div>
@@ -374,8 +374,8 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           <Section title="Couldn’t match" count={by('unmatched').length} tone="warn">
             <ul className="flex flex-col gap-3">
               {by('unmatched').map((r) => (
-                <li key={r.row} className="flex flex-col gap-3 rounded-xl border border-outline-variant p-3">
-                  <p className="text-body-lg"><strong>{r.name}</strong> <span className="text-on-surface-variant">(row {r.row})</span></p>
+                <li key={r.row} className="flex flex-col gap-3 rounded-bo-md border border-bo-line p-3">
+                  <p className="text-bo-body"><strong>{r.name}</strong> <span className="text-bo-ink-muted">(row {r.row})</span></p>
                   {r.unmatched.map((u) => <UnmatchedField key={u.field} u={u} r={r} d={d} set={set} sessions={sessionsOpts} fellowships={fellowshipOpts} ctx={ctx} />)}
                   <button type="button" className={cn(small, 'self-start')} onClick={() => set({ skip: [...d.skip, r.row] })}>Skip this row</button>
                 </li>
@@ -389,16 +389,16 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
                 const v = { ...r.values, ...(drafts[r.row] ?? {}) };
                 const put = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setDrafts((x) => ({ ...x, [r.row]: { ...(x[r.row] ?? {}), [k]: e.target.value } }));
                 return (
-                  <li key={r.row} className="flex flex-col gap-3 rounded-xl border border-outline-variant p-3">
-                    <p className="text-body-lg"><strong>Row {r.row}{r.name !== `Row ${r.row}` ? ` · ${r.name}` : ''}</strong>: {r.problems.join('; ')}.</p>
+                  <li key={r.row} className="flex flex-col gap-3 rounded-bo-md border border-bo-line p-3">
+                    <p className="text-bo-body"><strong>Row {r.row}{r.name !== `Row ${r.row}` ? ` · ${r.name}` : ''}</strong>: {r.problems.join('; ')}.</p>
                     <div className="grid gap-3 medium:grid-cols-2">
-                      <label className="flex flex-col gap-1 text-label-lg font-semibold">Full name<input value={v.full_name ?? ''} onChange={put('full_name')} className={field} /></label>
-                      <label className="flex flex-col gap-1 text-label-lg font-semibold">Email<input type="email" value={v.email ?? ''} onChange={put('email')} className={field} /></label>
-                      <label className="flex flex-col gap-1 text-label-lg font-semibold">Birthday (e.g. 14 March)
+                      <label className="flex flex-col gap-1 text-bo-nav font-semibold">Full name<input value={v.full_name ?? ''} onChange={put('full_name')} className={field} /></label>
+                      <label className="flex flex-col gap-1 text-bo-nav font-semibold">Email<input type="email" value={v.email ?? ''} onChange={put('email')} className={field} /></label>
+                      <label className="flex flex-col gap-1 text-bo-nav font-semibold">Birthday (e.g. 14 March)
                         <input value={drafts[r.row]?.birthday ?? (v.birthday || [v.birthday_day, v.birthday_month].filter(Boolean).join(' '))}
                           onChange={(e) => setDrafts((x) => ({ ...x, [r.row]: { ...(x[r.row] ?? {}), birthday: e.target.value, birthday_day: '', birthday_month: '' } }))} className={field} />
                       </label>
-                      {rule.seatBy === 'position' && <label className="flex flex-col gap-1 text-label-lg font-semibold">Position<input value={v.position ?? ''} onChange={put('position')} className={field} /></label>}
+                      {rule.seatBy === 'position' && <label className="flex flex-col gap-1 text-bo-nav font-semibold">Position<input value={v.position ?? ''} onChange={put('position')} className={field} /></label>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={outlined} disabled={busy || !drafts[r.row]} onClick={() => void saveFix(r)}>Save the fix</button>
@@ -411,13 +411,13 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           </Section>
 
           <Section title="Possible duplicates" count={p.rows.filter((r) => r.dupe).length} tone="warn">
-            <p className="text-body-md">Someone in contacts has the same name, or the same birthday and most of the name. They are skipped unless you say otherwise. Choose “It’s the same person” to update them from the file instead of adding a copy.</p>
+            <p className="text-bo-body">Someone in contacts has the same name, or the same birthday and most of the name. They are skipped unless you say otherwise. Choose “It’s the same person” to update them from the file instead of adding a copy.</p>
             <ul className="flex flex-col gap-3">
               {p.rows.filter((r) => r.dupe).map((r) => {
                 const said = d.dupes[r.row] ?? 'skip';
                 return (
-                  <li key={r.row} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-3">
-                    <p className="text-body-lg"><strong>{r.name}</strong> <span className="text-on-surface-variant">(row {r.row})</span>: {r.dupe!.name} is already in contacts{r.dupeBy === 'birthday' ? ', with the same birthday' : ''}.</p>
+                  <li key={r.row} className="flex flex-col gap-2 rounded-bo-md border border-bo-line p-3">
+                    <p className="text-bo-body"><strong>{r.name}</strong> <span className="text-bo-ink-muted">(row {r.row})</span>: {r.dupe!.name} is already in contacts{r.dupeBy === 'birthday' ? ', with the same birthday' : ''}.</p>
                     <div className="flex flex-wrap gap-2">
                       {([['skip', 'Skip this row'], ['same', `It’s the same person`], ['new', 'Add as a new person']] as const).map(([k, t]) => (
                         <button key={k} type="button" aria-pressed={said === k} onClick={() => set({ dupes: { ...d.dupes, [r.row]: k } })} className={chip(said === k)}>{t}</button>
@@ -431,9 +431,9 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
 
           <Section title="Already in this seat (the same person)" count={by('same').length} open={false}>
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-body-md">Their entry stays as it is. For their details:</legend>
-              <label className="flex items-center gap-3 text-body-md"><input type="radio" checked={d.mode === 'fill'} onChange={() => set({ mode: 'fill' })} className="size-5 accent-primary" /> Only fill in missing details</label>
-              <label className="flex items-center gap-3 text-body-md"><input type="radio" checked={d.mode === 'replace'} onChange={() => set({ mode: 'replace' })} className="size-5 accent-primary" /> Replace their details with the file (empty cells erase nothing)</label>
+              <legend className="mb-1 text-bo-body">Their entry stays as it is. For their details:</legend>
+              <label className="flex items-center gap-3 text-bo-body"><input type="radio" checked={d.mode === 'fill'} onChange={() => set({ mode: 'fill' })} className="size-5 accent-bo-brand" /> Only fill in missing details</label>
+              <label className="flex items-center gap-3 text-bo-body"><input type="radio" checked={d.mode === 'replace'} onChange={() => set({ mode: 'replace' })} className="size-5 accent-bo-brand" /> Replace their details with the file (empty cells erase nothing)</label>
             </fieldset>
             <Names rows={by('same')} />
           </Section>
@@ -441,10 +441,10 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           <Section title="New people" count={by('new').length} open={false}><Names rows={by('new')} /></Section>
           <Section title="Already in contacts, added to this list" count={by('update').length} open={false}><Names rows={by('update')} /></Section>
           <Section title="Skipped" count={by('skipped').length} open={false}>
-            <ul className="flex flex-col divide-y divide-outline-variant text-body-md">
+            <ul className="flex flex-col divide-y divide-bo-line text-bo-body">
               {by('skipped').map((r) => (
                 <li key={r.row} className="flex flex-wrap items-center gap-x-2 py-1.5">
-                  <span className="text-on-surface-variant tabular-nums">Row {r.row}</span> <span className="font-semibold">{r.name}</span> <span className="text-on-surface-variant">· {r.reason}</span>
+                  <span className="text-bo-ink-muted tabular-nums">Row {r.row}</span> <span className="font-semibold">{r.name}</span> <span className="text-bo-ink-muted">· {r.reason}</span>
                   {d.skip.includes(r.row) && <button type="button" className={small} onClick={() => set({ skip: d.skip.filter((x) => x !== r.row) })}>Don’t skip</button>}
                   {r.seat && d.pick[r.seat] != null && d.pick[r.seat] !== r.row && (
                     <button type="button" className={small} onClick={() => { const pick = { ...d.pick }; delete pick[r.seat!]; set({ pick }); }}>Choose again</button>
@@ -455,14 +455,14 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
           </Section>
 
           {missingPhotos.length > 0 && (
-            <p className="rounded-xl bg-surface-container p-3 text-body-md">
+            <p className="rounded-bo-md bg-bo-surface-muted p-3 text-bo-body">
               Photos not among the files you chose (those people are imported without a photo): {missingPhotos.map((r) => `${r.photo} (row ${r.row})`).join(', ')}.
             </p>
           )}
 
-          {error && <p role="alert" className="text-body-md text-error">{error}</p>}
-          <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-surface-container px-4 py-3 medium:mx-0 medium:rounded-2xl medium:border">
-            <span className="mr-auto text-body-md">
+          {error && <p role="alert" className="text-bo-body text-bo-danger">{error}</p>}
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] min-[48rem]:bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t border-bo-line bg-bo-surface-muted px-4 py-3 medium:mx-0 medium:rounded-bo-xl medium:border">
+            <span className="mr-auto text-bo-body">
               {p.blocking ? <><strong>{rowsWord(p.blocking)}</strong> still {p.blocking === 1 ? 'needs' : 'need'} a decision or a fix above.</> : <>Ready: {people(going)} to add{by('same').length ? `, ${by('same').length} already there` : ''}.</>}
             </span>
             <button type="button" className={outlined} onClick={() => setStep(1)}><Icon name="arrow_back" size={20} /> Back</button>
@@ -474,9 +474,9 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
       )}
 
       {step === 3 && result?.ok && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
-          <h2 className="flex items-center gap-2 text-title-md font-semibold"><Icon name="check_circle" size={24} className="text-[#0b5a28]" /> 4. Done</h2>
-          <ul className="flex flex-col gap-1 text-body-lg">
+        <section className="flex flex-col gap-4 rounded-bo-xl border border-bo-line bg-bo-surface p-5 medium:p-6">
+          <h2 className="flex items-center gap-2 text-bo-title font-semibold"><Icon name="check_circle" size={24} className="text-bo-success" /> 4. Done</h2>
+          <ul className="flex flex-col gap-1 text-bo-body">
             <li>{people(result.created)} new to contacts</li>
             <li>{result.added} added to {listName}</li>
             {result.replaced > 0 && <li>{result.replaced} replaced in a seat (the person before stays in contacts)</li>}
@@ -486,7 +486,7 @@ export function ImportWizard({ slug, listName, rule, ctx, photos }: { slug: stri
             <li>{rowsWord(result.skipped.length)} skipped</li>
           </ul>
           {uploads && (
-            <p role="status" className="text-body-md">
+            <p role="status" className="text-bo-body">
               Photos: {uploads.done} of {uploads.total} uploaded.{uploads.failed.length ? ` Not uploaded: ${uploads.failed.join(', ')}. Add them from the list.` : ''}
             </p>
           )}
@@ -516,14 +516,14 @@ function UnmatchedField({ u, r, d, set, sessions, fellowships, ctx }: {
   const ticked = !!u.newSession && d.create.includes(u.newSession.label);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body-md">{u.raw ? <>Couldn’t match the {what} “{u.raw}”.</> : <>No {what} given.</>}</p>
+      <p className="text-bo-body">{u.raw ? <>Couldn’t match the {what} “{u.raw}”.</> : <>No {what} given.</>}</p>
       {u.newSession && (
-        <label className="flex cursor-pointer items-center gap-3 text-body-md">
-          <input type="checkbox" checked={ticked} onChange={(e) => set({ create: e.target.checked ? [...d.create, u.newSession!.label] : d.create.filter((x) => x !== u.newSession!.label) })} className="size-5 accent-primary" />
+        <label className="flex cursor-pointer items-center gap-3 text-bo-body">
+          <input type="checkbox" checked={ticked} onChange={(e) => set({ create: e.target.checked ? [...d.create, u.newSession!.label] : d.create.filter((x) => x !== u.newSession!.label) })} className="size-5 accent-bo-brand" />
           Create session {u.newSession.label} ({u.newSession.generation}{[11, 12, 13].includes(u.newSession.generation % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][u.newSession.generation % 10] ?? 'th'} generation)?
         </label>
       )}
-      <label className="flex max-w-md flex-col gap-1 text-label-lg font-semibold">
+      <label className="flex max-w-md flex-col gap-1 text-bo-nav font-semibold">
         {u.newSession ? 'Or choose' : 'Choose'} the {what}
         <select value={(fix as Record<string, string | null | undefined>)[key] === null ? EMPTY : (fix as Record<string, string | undefined>)[key] ?? ''}
           onChange={(e) => put({ [key]: e.target.value === EMPTY ? null : e.target.value || undefined })} className={field}>

@@ -6,17 +6,36 @@ import { getFellowships, getUpcomingProgrammes } from '@/lib/data';
 import { loadHandover } from '@/lib/handover/data';
 import { showOnHome, STEPS } from '@/lib/handover/steps';
 import { buildNeeds, type Need, type NeedsInput } from '@/lib/home/needs';
+import { nextBirthday, type BirthdayPerson } from '@/lib/home/areas';
+import { lagosDate, type CalendarDate } from '@/lib/contacts/birthday';
+import { listSummaries, loadContext } from '@/lib/lists/data';
+import { sendingAllowance } from '@/lib/newsletter/allowance';
 import { getProgrammeTypes } from '@/lib/programmes/types-data';
 import { sanityWriteClient } from '@/lib/sanity/write';
 import type { Programme } from '@/lib/types';
 import { unreadCount } from './messages/data';
-import { dayOf, listProgrammes, sermonsToAdd } from './programmes/data';
+import { dayOf, listProgrammes, sermonFor, sermonsToAdd, typeOf } from './programmes/data';
+import { STATS_COLUMNS, type Stats } from './newsletters/status';
 
 export type Tile = { label: string; value: number | null; line: string; href: string };
+/** The area cards and the opportunities strip (Home only; the bell skips them). */
+export type Areas = {
+  latest: { id: string; type: 'programme' | 'sermon'; title: string; when: string | null }[];
+  lastSent: { id: string; subject: string; sent: number; views: number; at: string } | null;
+  drafts: number | null;
+  left: number | null;
+  subsThisMonth: number | null;
+  seats: { label: string; filled: number; total: number }[];
+  birthday: { name: string; date: CalendarDate; inDays: number; others: number } | null;
+  deadlines: { id: string; title: string; deadline: string }[];
+  suggestions: number;
+};
+
 export type HomeData = {
   tiles: Tile[];
   needs: Need[];
-  next: (Programme & { adminId: string | null }) | null;
+  next: (Programme & { adminId: string | null; sermonSlots: { filled: number; total: number } | null }) | null;
+  areas: Areas | null;
   handover: { show: boolean; done: number; total: number };
   live: { isLive: boolean; liveTitle?: string; liveVideoId?: string };
   canSaveLive: boolean;
@@ -34,7 +53,7 @@ async function rows<T>(q: PromiseLike<{ data: unknown; error: unknown }> | null)
 }
 
 /** Everything Home shows, read as the signed-in executive (RLS applies). */
-export async function loadHome(sb: SupabaseClient | null, now = new Date()): Promise<HomeData> {
+export async function loadHome(sb: SupabaseClient | null, now = new Date(), opts: { areas?: boolean } = {}): Promise<HomeData> {
   const today = lagosDayOf(now);
   const in7 = lagosDayOf(new Date(now.getTime() + 7 * DAY));
   const thirtyDays = new Date(now.getTime() - 30 * DAY).toISOString();
@@ -114,11 +133,73 @@ export async function loadHome(sb: SupabaseClient | null, now = new Date()): Pro
   ];
 
   const first = upcoming[0] ?? null;
-  const adminId = first ? programmes?.find((x) => x.slug === first.slug)?._id ?? null : null;
+  const adminP = first ? programmes?.find((x) => x.slug === first.slug) ?? null : null;
+  const adminType = adminP ? typeOf(adminP, types) : null;
+  const slots = adminP && adminType?.hasSermons && adminP.slots.length
+    ? { filled: adminP.slots.filter((sl) => sermonFor(adminP, sl)).length, total: adminP.slots.length }
+    : null;
+  const areas = opts.areas ? await loadAreas(sb, now, client, {
+    suggestions: suggestions.length,
+    deadlines: approved.filter((o) => !o.rolling && o.deadline).sort((a, b) => a.deadline!.localeCompare(b.deadline!)).slice(0, 3).map((o) => ({ id: o.id, title: o.title, deadline: o.deadline! })),
+  }) : null;
   return {
-    tiles, needs, handover: ho,
-    next: first ? { ...first, adminId } : null,
+    tiles, needs, handover: ho, areas,
+    next: first ? { ...first, adminId: adminP?._id ?? null, sermonSlots: slots } : null,
     live: { isLive: Boolean(live?.isLive), liveTitle: live?.liveTitle, liveVideoId: live?.liveVideoId },
     canSaveLive: Boolean(client),
+  };
+}
+
+/** A query that may fail (a table or column not there yet) gives null instead. */
+const settle = async <T>(p: PromiseLike<T> | null | undefined): Promise<T | null> => {
+  if (!p) return null;
+  try { return await p; } catch { return null; }
+};
+
+type CampaignRow = { id: string; subject: string | null; sent_started_at: string };
+
+/** The area cards: latest content, messages, people. Each part that fails is just left empty. */
+async function loadAreas(
+  sb: SupabaseClient | null, now: Date, client: ReturnType<typeof sanityWriteClient>,
+  opps: Pick<Areas, 'suggestions' | 'deadlines'>,
+): Promise<Areas> {
+  const today = lagosDate(now);
+  const monthStart = new Date(Date.UTC(today.year, today.month - 1, 1, -1)).toISOString(); // 00:00 Lagos (UTC+1)
+  const camp = (withDeleted: boolean) => {
+    let q = sb!.from('campaigns').select('id, subject, sent_started_at').neq('template', 'automatic').not('sent_started_at', 'is', null);
+    if (withDeleted) q = q.is('deleted_at', null);
+    return q.order('sent_started_at', { ascending: false }).limit(1);
+  };
+  const draftCount = (withDeleted: boolean) => {
+    let q = sb!.from('campaigns').select('id', { count: 'exact', head: true }).in('status', ['draft', 'test_sent']).neq('template', 'automatic');
+    if (withDeleted) q = q.is('deleted_at', null);
+    return q;
+  };
+
+  const [latest, lastRes, draftRes, allowance, subs, people, seats] = await Promise.all([
+    settle(client?.fetch<{ _id: string; _type: 'programme' | 'sermon'; title: string; _updatedAt: string }[]>(
+      `*[_type in ["programme", "sermon"] && !(_id in path("drafts.**"))] | order(_updatedAt desc)[0...3]{ _id, _type, title, _updatedAt }`)),
+    sb ? settle(camp(true)).then(async (r) => (r && !r.error ? r : settle(camp(false)))) : null,
+    sb ? settle(draftCount(true)).then(async (r) => (r && !r.error ? r : settle(draftCount(false)))) : null,
+    sb ? settle(sendingAllowance(sb)) : null,
+    sb ? settle(sb.from('newsletter_subscribers').select('id', { count: 'exact', head: true }).eq('status', 'active').eq('on_newsletter', true).gte('created_at', monthStart)) : null,
+    sb ? settle(sb.from('contacts').select('full_name, birthday_day, birthday_month').not('birthday_day', 'is', null).is('deleted_at', null).limit(5000)) : null,
+    sb ? settle(loadContext(sb).then((ctx) => listSummaries(sb, ctx))) : null,
+  ]);
+
+  const last = ((lastRes?.data ?? []) as CampaignRow[])[0] ?? null;
+  const stats = last && sb ? await settle(sb.from('campaign_stats').select(STATS_COLUMNS).eq('campaign_id', last.id).maybeSingle()) : null;
+  const st = (stats?.data ?? null) as Stats | null;
+  const SEAT_LISTS: Record<string, string> = { 'committee-of-presidents': 'CoP', 'committee-of-general-secretaries': 'CoGS' };
+
+  return {
+    latest: (latest ?? []).map((x) => ({ id: x._id, type: x._type, title: x.title, when: x._updatedAt ?? null })),
+    lastSent: last ? { id: last.id, subject: last.subject?.trim() || 'Untitled message', sent: st?.sent ?? 0, views: st?.views ?? 0, at: last.sent_started_at } : null,
+    drafts: draftRes && !draftRes.error ? draftRes.count ?? 0 : null,
+    left: allowance?.left ?? null,
+    subsThisMonth: subs && !subs.error ? subs.count ?? 0 : null,
+    seats: (seats ?? []).filter((x) => SEAT_LISTS[x.list.slug] && x.seats != null).map((x) => ({ label: SEAT_LISTS[x.list.slug], filled: x.seats! - (x.empty ?? 0), total: x.seats! })),
+    birthday: people && !people.error ? nextBirthday((people.data ?? []) as BirthdayPerson[], today) : null,
+    ...opps,
   };
 }

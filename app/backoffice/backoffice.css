@@ -1,0 +1,144 @@
+/*
+ * Back office design tokens (DESIGN-BACKOFFICE.md). Imported only by app/backoffice/layout.tsx and scoped to
+ * [data-bo], so the public website never sees them.
+ *
+ * The Tailwind names (bg-bo-surface, text-bo-ink, rounded-bo-xl, shadow-bo-card …) are declared in
+ * app/globals.css with `@theme inline`, pointing at these variables: Tailwind builds utilities from its one
+ * entry file, and a second Tailwind entry here would duplicate every utility. Without [data-bo] the
+ * variables are undefined, so the classes do nothing on public pages.
+ *
+ * This is the only file under app/backoffice or components/backoffice allowed to hold raw colour values.
+ */
+
+[data-bo] {
+  /* Colour: light */
+  --bo-bg: #F1F0EF;
+  --bo-surface: #FFFFFF;
+  --bo-surface-muted: #F6F5F4;
+  --bo-ink: #1A1717;
+  --bo-ink-muted: #675F5C;
+  --bo-on-ink: #FFFFFF;
+  --bo-line: #E6E1DF;
+  --bo-line-strong: #8F8784;
+  --bo-brand: #C0161F;
+  --bo-brand-strong: #9A1118;
+  --bo-on-brand: #FFFFFF;
+  --bo-brand-tint: #FDE9E8;
+  --bo-brand-stripe: #EBA9AC;
+  --bo-success: #1B7A43;
+  --bo-success-tint: #E3F3E9;
+  --bo-warning: #9A5800;
+  --bo-warning-tint: #FFF0D9;
+  --bo-danger: #B42318;
+  --bo-danger-tint: #FDE7E4;
+  --bo-info: #1D5DA6;
+  --bo-info-tint: #E6EEF9;
+  --bo-focus: #1D5DA6;
+
+  /* Shadow */
+  --bo-shadow-card: 0 1px 2px rgba(26, 23, 23, 0.04);
+  --bo-shadow-pop: 0 12px 32px rgba(26, 23, 23, 0.14);
+
+  color-scheme: light;
+}
+
+[data-bo][data-theme="dark"] {
+  --bo-bg: #111010;
+  --bo-surface: #1B1A1A;
+  --bo-surface-muted: #242222;
+  --bo-ink: #F3EFED;
+  --bo-ink-muted: #B5ADAA;
+  --bo-on-ink: #1A1717;
+  --bo-line: #343030;
+  --bo-line-strong: #7C7471;
+  --bo-brand: #F0565B;
+  --bo-brand-strong: #FF7C80;
+  --bo-on-brand: #1C0909;
+  --bo-brand-tint: #3A1B1C;
+  --bo-brand-stripe: #6E2B2E;
+  --bo-success: #52C78E;
+  --bo-success-tint: #15301F;
+  --bo-warning: #F4B451;
+  --bo-warning-tint: #33260F;
+  --bo-danger: #FB7A70;
+  --bo-danger-tint: #3A1714;
+  --bo-info: #7DB4F2;
+  --bo-info-tint: #142437;
+  --bo-focus: #7DB4F2;
+
+  --bo-shadow-card: none;
+  --bo-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/*
+ * Shared components from the public site (the icon font, form fields, the image picker) use the site's
+ * Material colour names. Inside the back office those names point at the back office tokens, so they follow
+ * the theme too. Back office code itself uses the bo-* names only.
+ */
+[data-bo] {
+  --md-sys-color-primary: var(--bo-ink);
+  --md-sys-color-on-primary: var(--bo-on-ink);
+  --md-sys-color-primary-container: var(--bo-brand-tint);
+  --md-sys-color-on-primary-container: var(--bo-ink);
+  --md-sys-color-secondary: var(--bo-ink-muted);
+  --md-sys-color-on-secondary: var(--bo-surface);
+  --md-sys-color-secondary-container: var(--bo-surface-muted);
+  --md-sys-color-on-secondary-container: var(--bo-ink);
+  --md-sys-color-tertiary: var(--bo-warning);
+  --md-sys-color-on-tertiary: var(--bo-surface);
+  --md-sys-color-tertiary-container: var(--bo-warning-tint);
+  --md-sys-color-on-tertiary-container: var(--bo-warning);
+  --md-sys-color-error: var(--bo-danger);
+  --md-sys-color-on-error: var(--bo-surface);
+  --md-sys-color-error-container: var(--bo-danger-tint);
+  --md-sys-color-on-error-container: var(--bo-danger);
+  --md-sys-color-surface: var(--bo-surface);
+  --md-sys-color-on-surface: var(--bo-ink);
+  --md-sys-color-surface-variant: var(--bo-surface-muted);
+  --md-sys-color-on-surface-variant: var(--bo-ink-muted);
+  --md-sys-color-surface-container-lowest: var(--bo-surface);
+  --md-sys-color-surface-container-low: var(--bo-surface-muted);
+  --md-sys-color-surface-container: var(--bo-surface-muted);
+  --md-sys-color-surface-container-high: var(--bo-surface-muted);
+  --md-sys-color-surface-container-highest: var(--bo-line);
+  --md-sys-color-surface-dim: var(--bo-bg);
+  --md-sys-color-inverse-surface: var(--bo-ink);
+  --md-sys-color-inverse-on-surface: var(--bo-on-ink);
+  --md-sys-color-outline: var(--bo-line-strong);
+  --md-sys-color-outline-variant: var(--bo-line);
+}
+
+/*
+ * Base rules sit in Tailwind's `base` layer, so utility classes still win over them. The layer order is
+ * repeated here in case this file loads first.
+ */
+@layer theme, base, components, utilities;
+
+@layer base {
+  [data-bo] {
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--bo-ink);
+    background: var(--bo-bg);
+  }
+  [data-bo] ::selection { background: var(--bo-brand-tint); color: var(--bo-ink); }
+
+  /* One focus ring everywhere: 2px, 2px away from the element. */
+  [data-bo] :focus-visible { outline: 2px solid var(--bo-focus); outline-offset: 2px; }
+  [data-bo] :focus:not(:focus-visible) { outline: none; }
+
+  /* Numbers line up in tables. */
+  [data-bo] table { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  /* StripeBar: the hatch for pending or future values (always labelled in text too). */
+  [data-bo] .bo-stripe {
+    background-image: repeating-linear-gradient(135deg, var(--bo-brand-stripe) 0 6px, transparent 6px 12px);
+  }
+  /* Side nav and chevrons: 160ms (none under reduced motion: the global rule in jccf-theme.css). */
+  [data-bo] .bo-ease { transition-duration: 160ms; transition-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+}

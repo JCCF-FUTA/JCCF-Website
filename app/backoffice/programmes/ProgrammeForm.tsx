@@ -32,7 +32,7 @@ export function ProgrammeForm({ types, initial, submitLabel }: { types: Programm
         </Field>
         <Field label="Session" required hint="e.g. 2026/2027"><input name="session" defaultValue={initial.session} required placeholder="2026/2027" className={fieldClass} /></Field>
       </div>
-      {type && <p className="-mt-2 text-body-sm text-on-surface-variant">{type.sermonModel === 'days' ? `One minister per day, on days ${type.sermonDays.join(', ')}.${type.offDays.length ? ` ${type.offDays.map((o) => `Day ${o.day} is ${o.label.toLowerCase()}`).join('; ')}.` : ''} Day 1 is the start date.` : type.sermonModel === 'ministers' ? 'One sermon slot per minister.' : 'No sermons, ministers or livestream.'}</p>}
+      {type && <p className="-mt-2 text-bo-small text-bo-ink-muted">{type.sermonModel === 'days' ? `One minister per day, on days ${type.sermonDays.join(', ')}.${type.offDays.length ? ` ${type.offDays.map((o) => `Day ${o.day} is ${o.label.toLowerCase()}`).join('; ')}.` : ''} Day 1 is the start date.` : type.sermonModel === 'ministers' ? 'One sermon slot per minister.' : 'No sermons, ministers or livestream.'}</p>}
       <Field label="Title" required><input name="title" defaultValue={initial.title} required maxLength={120} placeholder={type ? `${type.name} ${new Date().getFullYear() + 1}` : ''} className={fieldClass} /></Field>
       <div className="grid gap-4 medium:grid-cols-3">
         <Field label="Start date" required><input name="startDate" type="date" defaultValue={initial.startDate} required className={fieldClass} /></Field>

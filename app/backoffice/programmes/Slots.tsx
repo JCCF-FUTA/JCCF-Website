@@ -29,18 +29,18 @@ export function MinistersForm({ programmeId, slots, days }: { programmeId: strin
       <input type="hidden" name="_id" value={programmeId} />
       <FormErrors errors={state?.errors} />
       {state?.ok && <Notice>{state.ok}</Notice>}
-      <ul className="flex flex-col divide-y divide-outline-variant">
+      <ul className="flex flex-col divide-y divide-bo-line">
         {rows.map((r) => r.kind === 'off' ? (
-          <li key={`off-${r.d.day}`} className="flex flex-wrap items-center gap-x-3 py-3 text-on-surface-variant">
+          <li key={`off-${r.d.day}`} className="flex flex-wrap items-center gap-x-3 py-3 text-bo-ink-muted">
             <span className="w-32 font-semibold">{r.d.label.split(':')[0]}</span>
-            <span className="text-body-sm">{nice(r.d.date)}</span>
-            <span className="text-body-md">{r.d.label.includes(':') ? r.d.label.split(':')[1].trim() : 'No sermon'}: no sermon</span>
+            <span className="text-bo-small">{nice(r.d.date)}</span>
+            <span className="text-bo-body">{r.d.label.includes(':') ? r.d.label.split(':')[1].trim() : 'No sermon'}: no sermon</span>
           </li>
         ) : (
           <li key={r.s.key} className="grid gap-2 py-3 medium:grid-cols-[8rem_1fr_10rem] medium:items-end">
             <div>
               <p className="font-semibold">{r.s.label}</p>
-              {r.s.date && <p className="text-body-sm text-on-surface-variant">{nice(r.s.date)}</p>}
+              {r.s.date && <p className="text-bo-small text-bo-ink-muted">{nice(r.s.date)}</p>}
             </div>
             <Field label="Minister"><input name={`name-${r.s.key}`} defaultValue={r.s.ministerName} maxLength={120} placeholder="e.g. A. B. Name" className={fieldClass} /></Field>
             <Field label="Title"><input name={`title-${r.s.key}`} defaultValue={r.s.ministerTitle} maxLength={60} placeholder="Pastor, Rev., Dr" className={fieldClass} /></Field>
@@ -64,14 +64,14 @@ export function SlotSermonForm({ programmeId, slot, programmeTitle }: { programm
   const who = [slot.ministerTitle, slot.ministerName].filter(Boolean).join(' ');
 
   return (
-    <details id={`slot-${slot.key}`} className="scroll-mt-24 rounded-2xl border border-outline-variant bg-surface p-4" open={slot.unlocked && !s}>
+    <details id={`slot-${slot.key}`} className="scroll-mt-24 rounded-bo-xl border border-bo-line bg-bo-surface p-4" open={slot.unlocked && !s}>
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold">{slot.label}</span>
-        {who && <span className="text-body-md text-on-surface-variant">{who}</span>}
+        {who && <span className="text-bo-body text-bo-ink-muted">{who}</span>}
         {s ? <StatusPill tone="ok">Sermon added</StatusPill> : slot.unlocked ? <StatusPill tone="warn">Sermon to add</StatusPill> : <StatusPill tone="off">Opens {nice(slot.unlocksOn)}</StatusPill>}
       </summary>
       {!slot.unlocked ? (
-        <p className="mt-3 flex items-center gap-2 text-body-md text-on-surface-variant"><Icon name="lock" size={20} /> You can add this sermon from {nice(slot.unlocksOn)}. Plan the minister above any time.</p>
+        <p className="mt-3 flex items-center gap-2 text-bo-body text-bo-ink-muted"><Icon name="lock" size={20} /> You can add this sermon from {nice(slot.unlocksOn)}. Plan the minister above any time.</p>
       ) : (
         <form action={action} className="mt-4 flex flex-col gap-4">
           <input type="hidden" name="_id" value={programmeId} />
@@ -84,7 +84,7 @@ export function SlotSermonForm({ programmeId, slot, programmeTitle }: { programm
             <Field label="Title"><input name="ministerTitle" defaultValue={s?.ministerTitle ?? slot.ministerTitle} maxLength={60} className={fieldClass} /></Field>
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-label-lg font-semibold">Audio</span>
+            <span className="text-bo-nav font-semibold">Audio</span>
             <AudioUpload
               title={title || `${programmeTitle} ${slot.label}`}
               date={slot.date ?? new Date().toISOString().slice(0, 10)}

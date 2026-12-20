@@ -45,12 +45,12 @@ export function OpportunityForm({ initial, today, submitLabel }: { initial: Oppo
       </div>
       <Field label="Sponsor" hint="Who gives it, e.g. Nigeria LNG Limited."><input name="sponsor" value={v.sponsor} onChange={(e) => set('sponsor', e.target.value)} maxLength={200} className={fieldClass} /></Field>
 
-      <Field label="Official link" required hint={v.found_at_url ? <>The sponsor’s own page for applying, not the blog it was found on (<a href={v.found_at_url} target="_blank" rel="noopener nofollow noreferrer" className="font-semibold text-primary underline">open where it was found</a>).</> : 'The sponsor’s own page for applying.'}>
+      <Field label="Official link" required hint={v.found_at_url ? <>The sponsor’s own page for applying, not the blog it was found on (<a href={v.found_at_url} target="_blank" rel="noopener nofollow noreferrer" className="font-semibold text-bo-brand-strong underline">open where it was found</a>).</> : 'The sponsor’s own page for applying.'}>
         <input name="official_url" type="url" inputMode="url" value={v.official_url} onChange={(e) => set('official_url', e.target.value)} placeholder="https://" required className={fieldClass} />
       </Field>
       {same && (
-        <label className="flex items-start gap-3 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
-          <input type="checkbox" name="confirm_same_site" className="mt-0.5 size-5 shrink-0 accent-primary" />
+        <label className="flex items-start gap-3 rounded-bo-md bg-bo-warning-tint p-4 text-bo-body text-bo-warning">
+          <input type="checkbox" name="confirm_same_site" className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
           <span><strong>This link is on the same website it was found on.</strong> Is this the sponsor’s own site? Tick if it is: “Yes, this is the sponsor’s own site”.</span>
         </label>
       )}
@@ -59,25 +59,25 @@ export function OpportunityForm({ initial, today, submitLabel }: { initial: Oppo
         <Field label="Deadline" required={!v.rolling}>
           <input name="deadline" type="date" value={v.rolling ? '' : v.deadline} disabled={v.rolling} onChange={(e) => set('deadline', e.target.value)} className={fieldClass} />
         </Field>
-        <label className="flex min-h-12 items-center gap-3 self-end pb-1 text-body-lg">
-          <input type="checkbox" name="rolling" checked={v.rolling} onChange={(e) => set('rolling', e.target.checked)} className="size-5 accent-primary" />
+        <label className="flex min-h-12 items-center gap-3 self-end pb-1 text-bo-body">
+          <input type="checkbox" name="rolling" checked={v.rolling} onChange={(e) => set('rolling', e.target.checked)} className="size-5 accent-bo-brand" />
           Rolling (no deadline)
         </label>
         <Field label="Opens on" hint="If it isn’t open yet."><input name="opens_on" type="date" value={v.opens_on} onChange={(e) => set('opens_on', e.target.value)} className={fieldClass} /></Field>
       </div>
       {past && (
-        <label className="flex items-start gap-3 rounded-xl bg-tertiary-container p-4 text-body-md text-on-tertiary-container">
-          <input type="checkbox" name="confirm_past" className="mt-0.5 size-5 shrink-0 accent-primary" />
+        <label className="flex items-start gap-3 rounded-bo-md bg-bo-warning-tint p-4 text-bo-body text-bo-warning">
+          <input type="checkbox" name="confirm_past" className="mt-0.5 size-5 shrink-0 accent-bo-brand" />
           <span><strong>That deadline has already passed,</strong> so it won’t show on the site. Tick “Save anyway” to keep it.</span>
         </label>
       )}
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-label-lg font-semibold">Levels<span className="text-primary" aria-hidden="true"> *</span></legend>
+        <legend className="mb-1 text-bo-nav font-semibold">Levels<span className="text-bo-brand-strong" aria-hidden="true"> *</span></legend>
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {LEVELS.map((l) => (
-            <label key={l} className="flex min-h-12 items-center gap-2 text-body-lg">
-              <input type="checkbox" name="levels" value={l} checked={v.levels.includes(l)} onChange={(e) => set('levels', e.target.checked ? [...v.levels, l] : v.levels.filter((x) => x !== l))} className="size-5 accent-primary" />
+            <label key={l} className="flex min-h-12 items-center gap-2 text-bo-body">
+              <input type="checkbox" name="levels" value={l} checked={v.levels.includes(l)} onChange={(e) => set('levels', e.target.checked ? [...v.levels, l] : v.levels.filter((x) => x !== l))} className="size-5 accent-bo-brand" />
               {l === 'Any' ? 'Any level' : l}
             </label>
           ))}
@@ -95,7 +95,7 @@ export function OpportunityForm({ initial, today, submitLabel }: { initial: Oppo
         <Field label="Amount"><input name="amount" value={v.amount} onChange={(e) => set('amount', e.target.value)} maxLength={200} placeholder="e.g. ₦300,000 per year" className={fieldClass} /></Field>
       </div>
 
-      <Field label="Summary in your own words" required hint={<>2 or 3 sentences: who it’s for and what it gives. Never paste the sponsor’s or the blog’s text. {sentences ? <span className={sentences < 2 || sentences > 3 ? 'font-semibold text-error' : ''}>({sentences} sentence{sentences === 1 ? '' : 's'})</span> : null}</>}>
+      <Field label="Summary in your own words" required hint={<>2 or 3 sentences: who it’s for and what it gives. Never paste the sponsor’s or the blog’s text. {sentences ? <span className={sentences < 2 || sentences > 3 ? 'font-semibold text-bo-danger' : ''}>({sentences} sentence{sentences === 1 ? '' : 's'})</span> : null}</>}>
         <textarea name="summary" rows={3} value={v.summary} onChange={(e) => set('summary', e.target.value)} maxLength={700} required className={fieldClass} />
       </Field>
       <Field label="Who can apply" hint="Optional: the main requirements, as read on the sponsor’s page."><textarea name="key_requirements" rows={2} value={v.key_requirements} onChange={(e) => set('key_requirements', e.target.value)} maxLength={900} className={fieldClass} /></Field>
@@ -105,7 +105,7 @@ export function OpportunityForm({ initial, today, submitLabel }: { initial: Oppo
 
       <div className="flex flex-wrap items-center gap-3">
         <AdminButton icon="check" disabled={pending}>{pending ? 'Saving…' : submitLabel}</AdminButton>
-        {pending && <Icon name="progress_activity" size={20} className="animate-spin text-primary" />}
+        {pending && <Icon name="progress_activity" size={20} className="animate-spin text-bo-brand-strong" />}
       </div>
     </form>
   );

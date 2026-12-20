@@ -5,6 +5,71 @@
 @source "../app";
 @source "../lib";
 
+/*
+ * Back office tokens (DESIGN-BACKOFFICE.md). The values live in app/backoffice/backoffice.css, scoped to
+ * [data-bo]; these lines only give them Tailwind names. Outside the back office the variables are undefined,
+ * so nothing on the public site changes.
+ */
+@theme inline {
+  --color-bo-bg: var(--bo-bg);
+  --color-bo-surface: var(--bo-surface);
+  --color-bo-surface-muted: var(--bo-surface-muted);
+  --color-bo-ink: var(--bo-ink);
+  --color-bo-ink-muted: var(--bo-ink-muted);
+  --color-bo-on-ink: var(--bo-on-ink);
+  --color-bo-line: var(--bo-line);
+  --color-bo-line-strong: var(--bo-line-strong);
+  --color-bo-brand: var(--bo-brand);
+  --color-bo-brand-strong: var(--bo-brand-strong);
+  --color-bo-on-brand: var(--bo-on-brand);
+  --color-bo-brand-tint: var(--bo-brand-tint);
+  --color-bo-brand-stripe: var(--bo-brand-stripe);
+  --color-bo-success: var(--bo-success);
+  --color-bo-success-tint: var(--bo-success-tint);
+  --color-bo-warning: var(--bo-warning);
+  --color-bo-warning-tint: var(--bo-warning-tint);
+  --color-bo-danger: var(--bo-danger);
+  --color-bo-danger-tint: var(--bo-danger-tint);
+  --color-bo-info: var(--bo-info);
+  --color-bo-info-tint: var(--bo-info-tint);
+  --color-bo-focus: var(--bo-focus);
+  --shadow-bo-card: var(--bo-shadow-card);
+  --shadow-bo-pop: var(--bo-shadow-pop);
+}
+/* Back office: `bo-rail:` styles the side nav while it's folded to the icon rail (always from 768 to 1023px;
+   from 1024px when chosen, saved on the back office root as data-nav-rail). */
+@custom-variant bo-rail {
+  @media (min-width: 48rem) and (max-width: 63.999rem) { @slot; }
+  @media (min-width: 64rem) { &:where([data-nav-rail="true"] *) { @slot; } }
+}
+@theme {
+  /* Type: text-bo-display … text-bo-caption (size / line height / weight / tracking) */
+  --text-bo-display: 2.125rem;        --text-bo-display--line-height: 2.5rem;    --text-bo-display--font-weight: 600; --text-bo-display--letter-spacing: -0.02em;
+  --text-bo-title-lg: 1.375rem;       --text-bo-title-lg--line-height: 1.75rem;  --text-bo-title-lg--font-weight: 600;
+  --text-bo-title: 1.0625rem;         --text-bo-title--line-height: 1.5rem;      --text-bo-title--font-weight: 600;
+  --text-bo-section: 0.6875rem;       --text-bo-section--line-height: 1rem;      --text-bo-section--font-weight: 600; --text-bo-section--letter-spacing: 0.08em;
+  --text-bo-number-xl: 2.5rem;        --text-bo-number-xl--line-height: 2.75rem; --text-bo-number-xl--font-weight: 600; --text-bo-number-xl--letter-spacing: -0.02em;
+  --text-bo-number-lg: 1.75rem;       --text-bo-number-lg--line-height: 2rem;    --text-bo-number-lg--font-weight: 600;
+  --text-bo-body: 0.9375rem;          --text-bo-body--line-height: 1.375rem;     --text-bo-body--font-weight: 400;
+  --text-bo-body-strong: 0.9375rem;   --text-bo-body-strong--line-height: 1.375rem; --text-bo-body-strong--font-weight: 600;
+  --text-bo-nav: 0.875rem;            --text-bo-nav--line-height: 1.25rem;       --text-bo-nav--font-weight: 500;
+  --text-bo-small: 0.8125rem;         --text-bo-small--line-height: 1.125rem;    --text-bo-small--font-weight: 400;
+  --text-bo-caption: 0.75rem;         --text-bo-caption--line-height: 1rem;      --text-bo-caption--font-weight: 500;
+  /* Radius: rounded-bo-sm … rounded-bo-pill */
+  --radius-bo-sm: 0.5rem;
+  --radius-bo-md: 0.75rem;
+  --radius-bo-lg: 1.125rem;
+  --radius-bo-xl: 1.5rem;
+  --radius-bo-shell: 2rem;
+  --radius-bo-pill: 999px;
+  /* Sizes: w-bo-nav, w-bo-rail, h-bo-topbar, size-bo-touch, max-w-bo-content */
+  --spacing-bo-nav: 16rem;
+  --spacing-bo-rail: 4.75rem;
+  --spacing-bo-topbar: 4.5rem;
+  --spacing-bo-touch: 2.75rem;
+  --container-bo-content: 85rem;
+}
+
 /* Height of the fixed header (plus the live banner while it shows). The Back button sits just under it. */
 :root { --header-h: 4rem; }
 @media (min-width: 52.5rem) { :root { --header-h: 4.5rem; } }

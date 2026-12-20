@@ -19,7 +19,7 @@ export type EntryMode = { kind: 'add'; prefill?: EntryInput; person?: { id: stri
 function Labelled({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-label-lg font-semibold">{label}{hint && <span className="font-normal text-on-surface-variant"> {hint}</span>}</span>
+      <span className="text-bo-nav font-semibold">{label}{hint && <span className="font-normal text-bo-ink-muted"> {hint}</span>}</span>
       {children}
       <Err msg={error} />
     </label>
@@ -163,7 +163,7 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
         <Labelled label={GREETING_LABEL} hint="(optional)">
           <input value={person.greeting_name ?? ''} onChange={setP('greeting_name')} maxLength={40} placeholder="e.g. Tolu" autoComplete="off" aria-describedby="entry-greeting-hint" className={`${field} medium:max-w-80`} />
         </Labelled>
-        <span id="entry-greeting-hint" className="text-body-sm text-on-surface-variant">{GREETING_HINT}</span>
+        <span id="entry-greeting-hint" className="text-bo-small text-bo-ink-muted">{GREETING_HINT}</span>
       </div>
       <Labelled label="Email" hint="(optional)" error={errors.email}>
         <input type="email" value={person.email ?? ''} onChange={setP('email')} maxLength={LIMITS.email} autoComplete="off" aria-invalid={!!errors.email || undefined} className={field} />
@@ -188,11 +188,11 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
           <>
             <fieldset className="flex flex-wrap gap-x-6">
               <legend className="sr-only">Who</legend>
-              <label className="flex min-h-12 items-center gap-3 text-body-md">
-                <input type="radio" checked={who === 'new'} onChange={() => setWho('new')} className="size-5 accent-primary" /> Someone new
+              <label className="flex min-h-12 items-center gap-3 text-bo-body">
+                <input type="radio" checked={who === 'new'} onChange={() => setWho('new')} className="size-5 accent-bo-brand" /> Someone new
               </label>
-              <label className="flex min-h-12 items-center gap-3 text-body-md">
-                <input type="radio" checked={who === 'existing'} onChange={() => setWho('existing')} disabled={!o.contacts.length} className="size-5 accent-primary" /> Someone already in contacts
+              <label className="flex min-h-12 items-center gap-3 text-bo-body">
+                <input type="radio" checked={who === 'existing'} onChange={() => setWho('existing')} disabled={!o.contacts.length} className="size-5 accent-bo-brand" /> Someone already in contacts
               </label>
             </fieldset>
 
@@ -200,13 +200,13 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
               <>
                 {details}
                 {alike.length > 0 && (
-                  <div role="status" className="flex flex-col gap-2 rounded-xl border border-outline-variant bg-surface-container-low p-3 text-body-md">
+                  <div role="status" className="flex flex-col gap-2 rounded-bo-md border border-bo-line bg-bo-surface-muted p-3 text-bo-body">
                     <p>Already in contacts. If it’s one of them, add them instead of making a copy:</p>
                     <ul className="flex flex-col gap-1">
                       {alike.map((c) => (
                         <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span><strong>{c.full_name}</strong>{c.fellowship && <span className="text-on-surface-variant"> · {c.fellowship}</span>}</span>
-                          <button type="button" onClick={() => { setWho('existing'); setContactId(c.id); setFind(c.full_name); setClash(null); }} className="min-h-12 font-semibold text-primary underline">It’s them</button>
+                          <span><strong>{c.full_name}</strong>{c.fellowship && <span className="text-bo-ink-muted"> · {c.fellowship}</span>}</span>
+                          <button type="button" onClick={() => { setWho('existing'); setContactId(c.id); setFind(c.full_name); setClash(null); }} className="min-h-12 font-semibold text-bo-brand-strong underline">It’s them</button>
                         </li>
                       ))}
                     </ul>
@@ -218,14 +218,14 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
                 <Labelled label="Find them" error={errors.contact_id}>
                   <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or fellowship" autoComplete="off" className={field} />
                 </Labelled>
-                {find.trim() && !matches.length && <p className="text-body-md text-on-surface-variant">Nobody in contacts matches. Choose “Someone new”.</p>}
+                {find.trim() && !matches.length && <p className="text-bo-body text-bo-ink-muted">Nobody in contacts matches. Choose “Someone new”.</p>}
                 {matches.length > 0 && (
                   <fieldset className="flex flex-col">
                     <legend className="sr-only">Choose a person</legend>
                     {matches.map((c) => (
-                      <label key={c.id} className="flex min-h-12 items-center gap-3 text-body-md">
-                        <input type="radio" checked={contactId === c.id} onChange={() => { setContactId(c.id); setClash(null); }} className="size-5 shrink-0 accent-primary" />
-                        <span>{c.full_name}{c.fellowship && <span className="text-on-surface-variant"> · {c.fellowship}</span>}</span>
+                      <label key={c.id} className="flex min-h-12 items-center gap-3 text-bo-body">
+                        <input type="radio" checked={contactId === c.id} onChange={() => { setContactId(c.id); setClash(null); }} className="size-5 shrink-0 accent-bo-brand" />
+                        <span>{c.full_name}{c.fellowship && <span className="text-bo-ink-muted"> · {c.fellowship}</span>}</span>
                       </label>
                     ))}
                   </fieldset>
@@ -237,12 +237,12 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
 
         {editing && (
           <section className="flex flex-col gap-3" aria-labelledby="entry-details">
-            <h3 id="entry-details" className="text-title-sm font-semibold">Details</h3>
+            <h3 id="entry-details" className="text-bo-body-strong font-semibold">Details</h3>
             {details}
             {editing.listCount > 1 && (
-              <p className="text-body-sm text-on-surface-variant">These details are the same on all {editing.listCount} lists {first(editing.name)} is on.</p>
+              <p className="text-bo-small text-bo-ink-muted">These details are the same on all {editing.listCount} lists {first(editing.name)} is on.</p>
             )}
-            <h3 className="mt-2 text-title-sm font-semibold">On {o.listName}</h3>
+            <h3 className="mt-2 text-bo-body-strong font-semibold">On {o.listName}</h3>
           </section>
         )}
 
@@ -287,44 +287,44 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
             </Labelled>
           )}
           {r.ownCurrentFlag && (
-            <label className="flex min-h-12 items-center gap-3 self-end text-body-md">
-              <input type="checkbox" checked={input.isCurrent !== false} onChange={set('isCurrent')} className="size-5 shrink-0 accent-primary" />
+            <label className="flex min-h-12 items-center gap-3 self-end text-bo-body">
+              <input type="checkbox" checked={input.isCurrent !== false} onChange={set('isCurrent')} className="size-5 shrink-0 accent-bo-brand" />
               {o.slug === 'school-officials' ? 'Holds this position now' : 'Current'}
             </label>
           )}
         </div>
         {r.usesSession && r.seatBy && !o.sessions.length && (
-          <p className="text-body-md text-error">There are no sessions yet. Start one from the lists home first.</p>
+          <p className="text-bo-body text-bo-danger">There are no sessions yet. Start one from the lists home first.</p>
         )}
 
         {clash && !kept && (
-          <div role="alert" className="flex flex-col gap-3 rounded-xl bg-tertiary-container p-4 text-on-tertiary-container">
-            <p className="flex gap-2 text-body-lg font-semibold"><Icon name="warning" size={20} className="mt-0.5 shrink-0" /> {clash.sentence}</p>
-            <p className="text-body-md">You chose: {name}. If you replace, {clash.holder.name} comes off this seat only. They stay in your contacts and on any other lists.</p>
+          <div role="alert" className="flex flex-col gap-3 rounded-bo-md bg-bo-warning-tint p-4 text-bo-warning">
+            <p className="flex gap-2 text-bo-body font-semibold"><Icon name="warning" size={20} className="mt-0.5 shrink-0" /> {clash.sentence}</p>
+            <p className="text-bo-body">You chose: {name}. If you replace, {clash.holder.name} comes off this seat only. They stay in your contacts and on any other lists.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setKept(true)}
-                className="state-layer inline-flex h-11 items-center rounded-full border border-outline bg-surface px-5 text-label-lg font-semibold text-on-surface">
+                className="state-layer inline-flex h-11 items-center rounded-bo-pill border border-bo-line-strong bg-bo-surface px-5 text-bo-nav font-semibold text-bo-ink">
                 Keep {first(clash.holder.name)}
               </button>
               <button type="button" disabled={pending} onClick={() => void submit(true)}
-                className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+                className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
                 {pending && <Icon name="progress_activity" size={20} className="animate-spin" />}
                 Replace with {first(name)}
               </button>
             </div>
           </div>
         )}
-        {kept && clash && <p role="status" className="text-body-md">Nothing changed. {clash.holder.name} keeps the seat. Choose another seat, or close.</p>}
-        {error && <p role="alert" className="text-body-md text-error">{error}</p>}
+        {kept && clash && <p role="status" className="text-bo-body">Nothing changed. {clash.holder.name} keeps the seat. Choose another seat, or close.</p>}
+        {error && <p role="alert" className="text-bo-body text-bo-danger">{error}</p>}
 
         <div className="flex flex-wrap gap-2">
           <button disabled={pending || (!!clash && !kept)}
-            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-label-lg font-semibold text-on-primary disabled:opacity-50">
+            className="state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill bg-bo-ink px-5 text-bo-nav font-semibold text-bo-on-ink disabled:opacity-50">
             <Icon name={pending && !clash ? 'progress_activity' : editing ? 'check' : 'person_add'} size={20} className={pending && !clash ? 'animate-spin' : undefined} />
             {verb}
           </button>
           <button type="button" onClick={(e) => closeModal(e.currentTarget)}
-            className="state-layer inline-flex h-11 items-center rounded-full px-5 text-label-lg font-semibold text-primary">Cancel</button>
+            className="state-layer inline-flex h-11 items-center rounded-bo-pill px-5 text-bo-nav font-semibold text-bo-brand-strong">Cancel</button>
         </div>
       </form>
     </Modal>

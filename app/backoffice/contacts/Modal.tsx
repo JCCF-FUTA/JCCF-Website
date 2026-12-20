@@ -17,13 +17,13 @@ export function Modal({ title, onClose, children, wide, tone }: { title: string;
   }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby={id}
-      className={cn('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl bg-surface p-0 text-on-surface shadow-xl backdrop:bg-black/40',
+      className={cn('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto rounded-bo-xl bg-bo-surface p-0 text-bo-ink shadow-bo-pop backdrop:bg-bo-ink/40',
         wide ? 'max-w-2xl' : 'max-w-lg')}>
       <div className="flex flex-col gap-4 p-5 medium:p-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 id={id} className={cn('text-title-lg font-semibold', tone === 'danger' && 'text-error')}>{title}</h2>
+          <h2 id={id} className={cn('text-bo-title-lg font-semibold', tone === 'danger' && 'text-bo-danger')}>{title}</h2>
           <button type="button" onClick={() => ref.current?.close()} aria-label="Close"
-            className="state-layer -m-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant">
+            className="state-layer -m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-bo-pill text-bo-ink-muted">
             <Icon name="close" size={20} />
           </button>
         </div>

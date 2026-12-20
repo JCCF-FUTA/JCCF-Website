@@ -57,10 +57,10 @@ export function PreviewPane({ draft }: { draft: Draft }) {
   };
 
   return (
-    <section aria-label="Preview" className="flex flex-col gap-3 rounded-2xl border border-outline-variant bg-surface p-4">
+    <section aria-label="Preview" className="flex flex-col gap-3 rounded-bo-xl border border-bo-line bg-bo-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-title-md font-semibold">
-          Preview {busy && <Icon name="progress_activity" size={20} className="animate-spin text-on-surface-variant" label="Updating" />}
+        <h2 className="flex items-center gap-2 text-bo-title font-semibold">
+          Preview {busy && <Icon name="progress_activity" size={20} className="animate-spin text-bo-ink-muted" label="Updating" />}
         </h2>
         <div className="flex gap-1" role="group" aria-label="Preview options">
           <Seg on={view === 'email' && width === 'desktop'} onClick={() => { setView('email'); setWidth('desktop'); }} icon="desktop_windows">Desktop</Seg>
@@ -68,10 +68,10 @@ export function PreviewPane({ draft }: { draft: Draft }) {
           <Seg on={view === 'text'} onClick={() => setView('text')} icon="article">Text</Seg>
         </div>
       </div>
-      {error && <p role="alert" className="text-body-md text-error">{error}</p>}
-      <div ref={box} className="overflow-hidden rounded-xl bg-[#f3eeed]">
+      {error && <p role="alert" className="text-bo-body text-bo-danger">{error}</p>}
+      <div ref={box} data-bo="" data-theme="light" className="overflow-hidden rounded-bo-md bg-bo-surface-muted">
         {view === 'text' ? (
-          <pre className="max-h-[80svh] overflow-auto whitespace-pre-wrap p-4 font-sans text-body-md text-on-surface">{out?.text ?? ''}</pre>
+          <pre className="max-h-[80svh] overflow-auto whitespace-pre-wrap p-4 font-sans text-bo-body text-bo-ink">{out?.text ?? ''}</pre>
         ) : (
           <div style={{ height: height * scale }} className="relative">
             <iframe
@@ -81,12 +81,12 @@ export function PreviewPane({ draft }: { draft: Draft }) {
               sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
               onLoad={fit}
               style={{ width: w, height, transform: `scale(${scale})`, transformOrigin: 'top left', left: Math.max(0, (boxWidth - w * scale) / 2) }}
-              className="absolute top-0 border-0 bg-[#f3eeed]"
+              className="absolute top-0 border-0 bg-bo-surface-muted"
             />
           </div>
         )}
       </div>
-      <p className="text-body-sm text-on-surface-variant">Inboxes differ a little. Send a test to see it in Gmail on a phone.</p>
+      <p className="text-bo-small text-bo-ink-muted">Inboxes differ a little. Send a test to see it in Gmail on a phone.</p>
     </section>
   );
 }
@@ -94,7 +94,7 @@ export function PreviewPane({ draft }: { draft: Draft }) {
 function Seg({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: string; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn('state-layer inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-label-lg font-semibold', on ? 'bg-primary-container text-on-primary-container' : 'text-on-surface')}>
+      className={cn('state-layer inline-flex h-11 items-center gap-1.5 rounded-bo-pill px-3 text-bo-nav font-semibold', on ? 'bg-bo-ink text-bo-on-ink' : 'text-bo-ink')}>
       <Icon name={icon} size={20} /> {children}
     </button>
   );

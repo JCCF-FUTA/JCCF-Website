@@ -22,6 +22,11 @@ const ICONS = [
   'play_circle', 'list_alt', 'group_add', 'merge', 'schedule_send', 'person_remove', 'history', 'attach_file',
   'contacts', 'cake', 'person_add', 'arrow_upward', 'arrow_downward', 'unfold_more', 'print', 'archive', 'unarchive', 'task_alt', 'mark_email_unread',
   'block', 'event_busy', 'timer', 'description', 'workspace_premium', 'settings', 'forum',
+  // Back office (Group 10)
+  'home', 'edit_note', 'more_vert', 'more_horiz', 'sensors', 'stop_circle', 'chevron_right', 'chevron_left',
+  'warning', 'admin_panel_settings', 'notifications', 'contrast', 'left_panel_close', 'left_panel_open', 'arrow_outward',
+  'account_circle', 'key', 'outgoing_mail', 'dns', 'add_a_photo', 'calendar_add_on', 'contact_phone', 'groups_3',
+  'restore_from_trash', 'sync', 'upload_file', 'radio_button_unchecked',
 ];
 
 // Filled variants (selected states) only where needed, to keep the client bundle small.
