@@ -74,7 +74,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'advanced', label: 'Advanced', icon: 'tune', open: false, adminOnly: true,
+    id: 'advanced', label: 'Advanced', icon: 'tune', open: false,
     items: [
       { id: 'programme-types', label: 'Programme types', href: '/backoffice/settings/programme-types', icon: 'list_alt' },
       { id: 'units', label: 'Units', href: '/backoffice/settings/units', icon: 'groups_3' },

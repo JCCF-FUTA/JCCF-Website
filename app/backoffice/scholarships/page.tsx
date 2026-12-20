@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { lagosDayOf } from '@/lib/automations/dates';
-import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui/Icon';
 import { FIELDS } from '@/lib/scholarships/admin';
 import { TYPE_LABEL, type OpportunityType } from '@/lib/scholarships/filter';
@@ -9,7 +8,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { Tabs } from '@/components/backoffice/ui/Tabs';
+import { Button, DataTable, StatusChip, Tabs } from '@/components/backoffice/ui';
 import { restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, restoreDeleted, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
@@ -217,88 +216,81 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
               <AdminButton icon="upload" variant="outlined" disabled={!watchReady}>Import</AdminButton>
             </form>
           </details>
-          {!all.length ? <Empty>Nothing matches. Clear the filters, or import the seed file.</Empty> : (
-            <>
-            {/* Phones: one card each (the full table, with the watcher's details, is on wider screens). */}
-            <ul className="flex flex-col gap-2 min-[40rem]:hidden">
-              {all.map((o) => {
-                const st = statusOf(o, today);
-                return (
-                  <li key={o.id} className="flex flex-col gap-2 rounded-bo-xl border border-bo-line bg-bo-surface p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 break-words font-semibold">{o.title}</p>
-                      <StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill>
-                    </div>
-                    <p className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.rolling ? 'Rolling' : o.deadline ? `deadline ${day(o.deadline)}` : null].filter(Boolean).join(' · ')}</p>
-                    {!o.official_url && <p className="text-bo-small font-semibold text-bo-danger">Needs a link</p>}
-                    <div>
-                      {o.status === 'suggested'
-                        ? <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="outlined">Publish</AdminButton>
-                        : <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="outlined">Edit</AdminButton>}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface min-[40rem]:block">
-              <table className="w-full min-w-[60rem] text-left text-bo-body">
-                <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted"><tr>
-                  {['Opportunity', 'Status', 'FUTA', 'Watcher', 'Deadline', 'Checked', ''].map((h) => <th key={h} className="p-3 text-bo-nav font-semibold whitespace-nowrap">{h}</th>)}
-                </tr></thead>
-                <tbody>
-                  {all.map((o) => {
-                    const found = foundDeadline.get(o.id);
-                    const suggest = found && found !== d10(o.deadline) && found >= today ? found : null;
-                    const st = statusOf(o, today);
-                    return (
-                      <tr key={o.id} id={`opp-${o.id}`} className={cn('border-b border-bo-line align-top last:border-0', sp.open === o.id && 'bg-bo-brand-tint/40')}>
-                        <td className="max-w-80 p-3">
-                          <p className="font-semibold break-words">{o.title}</p>
-                          <p className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</p>
-                          {o.official_url ? <a href={o.official_url} {...EXT} className="text-bo-small break-all text-bo-brand-strong underline">{o.official_url}</a> : <p className="text-bo-small font-semibold text-bo-danger">Needs a link</p>}
-                        </td>
-                        <td className="p-3"><StatusPill tone={st === 'Published' ? 'ok' : st === 'Expired' ? 'off' : 'neutral'}>{st}</StatusPill></td>
-                        <td className="p-3 whitespace-nowrap">{o.open_to_futa ?? '–'}</td>
-                        <td className="max-w-64 p-3"><WatchBadge o={o} /></td>
-                        <td className="p-3 whitespace-nowrap">
-                          {o.rolling ? 'Rolling' : o.deadline ? day(o.deadline) : '–'}
-                          {suggest && (
-                            <form action={applyFoundDeadline} className="mt-1 flex flex-col items-start gap-1">
-                              <input type="hidden" name="id" value={o.id} /><input type="hidden" name="date" value={suggest} />
-                              <span className="text-bo-small text-bo-ink-muted">Seen on the page: {day(suggest)}</span>
-                              <AdminButton variant="text" icon="event">Use this date</AdminButton>
-                            </form>
-                          )}
-                        </td>
-                        <td className="max-w-56 p-3 text-bo-small text-bo-ink-muted">{o.checked_note ?? '–'}</td>
-                        <td className="p-3">
-                          <div className="flex flex-col items-start gap-1">
-                            {o.status === 'suggested'
-                              ? <AdminButton href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="outlined">Publish</AdminButton>
-                              : <AdminButton href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="outlined">Edit</AdminButton>}
-                            {watchReady && (
-                              <details>
-                                <summary className="inline-flex h-11 cursor-pointer items-center rounded-bo-pill px-3 text-bo-nav font-semibold text-bo-brand-strong">Watching</summary>
-                                <form action={setWatch} className="mt-2 flex w-72 flex-col gap-2">
-                                  <input type="hidden" name="id" value={o.id} />
-                                  <Field label="Page to watch" hint="The sponsor’s page about this programme works best (a home page says little).">
-                                    <input name="watch_url" type="url" defaultValue={o.watch_url ?? o.official_url ?? ''} placeholder="https://" className={fieldClass} />
-                                  </Field>
-                                  <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-bo-brand" /> Check it automatically</label>
-                                  <AdminButton icon="check">Save</AdminButton>
-                                </form>
-                              </details>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
+          <DataTable<Opp>
+            label="All opportunities"
+            rows={all}
+            rowKey={(o) => o.id}
+            rowId={(o) => `opp-${o.id}`}
+            highlight={(o) => sp.open === o.id}
+            empty={<Empty>Nothing matches. Clear the filters, or import the seed file.</Empty>}
+            columns={[
+              {
+                key: 'title', header: 'Opportunity', className: 'max-w-80',
+                cell: (o) => (
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="break-words text-bo-body-strong">{o.title}</span>
+                    <span className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</span>
+                    {o.official_url ? <a href={o.official_url} {...EXT} className="break-all text-bo-small text-bo-brand-strong underline">{o.official_url}</a> : <span className="text-bo-small font-semibold text-bo-danger">Needs a link</span>}
+                  </span>
+                ),
+              },
+              { key: 'status', header: 'Status', cell: (o) => { const st = statusOf(o, today); return <StatusChip tone={st === 'Published' ? 'success' : st === 'Expired' ? 'muted' : 'info'}>{st}</StatusChip>; } },
+              { key: 'futa', header: 'FUTA', className: 'whitespace-nowrap', cell: (o) => o.open_to_futa ?? '–' },
+              {
+                key: 'watcher', header: 'Watcher', className: 'max-w-64', hideOnCard: true,
+                cell: (o) => (
+                  <span className="flex flex-col items-start gap-1">
+                    <WatchBadge o={o} />
+                    {watchReady && (
+                      <details>
+                        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-bo-pill text-bo-nav font-semibold text-bo-brand-strong">Watching</summary>
+                        <form action={setWatch} className="mt-2 flex w-72 max-w-full flex-col gap-2">
+                          <input type="hidden" name="id" value={o.id} />
+                          <Field label="Page to watch" hint="The sponsor’s page about this programme works best (a home page says little).">
+                            <input name="watch_url" type="url" defaultValue={o.watch_url ?? o.official_url ?? ''} placeholder="https://" className={fieldClass} />
+                          </Field>
+                          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-bo-brand" /> Check it automatically</label>
+                          <AdminButton icon="check">Save</AdminButton>
+                        </form>
+                      </details>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: 'deadline', header: 'Deadline', className: 'whitespace-nowrap',
+                cell: (o) => {
+                  const found = foundDeadline.get(o.id);
+                  const suggest = found && found !== d10(o.deadline) && found >= today ? found : null;
+                  return (
+                    <>
+                      {o.rolling ? 'Rolling' : o.deadline ? day(o.deadline) : '–'}
+                      {suggest && (
+                        <form action={applyFoundDeadline} className="mt-1 flex flex-col items-start gap-1">
+                          <input type="hidden" name="id" value={o.id} /><input type="hidden" name="date" value={suggest} />
+                          <span className="text-bo-small text-bo-ink-muted">Seen on the page: {day(suggest)}</span>
+                          <AdminButton variant="text" icon="event">Use this date</AdminButton>
+                        </form>
+                      )}
+                    </>
+                  );
+                },
+              },
+              { key: 'checked', header: 'Checked', className: 'max-w-56 text-bo-small text-bo-ink-muted', hideOnCard: true, cell: (o) => o.checked_note ?? '–' },
+            ]}
+            menu={(o) => (
+              <>
+                {o.status === 'suggested'
+                  ? <Button href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="text">Publish</Button>
+                  : <Button href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="text">Edit</Button>}
+                <form action={removeOpportunity}>
+                  <input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value="all" />
+                  <ConfirmButton question={`Delete “${o.title}”? It comes off the site. You can restore it from Recently deleted for 30 days.`} icon="delete" variant="danger-text">Delete</ConfirmButton>
+                </form>
+              </>
+            )}
+            menuLabel={(o) => `More for ${o.title}`}
+          />
         </>
       )}
 

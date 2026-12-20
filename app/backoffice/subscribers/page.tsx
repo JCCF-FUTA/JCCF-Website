@@ -3,9 +3,10 @@ import { integrations } from '@/lib/integrations';
 import { sourceLabel } from '@/lib/newsletter/contacts';
 import { missingColumn, restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { requireExecutive, when } from '../guard';
-import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
+import { AdminButton, Empty, Notice, PageTitle, Panel } from '../ui';
 import { AddSubscriber, ImportContacts } from './SubscriberForms';
-import { RowActions } from './RowActions';
+import { SubscriberMenuItems } from './RowActions';
+import { Button, DataTable, StatusChip, type ChipTone } from '@/components/backoffice/ui';
 import { SyncButton } from './SyncButton';
 import { restoreSubscriber } from './actions';
 import { LIST_KINDS } from '@/lib/newsletter/lists';
@@ -16,7 +17,7 @@ type Search = { q?: string; status?: string; list?: string; source?: string; pag
 
 const PAGE = 100;
 const STATUSES = { active: 'Active', unsubscribed: 'Unsubscribed', bounced: 'Bounced', complained: 'Marked as spam' } as const;
-const tone = (s: string) => (s === 'active' ? 'ok' : s === 'unsubscribed' ? 'off' : 'warn') as 'ok' | 'off' | 'warn';
+const chipTone = (s: string): ChipTone => (s === 'active' ? 'success' : s === 'unsubscribed' ? 'muted' : 'warning');
 const field = 'h-11 min-h-11 rounded-bo-md border border-bo-line-strong bg-bo-surface-muted focus:bg-bo-surface px-3 text-bo-body text-bo-ink';
 
 export default async function SubscribersPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -162,59 +163,42 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
       ) : !rows.length ? (
         <Empty>{filtered ? 'Nobody matches these filters.' : 'No subscribers yet.'}</Empty>
       ) : (
-        <div>
-          <p className="mb-2 text-bo-small text-bo-ink-muted" aria-live="polite">
-            {total} {filtered ? 'match' : 'on the newsletter'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}
-          </p>
-          {/* Phones: one card per person. */}
-          <ul className="flex flex-col gap-3 min-[40rem]:hidden">
-            {rows.map((s) => (
-              <li key={s.id} className="flex items-start gap-2 rounded-bo-md border border-bo-line bg-bo-surface p-4">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <Link href={`/backoffice/subscribers/${s.id}`} className="font-semibold break-all text-bo-brand-strong">{s.email}</Link>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-bo-small text-bo-ink-muted">
-                    <StatusPill tone={tone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusPill>
-                    <span>{sourceLabel(s.source)}</span>
-                    {!s.on_newsletter && <span>Not on the newsletter</span>}
-                  </span>
-                </div>
-                <RowActions id={s.id} email={s.email} active={s.status === 'active'} />
-              </li>
-            ))}
-          </ul>
-          <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface shadow-bo-card min-[40rem]:block">
-            <table className="w-full text-left text-bo-body">
-              <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
-                <tr>
-                  {['Email', 'Status', 'Joined from', 'Joined', ''].map((h, i) => <th key={i} className="p-3 font-semibold">{h || <span className="sr-only">Actions</span>}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((s) => (
-                  <tr key={s.id} className="border-b border-bo-line last:border-0">
-                    <td className="p-3">
-                      <Link href={`/backoffice/subscribers/${s.id}`} className="break-all font-semibold text-bo-brand-strong">{s.email}</Link>
-                      {(s.first_name || s.name) && <span className="block text-bo-small text-bo-ink-muted">{s.first_name ? <>Greeted as <span className="font-semibold text-bo-ink">{s.first_name}</span>{s.name ? ` · ${s.name}` : ''}</> : s.name}</span>}
-                    </td>
-                    <td className="p-3">
-                      <StatusPill tone={tone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusPill>
-                      {!s.on_newsletter && <span className="block pt-1 text-bo-small text-bo-ink-muted">Not on the newsletter</span>}
-                    </td>
-                    <td className="p-3">{sourceLabel(s.source)}</td>
-                    <td className="p-3 whitespace-nowrap">{when(s.created_at)}</td>
-                    <td className="p-3 text-right"><RowActions id={s.id} email={s.email} active={s.status === 'active'} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {pages > 1 && (
-            <nav aria-label="Pages" className="mt-3 flex gap-2">
-              {page > 1 && <AdminButton href={qs({ page: String(page - 1) })} icon="arrow_back" variant="outlined">Newer</AdminButton>}
-              {page < pages && <AdminButton href={qs({ page: String(page + 1) })} variant="outlined">Older <span aria-hidden>→</span></AdminButton>}
+        <DataTable<Row>
+          label="Subscribers"
+          rows={rows}
+          rowKey={(s) => String(s.id)}
+          filters={<p className="text-bo-small text-bo-ink-muted" aria-live="polite">{total} {filtered ? 'match' : 'on the newsletter'}{pages > 1 ? ` · page ${page} of ${pages}` : ''}</p>}
+          columns={[
+            {
+              key: 'email', header: 'Email',
+              cell: (s) => (
+                <span className="flex min-w-0 flex-col">
+                  <Link href={`/backoffice/subscribers/${s.id}`} className="break-all text-bo-body-strong text-bo-ink hover:text-bo-brand-strong hover:underline">{s.email}</Link>
+                  {(s.first_name || s.name) && <span className="text-bo-small text-bo-ink-muted">{s.first_name ? <>Greeted as <span className="text-bo-ink">{s.first_name}</span>{s.name ? ` · ${s.name}` : ''}</> : s.name}</span>}
+                </span>
+              ),
+            },
+            {
+              key: 'status', header: 'Status',
+              cell: (s) => (
+                <span className="flex flex-col gap-1">
+                  <StatusChip tone={chipTone(s.status)}>{STATUSES[s.status as keyof typeof STATUSES] ?? s.status}</StatusChip>
+                  {!s.on_newsletter && <span className="text-bo-small text-bo-ink-muted">Not on the newsletter</span>}
+                </span>
+              ),
+            },
+            { key: 'source', header: 'Joined from', cell: (s) => sourceLabel(s.source) },
+            { key: 'joined', header: 'Joined', className: 'whitespace-nowrap', cell: (s) => when(s.created_at) },
+          ]}
+          menu={(s) => <SubscriberMenuItems id={s.id} email={s.email} active={s.status === 'active'} />}
+          menuLabel={(s) => `More for ${s.email}`}
+          footer={pages > 1 ? (
+            <nav aria-label="Pages" className="flex gap-2">
+              {page > 1 && <Button href={qs({ page: String(page - 1) })} icon="arrow_back" variant="secondary">Newer</Button>}
+              {page < pages && <Button href={qs({ page: String(page + 1) })} variant="secondary">Older <span aria-hidden>→</span></Button>}
             </nav>
-          )}
-        </div>
+          ) : undefined}
+        />
       )}
 
       <Panel title="Email lists">

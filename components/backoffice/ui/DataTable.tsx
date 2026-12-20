@@ -17,12 +17,16 @@ export type Column<T> = {
  * Under 640px every row becomes a card: the first column is its title, the rest label and value (or `card`
  * draws it). The page never scrolls sideways; a wide table scrolls inside its own box.
  */
-export function DataTable<T>({ label, columns, rows, rowKey, menu, menuLabel, card, search, filters, empty, footer }: {
+export function DataTable<T>({ label, columns, rows, rowKey, rowId, highlight, menu, menuLabel, card, search, filters, empty, footer }: {
   /** What the table lists, for screen readers ("Messages"). */
   label: string;
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
+  /** An anchor for the row (links such as #opp-123 land on it). */
+  rowId?: (row: T) => string | undefined;
+  /** Rows to tint, e.g. the one just saved. */
+  highlight?: (row: T) => boolean;
   /** The ⋯ menu's items for a row (null: no menu on that row). Delete goes last. */
   menu?: (row: T) => React.ReactNode;
   menuLabel?: (row: T) => string;
@@ -57,7 +61,7 @@ export function DataTable<T>({ label, columns, rows, rowKey, menu, menuLabel, ca
           {/* Phones: cards */}
           <ul className="flex flex-col gap-2 min-[40rem]:hidden" aria-label={label}>
             {rows.map((r) => (
-              <li key={rowKey(r)} className="flex gap-2 rounded-bo-lg border border-bo-line bg-bo-surface p-4 shadow-bo-card">
+              <li key={rowKey(r)} id={rowId?.(r) ? `${rowId(r)}-card` : undefined} className={cn('flex gap-2 rounded-bo-lg border border-bo-line p-4 shadow-bo-card', highlight?.(r) ? 'bg-bo-brand-tint' : 'bg-bo-surface')}>
                 <div className="min-w-0 flex-1">
                   {card ? card(r) : (
                     <>
@@ -90,7 +94,7 @@ export function DataTable<T>({ label, columns, rows, rowKey, menu, menuLabel, ca
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={rowKey(r)} className="border-t border-bo-line align-middle">
+                  <tr key={rowKey(r)} id={rowId?.(r)} className={cn('scroll-mt-6 border-t border-bo-line align-middle', highlight?.(r) && 'bg-bo-brand-tint')}>
                     {columns.map((c) => <td key={c.key} className={cn('px-4 py-3', c.className)}>{c.cell(r)}</td>)}
                     {menu && <td className="px-2 py-1 text-right">{(() => { const m = menu(r); return m ? <RowMenu label={menuLabel?.(r) ?? 'More actions'}>{m}</RowMenu> : null; })()}</td>}
                   </tr>

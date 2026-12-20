@@ -22,3 +22,19 @@ export function RowActions({ id, email, active, backToList = false }: { id: numb
     </div>
   );
 }
+
+/** The same actions as items for a DataTable ⋯ menu: Unsubscribe first, Delete last. */
+export function SubscriberMenuItems({ id, email, active }: { id: number; email: string; active: boolean }) {
+  return (
+    <>
+      {active && (
+        <form action={unsubscribeSubscriber.bind(null, id)}>
+          <ConfirmButton question={`Unsubscribe ${email}? They won’t get any more emails unless they subscribe again on the website.`} confirmLabel="Unsubscribe" tone="primary" icon="block">Unsubscribe</ConfirmButton>
+        </form>
+      )}
+      <form action={removeSubscriber.bind(null, id, false)}>
+        <ConfirmButton question={`Delete ${email}? They come off the newsletter. If they unsubscribed or bounced, that stays recorded so they’re never emailed by mistake. You can restore them from Recently deleted for 30 days.`} icon="delete" variant="danger-text">Delete</ConfirmButton>
+      </form>
+    </>
+  );
+}

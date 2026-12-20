@@ -5,6 +5,7 @@ import { Empty, Notice, PageTitle } from '../ui';
 import { restoreCutoff, restoreUntil, withoutDeleted } from '@/lib/soft-delete';
 import { AdminButton } from '../ui';
 import { restoreList } from './actions';
+import { DataTable } from '@/components/backoffice/ui';
 import { CombineLists, NewList } from './ListForms';
 
 type Row = { id: string; name: string; kind: string; created_by: string | null; created_at: string; audience_members: { count: number }[] };
@@ -37,47 +38,29 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
         {lists.length >= 2 && <CombineLists lists={lists} disabled={!sb} />}
       </div>
 
-      {!rows.length ? (
-        <Empty>No lists yet. Make one with “New list”, or import a CSV on the Subscribers page.</Empty>
-      ) : (
-        <>
-        <ul className="flex flex-col gap-2 min-[40rem]:hidden">
-          {rows.map((l) => (
-            <li key={l.id}>
-              <Link href={`/backoffice/lists/${l.id}`} className="flex min-h-12 flex-col rounded-bo-md border border-bo-line bg-bo-surface p-4">
-                <span className="break-words font-semibold text-bo-brand-strong">{l.name}</span>
-                <span className="text-bo-small text-bo-ink-muted">{l.audience_members[0]?.count ?? 0} people · {l.kind === 'imported' ? 'imported from a CSV' : 'made here'} · {when(l.created_at)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <div className="hidden overflow-x-auto rounded-bo-xl border border-bo-line bg-bo-surface shadow-bo-card min-[40rem]:block">
-          <table className="w-full text-left text-bo-body">
-            <thead className="bg-bo-surface-muted text-bo-small text-bo-ink-muted">
-              <tr>
-                {['List', 'People', 'Made', 'By'].map((h) => <th key={h} className="p-3 font-semibold">{h}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((l) => (
-                <tr key={l.id} className="border-b border-bo-line last:border-0">
-                  <td className="p-3">
-                    <Link href={`/backoffice/lists/${l.id}`} className="font-semibold text-bo-brand-strong">{l.name}</Link>
-                    <span className="block text-bo-small text-bo-ink-muted">{l.kind === 'imported' ? 'Imported from a CSV' : 'Made here'}</span>
-                  </td>
-                  <td className="p-3 tabular-nums">{l.audience_members[0]?.count ?? 0}</td>
-                  <td className="p-3 whitespace-nowrap">{when(l.created_at)}</td>
-                  <td className="p-3 break-all text-bo-ink-muted">{l.created_by ?? '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        </>
-      )}
+      <DataTable<Row>
+        label="Email lists"
+        rows={rows}
+        rowKey={(l) => l.id}
+        empty={<Empty>No lists yet. Make one with “New list”, or import a CSV on the Subscribers page.</Empty>}
+        columns={[
+          {
+            key: 'name', header: 'List',
+            cell: (l) => (
+              <span className="flex min-w-0 flex-col">
+                <Link href={`/backoffice/lists/${l.id}`} className="break-words text-bo-body-strong text-bo-ink hover:text-bo-brand-strong hover:underline">{l.name}</Link>
+                <span className="text-bo-small text-bo-ink-muted">{l.kind === 'imported' ? 'Imported from a CSV' : 'Made here'}</span>
+              </span>
+            ),
+          },
+          { key: 'people', header: 'People', className: 'tabular-nums', cell: (l) => l.audience_members[0]?.count ?? 0 },
+          { key: 'made', header: 'Made', className: 'whitespace-nowrap', cell: (l) => when(l.created_at) },
+          { key: 'by', header: 'By', className: 'break-all text-bo-ink-muted', hideOnCard: true, cell: (l) => l.created_by ?? '–' },
+        ]}
+      />
 
       {gone.length > 0 && (
-        <details className="rounded-bo-xl border border-bo-line">
+        <details className="rounded-bo-xl border border-bo-line bg-bo-surface">
           <summary className="flex min-h-12 cursor-pointer items-center px-4 text-bo-body-strong font-semibold">Recently deleted ({gone.length})</summary>
           <ul className="flex flex-col divide-y divide-bo-line">
             {gone.map((g) => (
