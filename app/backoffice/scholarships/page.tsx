@@ -8,12 +8,13 @@ import { ConfirmButton } from '../ConfirmButton';
 import { Field, fieldClass } from '../form-kit';
 import { requireExecutive } from '../guard';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
-import { Button, DataTable, StatusChip, Tabs } from '@/components/backoffice/ui';
+import { Button, StatusChip, Tabs } from '@/components/backoffice/ui';
 import { restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, restoreDeleted, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
 import { OpportunityDrawer } from './OpportunityDrawer';
+import { OpportunityWorkbench } from './OpportunityWorkbench';
 
 type Opp = {
   id: string; type: OpportunityType; title: string; sponsor: string | null; levels: string[]; fields: string | null; min_cgpa: string | null; amount: string | null;
@@ -58,8 +59,12 @@ const valuesOf = (o: Opp): OpportunityValues => ({
 
 /** Scholarships and internships: review what the daily job found, keep the live list, and manage sources and the watchlist. */
 export default async function ScholarshipsAdmin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { sb } = await requireExecutive();
+  const { sb, email } = await requireExecutive();
   const sp = await searchParams;
+  const { data: ownExecutive } = sb ? await sb.from('executives').select('id').eq('email', email).maybeSingle() : { data: null };
+  const { data: savedView } = sb && ownExecutive ? await sb.from('user_view_settings').select('settings').eq('executive_id', ownExecutive.id).eq('view_key', 'opportunities').maybeSingle() : { data: null };
+  const initialView = (savedView?.settings ?? {}) as Record<string, unknown>;
+  const workbenchView = sp.open ? { ...initialView, filters: {} } : initialView;
   const tab = (TABS.find((t) => t.key === sp.tab)?.key ?? (sp.tab === 'edit' ? 'add' : 'review')) as (typeof TABS)[number]['key'];
   const today = lagosDayOf();
 
@@ -219,80 +224,10 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
               <AdminButton icon="upload" variant="outlined" disabled={!watchReady}>Import</AdminButton>
             </form>
           </details>
-          <DataTable<Opp>
-            label="All opportunities"
-            rows={all}
-            rowKey={(o) => o.id}
-            rowId={(o) => `opp-${o.id}`}
-            highlight={(o) => sp.open === o.id}
-            empty={<Empty>Nothing matches. Clear the filters, or import the seed file.</Empty>}
-            columns={[
-              {
-                key: 'title', header: 'Opportunity', className: 'max-w-80',
-                cell: (o) => (
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="break-words text-bo-body-strong">{o.title}</span>
-                    <span className="text-bo-small text-bo-ink-muted">{[TYPE_LABEL[o.type], o.sponsor, o.usual_window ? `usually ${o.usual_window}` : null].filter(Boolean).join(' · ')}</span>
-                    {o.official_url ? <a href={o.official_url} {...EXT} className="break-all text-bo-small text-bo-brand-strong underline">{o.official_url}</a> : <span className="text-bo-small font-semibold text-bo-danger">Needs a link</span>}
-                  </span>
-                ),
-              },
-              { key: 'status', header: 'Status', cell: (o) => { const st = statusOf(o, today); return <StatusChip tone={st === 'Published' ? 'success' : st === 'Expired' ? 'muted' : st === 'Next cohort' ? 'warning' : 'info'}>{st}</StatusChip>; } },
-              { key: 'futa', header: 'FUTA', className: 'whitespace-nowrap', cell: (o) => o.open_to_futa ?? '–' },
-              {
-                key: 'watcher', header: 'Watcher', className: 'max-w-64', hideOnCard: true,
-                cell: (o) => (
-                  <span className="flex flex-col items-start gap-1">
-                    <WatchBadge o={o} />
-                    {watchReady && (
-                      <details>
-                        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-bo-pill text-bo-nav font-semibold text-bo-brand-strong">Watching</summary>
-                        <form action={setWatch} className="mt-2 flex w-72 max-w-full flex-col gap-2">
-                          <input type="hidden" name="id" value={o.id} />
-                          <Field label="Page to watch" hint="The sponsor’s page about this programme works best (a home page says little).">
-                            <input name="watch_url" type="url" defaultValue={o.watch_url ?? o.official_url ?? ''} placeholder="https://" className={fieldClass} />
-                          </Field>
-                          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="watch_enabled" defaultChecked={o.watch_enabled !== false} className="size-5 accent-bo-brand" /> Check it automatically</label>
-                          <AdminButton icon="check">Save</AdminButton>
-                        </form>
-                      </details>
-                    )}
-                  </span>
-                ),
-              },
-              {
-                key: 'deadline', header: 'Deadline', className: 'whitespace-nowrap',
-                cell: (o) => {
-                  const found = foundDeadline.get(o.id);
-                  const suggest = found && found !== d10(o.deadline) && found >= today ? found : null;
-                  return (
-                    <>
-                      {o.rolling ? 'Rolling' : o.deadline ? day(o.deadline) : '–'}
-                      {suggest && (
-                        <form action={applyFoundDeadline} className="mt-1 flex flex-col items-start gap-1">
-                          <input type="hidden" name="id" value={o.id} /><input type="hidden" name="date" value={suggest} />
-                          <span className="text-bo-small text-bo-ink-muted">Seen on the page: {day(suggest)}</span>
-                          <AdminButton variant="text" icon="event">Use this date</AdminButton>
-                        </form>
-                      )}
-                    </>
-                  );
-                },
-              },
-              { key: 'checked', header: 'Checked', className: 'max-w-56 text-bo-small text-bo-ink-muted', hideOnCard: true, cell: (o) => o.checked_note ?? '–' },
-            ]}
-            menu={(o) => (
-              <>
-                {o.status === 'suggested'
-                  ? <Button href={`/backoffice/scholarships?tab=add&from=${o.id}`} icon="check" variant="text">Publish</Button>
-                  : <Button href={`/backoffice/scholarships?tab=edit&id=${o.id}`} icon="edit" variant="text">Edit</Button>}
-                <form action={removeOpportunity}>
-                  <input type="hidden" name="id" value={o.id} /><input type="hidden" name="back" value="all" />
-                  <ConfirmButton question={`Delete “${o.title}”? It comes off the site. You can restore it from Recently deleted for 30 days.`} icon="delete" variant="danger-text">Delete</ConfirmButton>
-                </form>
-              </>
-            )}
-            menuLabel={(o) => `More for ${o.title}`}
+          <OpportunityWorkbench
+            rows={all.map((o) => ({ id: o.id, title: o.title, type: o.type, status: o.status, sponsor: o.sponsor, deadline: o.deadline, official_url: o.official_url, watch_enabled: o.watch_enabled, summary: o.summary }))}
+            initial={workbenchView as never}
+            highlightId={sp.open}
           />
         </>
       )}

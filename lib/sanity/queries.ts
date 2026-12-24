@@ -33,7 +33,7 @@ const VISIBLE = `hidden != true`;
 export const PROGRAMMES_QUERY = `*[_type == "programme" && ${VISIBLE}] | order(start asc){ ${programmeFields} }`;
 
 export const LEADERS_QUERY = `*[_type == "leader"] | order(coalesce(order, 99) asc){
-  name, office, "group": coalesce(group, "executive"), department, level, ${img('photo')}, quote, "order": coalesce(order, 99) }`;
+  _id, name, office, "group": coalesce(group, "executive"), department, level, ${img('photo')}, quote, "order": coalesce(order, 99) }`;
 
 /** The fellowship registration guide (/join-jccf), a singleton. */
 export const JOIN_GUIDE_QUERY = `*[_id == "joinGuide"][0]{

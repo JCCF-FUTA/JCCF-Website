@@ -54,7 +54,7 @@ test('greetings: new month on the 1st, new year instead on 1 January; holidays; 
   const by = (k: string) => rows.filter((r) => r.kind === k).map((r) => r.due_date);
   assert.deepEqual(by('new_year'), ['2027-01-01']);
   assert.deepEqual(by('new_month'), [], 'no new-month email on 1 January');
-  assert.deepEqual(by('holiday'), ['2026-12-25']);
+  assert.deepEqual(by('holiday'), ['2026-12-25', '2026-12-26']);
   assert.deepEqual(by('gs_weekly'), ['2026-12-26', '2027-01-02', '2027-01-09']);
   assert.equal(rows.find((r) => r.kind === 'gs_weekly')!.send_at, atLagos('2026-12-26', '15:00'));
   assert.deepEqual(planDays({ today: '2027-01-31', programmes: [], birthdays: [], horizon: 1 }).filter((r) => r.kind === 'new_month').map((r) => r.ref), ['2027-02']);

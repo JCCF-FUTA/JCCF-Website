@@ -110,6 +110,7 @@ export type ProgrammeSeries = 'teaching-week' | 'ppw' | 'workers-retreat' | 'fre
 export type LeaderGroup = 'executive' | 'unit' | 'adviser';
 
 export type Leader = {
+  _id?: string;
   name: string;
   office: string;
   group: LeaderGroup;

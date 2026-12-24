@@ -4,6 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { audit } from '@/lib/lists/audit';
 import { BODY_MAX, BODY_MIN } from '@/lib/testimonies';
+import { renderActiveEmail } from '@/lib/email-templates/render-server';
+import { sendNotification } from '@/lib/notify';
+import { SITE } from '@/lib/site';
 import { getAdmin } from '../guard';
 
 /**
@@ -24,9 +27,9 @@ async function load(form: FormData) {
   const a = await getAdmin();
   if (!a?.sb) back('pending', '&error=' + encodeURIComponent('Sign in, and run migration 0016 first.'));
   const id = String(form.get('id') ?? '');
-  const { data } = await a!.sb!.from('testimonies').select('id, name, is_anonymous, programme_title, programme_other, body, status, deleted_at').eq('id', id).maybeSingle();
+  const { data } = await a!.sb!.from('testimonies').select('id, name, is_anonymous, programme_title, programme_other, body, contact, status, deleted_at').eq('id', id).maybeSingle();
   if (!data) back(String(form.get('tab') ?? 'pending'), '&error=' + encodeURIComponent('That testimony wasn’t found.'));
-  return { a: a!, t: data as { id: string; name: string | null; is_anonymous: boolean; programme_title: string | null; programme_other: string | null; body: string; status: string; deleted_at: string | null } };
+  return { a: a!, t: data as { id: string; name: string | null; is_anonymous: boolean; programme_title: string | null; programme_other: string | null; body: string; contact: string; status: string; deleted_at: string | null } };
 }
 const who = (t: { name: string | null; is_anonymous: boolean }) => (t.is_anonymous ? 'an anonymous member' : t.name ?? 'someone');
 const where = (t: { programme_title: string | null; programme_other: string | null }) => t.programme_title ?? t.programme_other;
@@ -54,6 +57,13 @@ export async function setTestimonyStatus(form: FormData) {
     status, updated_at: now(), ...(status === 'approved' ? { approved_by: a.email, approved_at: now() } : {}),
   }).eq('id', t.id);
   if (error) back(String(form.get('tab') ?? 'pending'), '&error=' + encodeURIComponent(error.message));
+  if (status === 'approved' && t.status !== 'approved' && t.contact) {
+    const template = await renderActiveEmail('testimony_approved', {
+      subject: 'Your testimony is on the JCCF FUTA website',
+      text: `Hello {{first_name}}, your testimony has been approved and is now on the site.\n\n${SITE.url}/testimonies\n`,
+    }, { first_name: t.is_anonymous ? 'there' : (t.name ?? 'there').split(/\s+/)[0], programme: where(t) ?? 'the JCCF FUTA community' });
+    await sendNotification({ kind: 'testimony:approved', to: [t.contact], subject: template.subject, text: template.text, html: template.html });
+  }
   await audit(a.sb!, a.email, [{ action: 'changed', area: 'testimonies', summary: summary(status === 'approved' ? 'Approved' : status === 'hidden' ? 'Hid' : 'Moved back to pending', t), before: { status: t.status }, after: { status } }]);
   done(status === 'approved' ? 'approved' : status === 'hidden' ? 'hidden' : 'pending', status);
 }

@@ -4,6 +4,7 @@ import { executiveAccounts } from '@/lib/email';
 import { sendNotification } from '@/lib/notify';
 import { SITE } from '@/lib/site';
 import { runWatch, worthTelling, type CheckResult } from './watch';
+import { renderActiveEmail } from '@/lib/email-templates/render-server';
 
 /**
  * The watcher's part of the daily job: check what's due, then ONE email to the executives (the
@@ -48,7 +49,10 @@ export async function watchStep(db: SupabaseClient, now = new Date(), fetchImpl:
     Object.assign(out, { checked: run.results.length, opened: t.opened.length, changed: t.changed.length, byHand: t.byHand.length, left: run.left });
     if (t.opened.length || t.changed.length || t.byHand.length || t.nextCohort.length) {
       const execs = (await executiveAccounts()).valid;
-      const res = await sendNotification({ kind: 'opportunity_watch', to: execs, subject: digestSubject(t), text: digestText(t) });
+      const listItems = digestText(t);
+      const changed = t.opened.length + t.changed.length + t.byHand.length + t.nextCohort.length;
+      const template = await renderActiveEmail('opportunities_digest', { subject: digestSubject(t), text: listItems }, { count_changed: changed, list_items: listItems, review_link: `${SITE.url}/backoffice/scholarships?tab=all` });
+      const res = await sendNotification({ kind: 'opportunity_watch', to: execs, subject: template.subject, text: template.text, html: template.html });
       out.emailed = res.ok;
       if (!res.ok) out.errors.push(`Opportunities digest not sent: ${res.error}`);
     }

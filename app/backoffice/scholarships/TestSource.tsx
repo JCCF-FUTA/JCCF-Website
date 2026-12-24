@@ -6,7 +6,7 @@ import type { SourceReport } from '@/lib/scholarships/run';
 import { StatusPill } from '../ui';
 import { testSource } from './actions';
 
-const STATUS = { new: { label: 'Would be suggested', tone: 'ok' }, known: { label: 'Already known', tone: 'off' }, skipped: { label: 'Not relevant', tone: 'off' } } as const;
+const STATUS = { new: { label: 'To review: link found', tone: 'ok' }, watch: { label: 'Watchlist: name only', tone: 'warn' }, known: { label: 'Already known', tone: 'off' }, skipped: { label: 'Not relevant', tone: 'off' } } as const;
 
 /** "Test this source now": reads the source and shows what it would find, saving nothing. */
 export function TestSource({ id }: { id: string }) {

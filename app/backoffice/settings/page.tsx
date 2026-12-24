@@ -20,6 +20,7 @@ const PLACES: Place[] = [
   { title: 'Join guide', where: 'The Join JCCF page: who can apply, the steps, questions and this semester’s dates', icon: 'handshake', href: '/backoffice/settings/join' },
   { title: 'History', where: 'Every publish, delete and checklist step, with Undo', icon: 'history', href: '/backoffice/settings/history' },
   { title: 'Emails', where: 'Edit the Boxing Day automatic greeting and restore saved versions', icon: 'mail', href: '/backoffice/settings/emails' },
+  { title: 'Birthdays', where: 'Private dates and email addresses for advisers and patrons', icon: 'cake', href: '/backoffice/birthdays' },
 ];
 
 /** Settings → Advanced: rarely changed, admins only. */

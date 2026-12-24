@@ -35,3 +35,60 @@ export function validateEmailTemplate(key: string, body: unknown, declared: read
 export function fillEmailTemplate(text: string, values: Record<string, string | number>) {
   return text.replace(VARIABLE, (_token, key: string) => String(values[key] ?? ''));
 }
+
+/** Read text nodes from the newsletter editor's JSON document (or legacy plain text rows). */
+export function emailTemplateText(body: unknown): string {
+  if (typeof body === 'string') return body;
+  if (!body || typeof body !== 'object') return '';
+  const record = body as Record<string, unknown>;
+  if (typeof record.line === 'string') return record.line;
+  if (typeof record.text === 'string') return record.text;
+  const root = (record.doc && typeof record.doc === 'object' ? record.doc : body) as Record<string, unknown>;
+  const walk = (node: unknown): string => {
+    if (!node || typeof node !== 'object') return '';
+    const n = node as Record<string, unknown>;
+    if (n.type === 'hardBreak') return '\n';
+    if (typeof n.text === 'string') return n.text;
+    const children = Array.isArray(n.content) ? n.content.map(walk) : [];
+    return children.join(n.type === 'doc' ? '\n' : '');
+  };
+  return walk(root);
+}
+
+export const escapeEmailHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Render the newsletter editor's safe text, marks and basic block nodes for transactional email HTML. */
+export function emailTemplateHtml(body: unknown): string {
+  if (!body || typeof body !== 'object') return `<p>${escapeEmailHtml(emailTemplateText(body))}</p>`;
+  const record = body as Record<string, unknown>;
+  if (typeof record.line === 'string' || typeof record.text === 'string') return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#241b19">${emailTemplateText(body).split('\n').map((p) => `<p style="margin:0 0 16px">${escapeEmailHtml(p) || '&nbsp;'}</p>`).join('')}</div>`;
+  const root = (record.doc && typeof record.doc === 'object' ? record.doc : body) as Record<string, unknown>;
+  const inline = (node: Record<string, unknown>) => {
+    if (node.type === 'hardBreak') return '<br>';
+    let value = typeof node.text === 'string' ? escapeEmailHtml(node.text) : Array.isArray(node.content) ? node.content.map((n) => render(n)).join('') : '';
+    for (const mark of Array.isArray(node.marks) ? node.marks as Record<string, unknown>[] : []) {
+      if (mark.type === 'bold' || mark.type === 'strong') value = `<strong>${value}</strong>`;
+      else if (mark.type === 'italic' || mark.type === 'em') value = `<em>${value}</em>`;
+      else if (mark.type === 'link') {
+        const href = String((mark.attrs as Record<string, unknown> | undefined)?.href ?? '');
+        if (/^(https?:|mailto:|tel:)/i.test(href)) value = `<a href="${escapeEmailHtml(href)}">${value}</a>`;
+      }
+    }
+    return value;
+  };
+  const render = (value: unknown): string => {
+    if (!value || typeof value !== 'object') return '';
+    const node = value as Record<string, unknown>;
+    const children = Array.isArray(node.content) ? node.content.map(render).join('') : '';
+    switch (node.type) {
+      case 'doc': return children;
+      case 'paragraph': return `<p style="margin:0 0 16px">${children || '&nbsp;'}</p>`;
+      case 'heading': return `<h2 style="margin:0 0 14px">${children}</h2>`;
+      case 'bulletList': return `<ul style="margin:0 0 16px;padding-left:24px">${children}</ul>`;
+      case 'orderedList': return `<ol style="margin:0 0 16px;padding-left:24px">${children}</ol>`;
+      case 'listItem': return `<li style="margin:0 0 6px">${children}</li>`;
+      default: return inline(node);
+    }
+  };
+  return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#241b19">${render(root)}</div>`;
+}

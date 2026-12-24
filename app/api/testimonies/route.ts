@@ -5,6 +5,8 @@ import { executiveAccounts } from '@/lib/email';
 import { sendNotification } from '@/lib/notify';
 import { SITE } from '@/lib/site';
 import { ANONYMOUS_NAME, checkTestimony, readTestimony } from '@/lib/testimonies';
+import { renderActiveEmail } from '@/lib/email-templates/render-server';
+import { escapeEmailHtml } from '@/lib/email-templates/variables';
 
 /**
  * "Share your testimony" (/testimonies). Turnstile, the per-connection limit and the save are the shared
@@ -25,10 +27,16 @@ export async function POST(req: Request) {
     saved: async () => {
       const who = row.is_anonymous ? 'Anonymous' : row.name!;
       const where = row.programme_title ?? row.programme_other ?? 'no programme given';
-      await sendNotification({
-        kind: 'alert:testimony', to: (await executiveAccounts()).valid,
+      const template = await renderActiveEmail('testimony_received', {
         subject: `New testimony from ${row.is_anonymous ? 'someone anonymous' : who}`,
         text: `A new testimony is waiting for approval.\n\nFrom: ${row.is_anonymous ? `${ANONYMOUS_NAME} (asked to stay anonymous)` : who}\nProgramme: ${where}\n\nRead it, fix any typos and approve it: ${SITE.url}/backoffice/testimonies\n`,
+      }, { first_name: row.is_anonymous ? 'someone anonymous' : who });
+      const reviewLink = `${SITE.url}/backoffice/testimonies`;
+      await sendNotification({
+        kind: 'alert:testimony', to: (await executiveAccounts()).valid,
+        subject: template.subject,
+        text: `${template.text}\n\nProgramme: ${where}\n\nRead it in the back office: ${reviewLink}\n`,
+        html: `${template.html}<p>Programme: ${escapeEmailHtml(where)}</p><p><a href="${escapeEmailHtml(reviewLink)}">Read it in the back office</a></p>`,
       });
     },
   });

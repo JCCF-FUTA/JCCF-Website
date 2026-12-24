@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fillEmailTemplate, validateEmailTemplate } from '@/lib/email-templates/variables';
+import { emailTemplateText, fillEmailTemplate, validateEmailTemplate } from '@/lib/email-templates/variables';
 
 test('email template variables are limited to the key and declared list', () => {
   assert.deepEqual(validateEmailTemplate('exec_alert_prayer', 'Request from {{sender_name}}. Review: {{review_link}}', ['sender_name', 'review_link']), {
@@ -9,4 +9,7 @@ test('email template variables are limited to the key and declared list', () => 
   assert.equal(validateEmailTemplate('exec_alert_prayer', '{{prayer_text}}', ['prayer_text']).ok, false);
   assert.equal(validateEmailTemplate('unknown', '{{first_name}}', ['first_name']).ok, false);
   assert.equal(fillEmailTemplate('Hello {{first_name}}', { first_name: 'Ada' }), 'Hello Ada');
+  const blockBody = { doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello {{sender_name}}' }] }, { type: 'paragraph', content: [{ type: 'text', text: '{{prayer_text}}' }] }] } };
+  assert.equal(emailTemplateText(blockBody), 'Hello {{sender_name}}\n{{prayer_text}}');
+  assert.equal(validateEmailTemplate('exec_alert_prayer', emailTemplateText(blockBody), ['sender_name', 'review_link']).ok, false);
 });

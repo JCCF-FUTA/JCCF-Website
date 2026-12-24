@@ -193,5 +193,5 @@ test('auto-expiry: an approved opportunity expires the day after its deadline', 
     ('Old suggestion', 'suggested', null, null, '2026-01-01', false, 'e4')`);
   assert.equal(await expireOpportunities(fakeSupabase(db) as never, '2026-12-15'), 1);
   const rows = (await db.query<{ title: string; status: string }>(`select title, status from public.opportunities order by title`)).rows;
-  assert.deepEqual(rows.map((x) => `${x.title}: ${x.status}`), ['Closed yesterday: expired', 'Closes today: approved', 'Old suggestion: suggested', 'Rolling: approved']);
+  assert.deepEqual(rows.map((x) => `${x.title}: ${x.status}`), ['Closed yesterday: watching_next_cohort', 'Closes today: approved', 'Old suggestion: suggested', 'Rolling: approved']);
 });

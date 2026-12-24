@@ -101,7 +101,7 @@ export default async function HomePage() {
         <div className="container-page flex flex-col gap-4">
           {birthdays.map((person) => <div key={`${person.name}-${person.dateWithoutYear}`} className="flex flex-col gap-1">
             <p className="font-semibold">Happy birthday, {person.name} · {person.dateWithoutYear}</p>
-            <p className="text-body-md">We thank God for your life and pray He gives you wisdom, strength and joy in the year ahead.</p>
+            <p className="text-body-md">{person.message}</p>
           </div>)}
         </div>
       </section>}

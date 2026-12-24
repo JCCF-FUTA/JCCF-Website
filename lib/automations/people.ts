@@ -25,7 +25,7 @@ export const GS_LIST = 'committee-of-general-secretaries';
 export type SubscriberRow = { id: number; email: string; status: string; on_newsletter: boolean; first_name: string | null; name: string | null; unsubscribe_token: string | null; reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; scholarships_opt_in?: boolean | null };
 export type ContactRow = {
   id: string; full_name: string; title: string | null; greeting_name: string | null; email: string | null; phone: string | null; fellowship: string | null;
-  birthday_day: number | null; birthday_month: number | null; unsubscribed_at: string | null;
+  birthday_day: number | null; birthday_month: number | null; date_of_birth?: string | null; unsubscribed_at: string | null;
   reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; birthday_email?: boolean | null; scholarships_opt_in?: boolean | null;
 };
 export type Membership = { contact_id: string; slug: string; listName: string; position: string | null; is_current: boolean };
@@ -130,10 +130,19 @@ export type PeopleData = { people: Map<string, Person>; contacts: ContactRow[]; 
 /** Everyone, with the server's key. */
 export async function loadPeople(db: SupabaseClient): Promise<PeopleData> {
   const SUBS = 'id, email, status, on_newsletter, first_name, name, unsubscribe_token, reminder_pref, greetings_opt_in';
-  const CONTACTS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email';
+  const CONTACTS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, date_of_birth, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email';
   // scholarships_opt_in arrived with migration 0014: without it, nobody gets the Monday scholarships email.
   const optional = async <T,>(cols: string, read: (cols: string) => Promise<T[]>) => {
-    try { return await read(`${cols}, scholarships_opt_in`); } catch (e) { if (/scholarships_opt_in/.test(String(e))) return read(cols); throw e; }
+    let query = `${cols}, scholarships_opt_in`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { return await read(query); } catch (e) {
+        const message = String(e);
+        if (/scholarships_opt_in/.test(message)) { query = query.replace(', scholarships_opt_in', ''); continue; }
+        if (/date_of_birth/.test(message)) { query = query.replace(', date_of_birth', ''); continue; }
+        throw e;
+      }
+    }
+    return read(query);
   };
   const [subs, contacts, rawMembers, lists] = await Promise.all([
     optional(SUBS, (cols) => pages<SubscriberRow>((f, t) => db.from('newsletter_subscribers').select(cols).order('id').range(f, t))),

@@ -5,6 +5,7 @@ import { senderConfirmation, staffAlert, type ContactMessage, type Email } from 
 import { sendNotification } from './notify';
 import { SITE } from './site';
 import { supabaseAdmin } from './supabase/admin';
+import { renderActiveEmail } from './email-templates/render-server';
 
 /**
  * Transactional email sent by the site: new-message alerts to the backoffice accounts
@@ -38,6 +39,14 @@ export async function executiveEmails() {
   return (await executiveAccounts()).valid;
 }
 
+/** Current admin recipients, for settings template tests that must never go to members. */
+export async function adminExecutiveEmails() {
+  const db = supabaseAdmin();
+  if (!db) return [];
+  const { data, error } = await db.from('executives').select('email').eq('is_admin', true).is('removed_at', null).order('email').limit(2);
+  return error ? [] : (data ?? []).map((r) => String(r.email ?? '').trim()).filter(isEmail);
+}
+
 const ALERTS = {
   prayer: { subject: 'New prayer request', path: '/backoffice/prayer', what: 'A new prayer request' },
   contact: { subject: 'New contact message', path: '/backoffice/messages', what: 'A new message from the contact form' },
@@ -48,7 +57,8 @@ export async function notifyStaff(kind: keyof typeof ALERTS) {
   const a = ALERTS[kind];
   const to = await executiveEmails();
   const link = `${SITE.url}${a.path}`;
-  await send(to, { subject: a.subject, text: `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at ${link}\n` }, `alert:${kind}`);
+  const template = kind === 'prayer' ? await renderActiveEmail('exec_alert_prayer', { subject: a.subject, text: `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at {{review_link}}\n` }, { review_link: link }) : { subject: a.subject, text: `${a.what} has come in on the JCCF FUTA website.\n\nRead it signed in at ${link}\n` };
+  await send(to, template, `alert:${kind}`);
 }
 
 /**
@@ -60,8 +70,14 @@ export async function notifyStaff(kind: keyof typeof ALERTS) {
 export async function notifyContact(m: ContactMessage) {
   let to = addressesFor(m.category, { info: process.env.CONTACT_INFO_EMAIL, pro: process.env.CONTACT_PRO_EMAIL }).filter(isEmail);
   if (!to.length) to = await executiveEmails();
-  await send(to, staffAlert(m, SITE.url), `alert:contact:${m.category}`);
-  await send([m.email], senderConfirmation(m), `confirmation:contact:${m.category}`);
+  const alert = staffAlert(m, SITE.url);
+  const alertTemplate = m.category === 'counselling' || m.category === 'report'
+    ? await renderActiveEmail(m.category === 'counselling' ? 'exec_alert_counselling' : 'exec_alert_report', { subject: alert.subject, text: alert.text }, { sender_name: m.name.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80), review_link: `${SITE.url}/backoffice/messages/${m.id ?? ''}` })
+    : alert;
+  await send(to, { ...alert, ...alertTemplate, replyTo: alert.replyTo }, `alert:contact:${m.category}`);
+  const reply = senderConfirmation(m);
+  const replyTemplate = await renderActiveEmail('contact_reply', { subject: reply.subject, text: reply.text }, { first_name: m.name.trim().split(/\s+/)[0] || 'there' });
+  await send([m.email], replyTemplate.active ? { subject: replyTemplate.subject, text: replyTemplate.text, html: replyTemplate.html } : reply, `confirmation:contact:${m.category}`);
 }
 
 /** "Thanks, you're subscribed" to a new newsletter subscriber. */
@@ -97,5 +113,9 @@ export async function sendSubscribed(email: string) {
 </td></tr>
 <tr><td style="padding:16px 28px;border-top:1px solid #eadfdd;font-size:13px;color:#5c5150">${SITE.fullName}, FUTA</td></tr>
 </table></body></html>`;
-  await send([email], { subject, text, html }, 'subscribed');
+  const db = supabaseAdmin();
+  const { data: subscriber } = db ? await db.from('newsletter_subscribers').select('first_name,name').eq('email', email).maybeSingle() : { data: null };
+  const firstName = String(subscriber?.first_name ?? subscriber?.name?.trim().split(/\s+/)[0] ?? 'there');
+  const template = await renderActiveEmail('subscriber_confirm', { subject, text }, { first_name: firstName, unsubscribe_link: `${SITE.url}/unsubscribe` });
+  await send([email], { subject: template.subject, text: template.text, html: template.html }, 'subscribed');
 }

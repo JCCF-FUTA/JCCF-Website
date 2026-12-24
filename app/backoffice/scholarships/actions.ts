@@ -81,6 +81,44 @@ export async function bulkReject(form: FormData) {
   done(`?tab=review&saved=rejected&n=${ids.length}`);
 }
 
+/** Bulk actions for the Opportunities table. IDs are validated and publishing requires a link and summary. */
+export async function bulkOpportunityAction(action: string, ids: string[]) {
+  const a = await admin();
+  const chosen = [...new Set(ids.filter(isUuid))].slice(0, 200);
+  if (!chosen.length) return { ok: false, error: 'Select at least one opportunity.' };
+  if (!['approve', 'review', 'watch', 'expire', 'delete'].includes(action)) return { ok: false, error: 'Choose a valid action.' };
+  if (action === 'approve') {
+    const { data, error } = await a.sb!.from('opportunities').select('id').in('id', chosen).not('official_url', 'is', null).not('summary', 'is', null).in('status', ['suggested', 'watching_next_cohort']);
+    if (error) return { ok: false, error: error.message };
+    const allowed = (data ?? []).map((r) => r.id);
+    if (!allowed.length) return { ok: false, error: 'None of the selected items has a link and summary ready to publish.' };
+    const { error: updateError } = await a.sb!.from('opportunities').update({ status: 'approved', approved_by: a.email, approved_at: now(), updated_at: now() }).in('id', allowed);
+    if (updateError) return { ok: false, error: updateError.message };
+  } else if (action === 'review') {
+    const { error } = await a.sb!.from('opportunities').update({ status: 'suggested', updated_at: now() }).in('id', chosen);
+    if (error) return { ok: false, error: error.message };
+  } else if (action === 'watch' || action === 'expire') {
+    const { error } = await a.sb!.from('opportunities').update({ status: 'watching_next_cohort', watch_enabled: true, updated_at: now() }).in('id', chosen);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { error } = await a.sb!.from('opportunities').update({ deleted_at: now(), deleted_by: a.email }).in('id', chosen).is('deleted_at', null);
+    if (missingColumn(error)) return { ok: false, error: NEEDS_0019 };
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath('/backoffice/scholarships');
+  revalidatePath('/scholarships');
+  return { ok: true, changed: chosen.length };
+}
+
+/** Persist sort, group, columns and named filters under the signed-in executive's own row. */
+export async function saveOpportunityView(settings: Record<string, unknown>) {
+  const a = await admin();
+  const { data: executive, error: findError } = await a.sb!.from('executives').select('id').eq('email', a.email).maybeSingle();
+  if (findError || !executive) return { ok: false, error: findError?.message ?? 'Could not find your executive row.' };
+  const { error } = await a.sb!.from('user_view_settings').upsert({ executive_id: executive.id, view_key: 'opportunities', settings, updated_at: now() }, { onConflict: 'executive_id,view_key' });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
 export async function expireOpportunity(form: FormData) {
   const a = await admin();
   const { error } = await a.sb!.from('opportunities').update({ status: 'watching_next_cohort', watch_enabled: true, updated_at: now() }).eq('id', id(form)).eq('status', 'approved');
