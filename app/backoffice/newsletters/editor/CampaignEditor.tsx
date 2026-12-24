@@ -373,7 +373,7 @@ type Dialog = { kind: DialogKind; initial: DialogValues; editing: boolean } | nu
 const BLOCK_KIND: Record<string, DialogKind> = { emailButton: 'button', scripture: 'scripture', image: 'image' };
 const CARD_KIND: Record<string, PickerKind> = { programmeCard: 'programme', sermonCard: 'sermon' };
 
-function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Template; canUpload: boolean }) {
+export function Toolbar({ editor, template, canUpload, showNameMenu = true }: { editor: Editor; template: Template; canUpload: boolean; showNameMenu?: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [picker, setPicker] = useState<{ kind: PickerKind; editing: boolean } | null>(null);
   const s = useEditorState({
@@ -449,7 +449,7 @@ function Toolbar({ editor, template, canUpload }: { editor: Editor; template: Te
       <Tool icon="format_italic" label="Italic" active={s.italic} onClick={() => c().toggleItalic().run()} />
       <Tool icon="format_underlined" label="Underline" active={s.underline} onClick={() => c().toggleUnderline().run()} />
       <Tool icon="link" label={s.link ? 'Edit link' : 'Link'} active={s.link} onClick={openLink} />
-      <NameMenu onInsert={(token) => c().insertContent(token).run()} />
+      {showNameMenu && <NameMenu onInsert={(token) => c().insertContent(token).run()} />}
       <Sep />
       <Tool icon="format_list_bulleted" label="Bulleted list" active={s.bullet} onClick={() => c().toggleBulletList().run()} />
       <Tool icon="format_list_numbered" label="Numbered list" active={s.ordered} onClick={() => c().toggleOrderedList().run()} />

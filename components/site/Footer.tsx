@@ -4,6 +4,7 @@ import { FOOTER_NAV, SITE, type NavItem } from '@/lib/site';
 import type { SiteSettings } from '@/lib/types';
 import { Brand, type BrandName } from '@/components/ui/Brand';
 import { Icon } from '@/components/ui/Icon';
+import { SeasonalEffects } from '@/components/SeasonalEffects';
 
 const SOCIAL_LABEL: Partial<Record<BrandName, string>> = {
   instagram: 'Instagram',
@@ -107,6 +108,7 @@ export function Footer({ settings, programmeLinks, blog = false }: { settings: S
             </ul>
           </nav>
         </div>
+        <div className="mt-3 flex justify-end"><SeasonalEffects /></div>
       </div>
     </footer>
   );

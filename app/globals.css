@@ -237,16 +237,25 @@
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 .is-pinned [data-pin-track] { scroll-snap-type: none; }
 
-/* Seasonal overlay: three low-cost repeating CSS layers, behind text and outside the print layout. */
-.season-snow { position: fixed; inset: 0; z-index: 35; pointer-events: none; opacity: .42; background-image: radial-gradient(2px 2px at 20px 30px,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 80px 100px,#fff 98%,transparent),radial-gradient(1px 1px at 150px 50px,#fff 98%,transparent); background-size: 180px 150px; animation: season-fall 12s linear infinite; }
-@keyframes season-fall { to { background-position: 0 300px; } }
+/* Seasonal snow sits above the page at low opacity and never takes pointer input. */
+.season-flakes { position: fixed; inset: 0; z-index: 15; width: 100%; height: 100%; pointer-events: none; }
+.snow-capped { position: relative; --snow-cap-height: 12px; }
+.snow-capped::before { content: ''; position: absolute; z-index: 4; top: calc(var(--snow-cap-height) * -1); left: 0; width: 100%; height: var(--snow-cap-height); pointer-events: none; opacity: 0; transform: scaleX(.025); transform-origin: left center; transition: opacity 500ms ease, transform 3s cubic-bezier(.2,.65,.25,1); background: #fffdf8; clip-path: polygon(0 62%,4% 42%,8% 48%,12% 18%,17% 36%,22% 24%,28% 45%,33% 16%,39% 39%,44% 28%,50% 46%,56% 12%,62% 37%,68% 24%,73% 44%,79% 19%,84% 42%,90% 25%,95% 45%,100% 31%,100% 100%,0 100%); filter: drop-shadow(0 2px 2px rgb(55 49 41 / .22)); }
+.snow-capped.snow-capped::before { opacity: 1; transform: scaleX(1); }
+h1.snow-capped { --snow-cap-height: 17px; }
+h2.snow-capped { --snow-cap-height: 12px; }
+section.snow-capped,article.snow-capped { --snow-cap-height: 12px; }
+section.snow-capped::before,article.snow-capped::before,button.snow-capped::before { top: 0; }
+button.snow-capped { --snow-cap-height: 5px; }
+@media (max-width: 47.999rem) { h1.snow-capped { --snow-cap-height: 12px; } h2.snow-capped,section.snow-capped,article.snow-capped { --snow-cap-height: 8px; } }
 .season-toggle { position: fixed; z-index: 50; right: 1rem; bottom: 1rem; min-height: 44px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 999px; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font: 600 12px/1.2 var(--font-jakarta); box-shadow: 0 2px 8px rgb(0 0 0 / .14); }
 .season-toggle-bo { position: static; box-shadow: none; font-size: 12px; }
+.season-toggle-footer { position: static; box-shadow: none; border-color: var(--md-sys-color-outline-variant); background: transparent; color: var(--md-sys-color-on-stage); }
 .season-greeting { position: fixed; z-index: 60; inset: 0 0 auto; min-height: 76px; display: grid; place-items: center; overflow: hidden; pointer-events: none; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font: 600 22px/1.25 var(--font-jakarta); box-shadow: 0 2px 12px rgb(0 0 0 / .12); }
 .season-greeting i { position: absolute; top: -8px; width: 7px; height: 12px; background: #c0161f; animation: season-confetti 1.2s ease-out both; }
 .season-greeting i:nth-of-type(3n) { background: var(--md-sys-color-tertiary); }
 .season-greeting i:nth-of-type(3n + 1) { background: var(--md-sys-color-secondary); }
 @keyframes season-confetti { to { transform: translateY(100px) rotate(220deg); opacity: 0; } }
-@media print { .season-snow,.season-greeting,.season-toggle { display: none !important; } }
-@media (prefers-reduced-motion: reduce) { .season-snow,.season-greeting i { animation: none !important; } }
+@media print { .season-flakes,.snow-capped::before,.season-greeting,.season-toggle { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .season-flakes,.season-greeting i { animation: none !important; } .snow-capped::before { opacity: 1; transform: none; transition: none; } }
 @media (max-width: 47.999rem) { .season-toggle-bo { position: fixed; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom)); } }

@@ -63,12 +63,12 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   };
 
   return (
-    <Root className="min-h-svh bg-bo-bg min-[80rem]:p-6">
-      <div className="flex min-h-svh min-[80rem]:min-h-[calc(100svh-3rem)] min-[80rem]:rounded-bo-shell min-[80rem]:border min-[80rem]:border-bo-line min-[80rem]:bg-bo-surface">
+    <Root className="min-h-svh bg-bo-bg">
+      <div className="flex min-h-svh bg-bo-surface">
         <SideNav badges={{ inbox }} isAdmin={admin.isAdmin} />
-        <div className="flex min-w-0 flex-1 flex-col bg-bo-bg min-[80rem]:my-2 min-[80rem]:mr-2 min-[80rem]:rounded-bo-xl">
+        <div className="flex min-w-0 flex-1 flex-col bg-bo-bg">
           <TopBar me={{ name: admin.name, email: admin.email, preview: admin.preview }} isAdmin={admin.isAdmin} live={Boolean(settings?.isLive)} bell={bell} signOut={signOut} />
-          <main id="main" className="w-full max-w-bo-content flex-1 px-4 pt-0 pb-[calc(6rem+env(safe-area-inset-bottom))] min-[48rem]:px-8 min-[48rem]:pb-10 mx-auto">
+          <main id="main" className="mx-auto w-full max-w-bo-content flex-1 px-5 pt-0 pb-[calc(6rem+env(safe-area-inset-bottom))] min-[48rem]:px-8 min-[48rem]:pb-10">
             {(admin.preview || badges.testMode) && (
               <div className="mb-6 flex flex-col gap-3">
                 {admin.preview && (

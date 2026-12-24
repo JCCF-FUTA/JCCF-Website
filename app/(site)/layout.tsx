@@ -9,7 +9,6 @@ import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
 import { PreviewBanner } from '@/components/site/PreviewBanner';
 import { SnackbarHost } from '@/components/ui/Snackbar';
-import { SeasonalEffects } from '@/components/SeasonalEffects';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [settings, live, programmes, posts] = await Promise.all([getSiteSettings(), getLiveStatus(), getProgrammes(), getPosts()]);
@@ -26,7 +25,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       <a href="#main" className="skip-link">Skip to content</a>
       <Header blog={blog} live={live} socials={{ ...settings.socials, whatsapp: settings.socials.whatsapp ?? settings.whatsappChannel }} />
-      <SeasonalEffects />
       {/* Back: just under the fixed header, over the page's stage hero (heroes leave room with .hero-top).
           Pages with a breadcrumb show Back beside it instead (components/site/Crumbs.tsx), and this one hides. */}
       <div data-global-back className="pointer-events-none absolute inset-x-0 top-(--header-h) z-40">

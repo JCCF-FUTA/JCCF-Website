@@ -48,6 +48,7 @@ export function emailTemplateText(body: unknown): string {
     if (!node || typeof node !== 'object') return '';
     const n = node as Record<string, unknown>;
     if (n.type === 'hardBreak') return '\n';
+    if (n.type === 'emailButton') return String((n.attrs as Record<string, unknown> | undefined)?.label ?? '');
     if (typeof n.text === 'string') return n.text;
     const children = Array.isArray(n.content) ? n.content.map(walk) : [];
     return children.join(n.type === 'doc' ? '\n' : '');
@@ -69,6 +70,7 @@ export function emailTemplateHtml(body: unknown): string {
     for (const mark of Array.isArray(node.marks) ? node.marks as Record<string, unknown>[] : []) {
       if (mark.type === 'bold' || mark.type === 'strong') value = `<strong>${value}</strong>`;
       else if (mark.type === 'italic' || mark.type === 'em') value = `<em>${value}</em>`;
+      else if (mark.type === 'underline') value = `<span style="text-decoration:underline">${value}</span>`;
       else if (mark.type === 'link') {
         const href = String((mark.attrs as Record<string, unknown> | undefined)?.href ?? '');
         if (/^(https?:|mailto:|tel:)/i.test(href)) value = `<a href="${escapeEmailHtml(href)}">${value}</a>`;
@@ -87,6 +89,21 @@ export function emailTemplateHtml(body: unknown): string {
       case 'bulletList': return `<ul style="margin:0 0 16px;padding-left:24px">${children}</ul>`;
       case 'orderedList': return `<ol style="margin:0 0 16px;padding-left:24px">${children}</ol>`;
       case 'listItem': return `<li style="margin:0 0 6px">${children}</li>`;
+      case 'blockquote': return `<blockquote style="margin:0 0 16px;padding-left:16px;border-left:3px solid #c0161f">${children}</blockquote>`;
+      case 'horizontalRule': return '<hr style="border:0;border-top:1px solid #ded8d6;margin:20px 0">';
+      case 'image': {
+        const attrs = node.attrs as Record<string, unknown> | undefined;
+        const src = String(attrs?.src ?? '');
+        if (!/^https:\/\//i.test(src)) return '';
+        return `<p style="margin:0 0 16px"><img src="${escapeEmailHtml(src)}" alt="${escapeEmailHtml(String(attrs?.alt ?? ''))}" style="display:block;max-width:100%;height:auto"></p>`;
+      }
+      case 'emailButton': {
+        const attrs = node.attrs as Record<string, unknown> | undefined;
+        const url = String(attrs?.url ?? '');
+        const label = escapeEmailHtml(String(attrs?.label ?? 'Open'));
+        if (!/^(https?:|mailto:|tel:)/i.test(url)) return `<p style="margin:0 0 16px">${label}</p>`;
+        return `<p style="margin:0 0 16px"><a href="${escapeEmailHtml(url)}" style="display:inline-block;background:#bc0001;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">${label}</a></p>`;
+      }
       default: return inline(node);
     }
   };

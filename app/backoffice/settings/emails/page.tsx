@@ -36,7 +36,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       <form action={saveTemplate} className="flex max-w-3xl flex-col gap-4">
         <input type="hidden" name="key" value={selected} />
         <label className="flex flex-col gap-1 text-bo-body-strong">Subject<input required name="subject" defaultValue={subject} maxLength={200} className="min-h-12 rounded-bo-md border border-bo-line bg-bo-surface px-3" /></label>
-        <div className="flex flex-col gap-1 text-bo-body-strong"><span>Message</span><TemplateBodyEditor value={text} /></div>
+        <div className="flex flex-col gap-1 text-bo-body-strong"><span>Message</span><TemplateBodyEditor value={text} initialDoc={(data?.body && typeof data.body === 'object' ? (data.body as { doc?: unknown }).doc : undefined)} variables={EMAIL_TEMPLATE_VARIABLES[selected]} /></div>
         <div className="flex flex-wrap gap-2"><button className="min-h-12 rounded-bo-md bg-bo-brand-strong px-5 font-semibold text-bo-on-brand">Save template</button></div>
       </form>
       <form action={sendTemplateTest} className="mt-3"><input type="hidden" name="key" value={selected} /><button className="min-h-11 rounded-bo-pill border border-bo-line px-4 font-semibold">Send test to me</button></form>
