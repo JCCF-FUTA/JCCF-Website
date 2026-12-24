@@ -98,7 +98,7 @@ export async function checkSources(db: SupabaseClient, { now = new Date(), only,
 
 /** A published opportunity expires the day after its deadline (Lagos time). Rolling ones never expire by themselves. */
 export async function expireOpportunities(db: SupabaseClient, today: Day): Promise<number> {
-  const { data, error } = await db.from('opportunities').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('status', 'approved').eq('rolling', false).lt('deadline', today).select('id');
+  const { data, error } = await db.from('opportunities').update({ status: 'watching_next_cohort', watch_enabled: true, updated_at: new Date().toISOString() }).eq('status', 'approved').eq('rolling', false).lt('deadline', today).select('id');
   if (error) throw new Error(`Couldn’t mark closed opportunities as expired: ${error.message}`);
   return (data ?? []).length;
 }

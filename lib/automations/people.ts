@@ -111,7 +111,8 @@ export const gsAudience = (people: Iterable<Person>) => [...people].filter((x) =
 export const scholarshipAudience = (people: Iterable<Person>) => [...people].filter((x) => x.scholarships);
 export const birthdayRecipient = (people: Map<string, Person>, c: ContactRow) => {
   const p = c.email ? people.get(c.email.toLowerCase()) : undefined;
-  return p && p.contactId === c.id && p.birthdayEmail ? p : null;
+  const eligible = p?.lists.some((slug) => slug === 'household-executives' || slug === 'committee-of-presidents');
+  return p && p.contactId === c.id && p.birthdayEmail && eligible ? p : null;
 };
 
 async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {

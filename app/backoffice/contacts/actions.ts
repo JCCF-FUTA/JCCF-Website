@@ -13,7 +13,7 @@ import { tidyFirstName } from '@/lib/newsletter/greeting';
  * names, emails, phones and birthdays never go to the server logs.
  */
 
-const NO_DB = 'Connect Supabase and run migrations 0006 and 0009 first (SETUP.md §4).';
+const NO_DB = 'Connect Supabase and run migrations 0006, 0009 and 0020 first (SETUP.md §4).';
 const SIGNED_OUT = 'You were signed out. Sign in again in another tab, then try again.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (s: unknown): s is string => typeof s === 'string' && UUID.test(s);
@@ -48,14 +48,14 @@ async function writeContact(c: { sb: SupabaseClient; email: string }, contactId:
   const checked = checkContact(raw);
   if (!checked.ok) return { ok: false, fields: checked.fields };
   const next: Record<string, unknown> = { ...checked.value, title: clean(raw.title, 40), greeting_name: tidyFirstName(raw.greeting_name) };
-  const { data: was } = await c.sb.from('contacts').select('full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, notes, deleted_at').eq('id', contactId).maybeSingle();
+  const { data: was } = await c.sb.from('contacts').select('full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, date_of_birth, notes, deleted_at').eq('id', contactId).maybeSingle();
   if (!was || was.deleted_at) return { ok: false, error: 'That person isn’t in contacts any more (they may be in Recently deleted).' };
   const changed = Object.keys(next).filter((k) => (was as Record<string, unknown>)[k] !== next[k]);
   if (!changed.length) return { ok: true, changed: false };
   const { error } = await c.sb.from('contacts').update(next).eq('id', contactId);
   if (error) return duplicate(error) ? { ok: false, fields: { email: 'Someone else in contacts already has this email.' } } : { ok: false, error: `Couldn’t save: ${error.message}` };
   // The change history: which details changed, before and after.
-  const words: Record<string, string> = { full_name: 'name', title: 'title', greeting_name: 'name to greet them by', email: 'email', phone: 'phone', fellowship: 'fellowship', birthday_day: 'birthday', birthday_month: 'birthday', notes: 'notes' };
+  const words: Record<string, string> = { full_name: 'name', title: 'title', greeting_name: 'name to greet them by', email: 'email', phone: 'phone', fellowship: 'fellowship', birthday_day: 'birthday', birthday_month: 'birthday', date_of_birth: 'date of birth', notes: 'notes' };
   await audit(c.sb, c.email, [{
     action: 'changed', contact_id: contactId,
     summary: `Changed the ${[...new Set(changed.map((k) => words[k]))].join(', ')} of ${next.full_name as string}`,
@@ -71,7 +71,7 @@ export async function updateContact(contactId: string, _: FormState, form: FormD
   if (!isId(contactId)) return { error: 'That person doesn’t exist.', values: echo(form) };
   const res = await writeContact(c, contactId, {
     full_name: form.get('full_name'), email: form.get('email'), phone: form.get('phone'), fellowship: form.get('fellowship'),
-    birthday_day: form.get('birthday_day'), birthday_month: form.get('birthday_month'), notes: form.get('notes'), title: form.get('title'), greeting_name: form.get('greeting_name'),
+    birthday_day: form.get('birthday_day'), birthday_month: form.get('birthday_month'), date_of_birth: form.get('date_of_birth'), notes: form.get('notes'), title: form.get('title'), greeting_name: form.get('greeting_name'),
   });
   if (!res.ok) return { ...(res.fields ? { fields: res.fields } : { error: res.error }), values: echo(form) };
   refresh();

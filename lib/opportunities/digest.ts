@@ -14,7 +14,7 @@ import { runWatch, worthTelling, type CheckResult } from './watch';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function digestSubject(t: ReturnType<typeof worthTelling>): string {
-  const parts = [t.opened.length ? `${t.opened.length} just opened` : '', t.changed.length ? `${t.changed.length} changed` : '', t.byHand.length ? `${t.byHand.length} to check by hand` : ''].filter(Boolean);
+  const parts = [t.opened.length ? `${t.opened.length} just opened` : '', t.changed.length ? `${t.changed.length} changed` : '', t.byHand.length ? `${t.byHand.length} to check by hand` : '', t.nextCohort.length ? `${t.nextCohort.length} next cohort found` : ''].filter(Boolean);
   return `Opportunities: ${parts.join(', ')}`;
 }
 
@@ -23,7 +23,8 @@ const line = (r: CheckResult, what: string) =>
 
 export function digestText(t: ReturnType<typeof worthTelling>): string {
   return [
-    ...t.opened.map((r) => line(r, 'looks open now')),
+    ...t.nextCohort.map((r) => line(r, `Next cohort found: ${r.title}. It is back in To review for approval`)),
+    ...t.opened.filter((r) => !r.cohortDetected).map((r) => line(r, 'looks open now')),
     ...t.changed.map((r) => line(r, 'the page changed')),
     ...t.byHand.map((r) => line(r, 'couldn’t be read 3 times in a row: check it by hand')),
     '',
@@ -45,7 +46,7 @@ export async function watchStep(db: SupabaseClient, now = new Date(), fetchImpl:
     const run = await runWatch(db, { now, fetchImpl, ...(budgetMs != null ? { budgetMs } : {}) });
     const t = worthTelling(run.results);
     Object.assign(out, { checked: run.results.length, opened: t.opened.length, changed: t.changed.length, byHand: t.byHand.length, left: run.left });
-    if (t.opened.length || t.changed.length || t.byHand.length) {
+    if (t.opened.length || t.changed.length || t.byHand.length || t.nextCohort.length) {
       const execs = (await executiveAccounts()).valid;
       const res = await sendNotification({ kind: 'opportunity_watch', to: execs, subject: digestSubject(t), text: digestText(t) });
       out.emailed = res.ok;

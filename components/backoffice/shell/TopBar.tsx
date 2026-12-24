@@ -10,6 +10,7 @@ import { crumbsFor, sectionsFor } from '@/app/backoffice/nav';
 import { Drawer } from '../ui/Drawer';
 import { StatusChip } from '../ui/StatusChip';
 import { useBoTheme, type ThemePref } from './theme';
+import { SeasonalEffects } from '@/components/SeasonalEffects';
 
 export type Me = { name: string | null; email: string; preview: boolean };
 type NeedItem = { key: string; chip: string; title: string; href: string; meta: string };
@@ -71,6 +72,7 @@ export function TopBar({ me, isAdmin, live, bell, signOut }: {
         )}
         <span className="flex-1" />
         {live && <LiveChip compact />}
+        <SeasonalEffects backoffice />
         <button type="button" onClick={() => setSearching(true)} aria-label="Search" className={cn(iconBtn, 'hover:bg-bo-surface-muted')}>
           <Icon name="search" size={24} />
         </button>
@@ -101,6 +103,7 @@ export function TopBar({ me, isAdmin, live, bell, signOut }: {
         <Link href="/backoffice/search" aria-label="Search" className={cn(iconBtn, 'min-[64rem]:hidden')}><Icon name="search" size={24} /></Link>
         {live && <LiveChip />}
         <Bell bell={bell} />
+        <SeasonalEffects backoffice />
         <ThemeButton />
         <Profile me={me} signOut={signOut} />
       </div>

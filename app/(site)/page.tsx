@@ -11,6 +11,7 @@ import { SITE } from '@/lib/site';
 import { formatLongDate } from '@/lib/format';
 import { officeRank } from '@/lib/leadership/offices';
 import { getCurrentLeadership } from '@/lib/lists/public';
+import { getPublicBirthdayBanners } from '@/lib/contacts/public-birthdays';
 import { Hero } from '@/components/home/Hero';
 import { GiveCta } from '@/components/home/GiveCta';
 import { JoinCommunity } from '@/components/home/JoinCommunity';
@@ -56,7 +57,7 @@ export default async function HomePage() {
     getPosts(),
     getGiveSettings(),
   ]);
-  const { executives } = await getCurrentLeadership();
+  const [{ executives }, birthdays] = await Promise.all([getCurrentLeadership(), getPublicBirthdayBanners(new Date(now))]);
 
   const nextThree = upcoming.filter((p) => p.slug !== featured?.slug).slice(0, 3);
   // The current generation's President (first in office order), else an older Leader entry
@@ -95,6 +96,15 @@ export default async function HomePage() {
       {jsonLd.map((d) => (
         <script key={d['@type']} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d).replace(/</g, '\\u003c') }} />
       ))}
+
+      {birthdays.length > 0 && <section aria-label="Birthday greetings" className="bg-primary-container py-6 text-on-primary-container">
+        <div className="container-page flex flex-col gap-4">
+          {birthdays.map((person) => <div key={`${person.name}-${person.dateWithoutYear}`} className="flex flex-col gap-1">
+            <p className="font-semibold">Happy birthday, {person.name} · {person.dateWithoutYear}</p>
+            <p className="text-body-md">We thank God for your life and pray He gives you wisdom, strength and joy in the year ahead.</p>
+          </div>)}
+        </div>
+      </section>}
 
       <Hero programme={featured} live={live} now={now} fellowshipCount={fellowshipCount} />
 

@@ -33,15 +33,16 @@ export type WatchItem = {
   deadline: string | null; rolling: boolean; usual_window: string | null; last_content_hash: string | null; last_signal: Signal | null;
   fail_count: number | null; last_etag: string | null; last_modified_header: string | null; next_check_at: string | null;
   /** After migration 0018. 'aggregator': watch_url is a listing site, and only the text around watch_query counts. */
-  watch_mode?: 'official' | 'aggregator' | null; watch_query?: string | null;
+  watch_mode?: 'official' | 'aggregator' | null; watch_query?: string | null; opens_on?: string | null;
 };
 export type CheckResult = {
   id: string; title: string; url: string; http: number | null; signal: Signal; detail: string; deadlineFound: Day | null;
+  cohortDetected: boolean;
   hash: string | null; etag: string | null; lastModified: string | null; previousSignal: Signal | null;
   failCount: number; handCheckNow: boolean; cadence: Cadence; nextCheckAt: string;
 };
 
-export const WATCH_COLUMNS = 'id, title, status, watch_enabled, watch_url, official_url, deadline, rolling, usual_window, last_content_hash, last_signal, fail_count, last_etag, last_modified_header, next_check_at';
+export const WATCH_COLUMNS = 'id, title, status, watch_enabled, watch_url, official_url, deadline, opens_on, rolling, usual_window, last_content_hash, last_signal, fail_count, last_etag, last_modified_header, next_check_at';
 /** With migration 0018's columns; the watcher falls back to WATCH_COLUMNS until it's in. */
 export const WATCH_COLUMNS_0018 = `${WATCH_COLUMNS}, watch_mode, watch_query`;
 
@@ -123,13 +124,17 @@ export async function checkOne(item: WatchItem, { now, fetchImpl, robots }: { no
   const url = urlOf(item)!;
   const prevFails = item.fail_count ?? 0;
   const base = { id: item.id, title: item.title, url, previousSignal: item.last_signal };
-  const finish = (r: { http: number | null; signal: Signal; detail: string; deadlineFound?: Day | null; hash?: string | null; etag?: string | null; lastModified?: string | null }): CheckResult => {
+  const finish = (r: { http: number | null; signal: Signal; detail: string; deadlineFound?: Day | null; opensOnFound?: Day | null; hash?: string | null; etag?: string | null; lastModified?: string | null }): CheckResult => {
     const failCount = r.signal === 'unreachable' ? prevFails + 1 : 0;
     const handCheckNow = r.signal === 'unreachable' && failCount === HAND_CHECK_AFTER;
     const detail = (failCount >= HAND_CHECK_AFTER ? `Unreachable ${failCount} times in a row: check by hand. ${r.detail}` : r.detail).slice(0, 160);
     const next = nextCheckAt({ today, deadline: d10(item.deadline), rolling: item.rolling, usualWindow: item.usual_window, signal: r.signal, failCount });
     return {
-      ...base, http: r.http, signal: r.signal, detail, deadlineFound: r.deadlineFound ?? null, hash: r.hash ?? item.last_content_hash,
+      ...base, http: r.http, signal: r.signal, detail, deadlineFound: r.deadlineFound ?? null,
+      cohortDetected: item.status === 'watching_next_cohort' && r.signal === 'open' && (
+        (!!r.deadlineFound && (!item.deadline || r.deadlineFound > d10(item.deadline)!)) ||
+        (!!r.opensOnFound && (!item.opens_on || r.opensOnFound > d10(item.opens_on)!))
+      ), hash: r.hash ?? item.last_content_hash,
       etag: r.etag ?? item.last_etag, lastModified: r.lastModified ?? item.last_modified_header, failCount, handCheckNow, cadence: next.cadence, nextCheckAt: next.at,
     };
   };
@@ -152,7 +157,7 @@ export async function checkOne(item: WatchItem, { now, fetchImpl, robots }: { no
     }
     const hash = createHash('sha256').update(text).digest('hex');
     const v = classifySignal({ text, today, hash, previousHash: item.last_content_hash, minText: aggregator ? 0 : undefined });
-    return finish({ http: page.status, signal: v.signal, detail: v.detail, deadlineFound: v.deadlineFound, hash, etag: page.etag, lastModified: page.lastModified });
+    return finish({ http: page.status, signal: v.signal, detail: v.detail, deadlineFound: v.deadlineFound, opensOnFound: v.opensOnFound, hash, etag: page.etag, lastModified: page.lastModified });
   } catch (e) {
     return finish({ http: null, signal: 'unreachable', detail: `Not checked: ${unreachableWhy(e)}.` });
   }
@@ -193,6 +198,7 @@ export async function runWatch(db: SupabaseClient | null, { now = new Date(), li
       await db.from('opportunities').update({
         last_checked_at: now.toISOString(), last_http_status: r.http, last_content_hash: r.hash, last_signal: r.signal, last_signal_detail: r.detail,
         next_check_at: r.nextCheckAt, fail_count: r.failCount, last_etag: r.etag?.slice(0, 200) ?? null, last_modified_header: r.lastModified?.slice(0, 100) ?? null,
+        ...(r.cohortDetected ? { status: 'suggested', cohort_detected_at: now.toISOString() } : {}),
       }).eq('id', r.id);
       await db.from('opportunity_checks').insert({ opportunity_id: r.id, checked_at: now.toISOString(), http_status: r.http, signal: r.signal, detail: r.detail, deadline_found: r.deadlineFound });
     }
@@ -206,5 +212,6 @@ export function worthTelling(results: CheckResult[]) {
     opened: results.filter((r) => r.signal === 'open' && r.previousSignal !== 'open'),
     changed: results.filter((r) => r.signal === 'changed'),
     byHand: results.filter((r) => r.handCheckNow),
+    nextCohort: results.filter((r) => r.cohortDetected),
   };
 }

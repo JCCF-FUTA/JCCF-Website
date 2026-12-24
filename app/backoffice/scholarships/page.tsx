@@ -13,6 +13,7 @@ import { restoreCutoff, restoreUntil } from '@/lib/soft-delete';
 import { bulkReject, setWatch, applyFoundDeadline, importOpportunities, deleteSource, deleteWatch, expireOpportunity, importSources, importWatchlist, rejectOpportunity, removeOpportunity, restoreDeleted, saveSource, saveWatch, setSourceActive } from './actions';
 import { OpportunityForm, type OpportunityValues } from './OpportunityForm';
 import { TestSource } from './TestSource';
+import { OpportunityDrawer } from './OpportunityDrawer';
 
 type Opp = {
   id: string; type: OpportunityType; title: string; sponsor: string | null; levels: string[]; fields: string | null; min_cgpa: string | null; amount: string | null;
@@ -38,7 +39,7 @@ const SHOWN = [
 ];
 const SAVED: Record<string, string> = {
   'deadline-used': 'Deadline changed to the date the watcher found.', 'opps-imported': 'Opportunities file imported. New ones are drafts: nothing went live.', 'watch-saved': 'Watching saved. It’s checked in the next morning run.',
-  approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Marked as expired: it’s off the site.',
+  approved: 'Saved. It’s live on /scholarships.', added: 'Added. It’s live on /scholarships.', rejected: 'Rejected.', expired: 'Moved to the next cohort watch list.',
   removed: 'Deleted. You can restore it from Recently deleted for 30 days.', restored: 'Restored.', 'source-added': 'Source added. It’s checked in the next morning run.', 'source-updated': 'Source saved.', 'source-on': 'Source switched on.',
   'source-off': 'Source switched off: it won’t be checked.', 'source-deleted': 'Source deleted. You can restore it from Recently deleted for 30 days.', 'watch-added': 'Added to the watchlist.', 'watch-updated': 'Watchlist saved.',
   'watch-deleted': 'Deleted from the watchlist. You can restore it from Recently deleted for 30 days.', imported: 'Imported.', };
@@ -64,7 +65,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
 
   const BASE = 'id, type, title, sponsor, levels, fields, min_cgpa, amount, opens_on, deadline, rolling, official_url, found_at_url, summary, eligibility_notes, excerpt, dates_found, status, reject_reason, watchlist_id, source_id, found_at, approved_by, approved_at';
   const WATCHED = ', reference_link, usual_window, field_of_study, open_to_futa, checked_note, watch_enabled, watch_url, last_checked_at, last_signal, last_signal_detail, fail_count';
-  const readOpps = (cols: string) => sb!.from('opportunities').select(cols).in('status', ['suggested', 'approved', 'expired']).order('found_at', { ascending: false }).limit(1000);
+  const readOpps = (cols: string) => sb!.from('opportunities').select(cols).in('status', ['suggested', 'approved', 'expired', 'watching_next_cohort']).order('found_at', { ascending: false }).limit(1000);
   const REQS = ', key_requirements, documents_required, how_to_apply';
   const [oppAll, srcRes, watchRes] = sb ? await Promise.all([
     readOpps(BASE + WATCHED + REQS),
@@ -96,6 +97,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
     ...goneWatch.map((g) => ({ ...g, kind: 'watch' as const, label: g.name ?? '', what: 'Watchlist' })),
   ].filter((g) => g.deleted_at >= cutoff).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
   const opps = ((oppRes?.data ?? []) as unknown as Opp[]).filter((o) => !goneIds.has(o.id));
+  const selected = sp.open ? opps.find((o) => o.id === sp.open) ?? null : null;
   const sources = ((srcRes?.data ?? []) as Src[]).filter((x) => !goneIds.has(x.id));
   const watch = ((watchRes?.data ?? []) as Watch[]).filter((x) => !goneIds.has(x.id));
   const sourceName = new Map(sources.map((s) => [s.id, s.name]));
@@ -121,6 +123,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-6">
+      <OpportunityDrawer opportunity={selected ? { id: selected.id, title: selected.title, type: selected.type, sponsor: selected.sponsor, summary: selected.summary, official_url: selected.official_url, deadline: selected.deadline, status: selected.status } : null} />
       <PageTitle
         title="Opportunities"
         intro="Scholarships, internships, fellowships and grants for FUTA students. Each morning the daily job checks your sources and suggests new ones here. Nothing appears on /scholarships until you approve it with the sponsor’s own link and a summary in your own words."
@@ -189,7 +192,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                 <select name="type" defaultValue={sp.type ?? ''} className={fieldClass}><option value="">All types</option>{(['scholarship', 'internship', 'fellowship', 'grant'] as const).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}</select>
               </Field>
               <Field label="Status">
-                <select name="status" defaultValue={sp.status ?? ''} className={fieldClass}><option value="">Any status</option><option value="draft">Draft (not published)</option><option value="published">Published</option><option value="expired">Expired</option></select>
+                <select name="status" defaultValue={sp.status ?? ''} className={fieldClass}><option value="">Any status</option><option value="draft">To review</option><option value="published">Published</option><option value="expired">Expired</option><option value="watching_next_cohort">Watching next cohort</option></select>
               </Field>
               <Field label="Open to FUTA">
                 <select name="futa" defaultValue={sp.futa ?? ''} className={fieldClass}><option value="">Any</option><option value="Yes">Yes</option><option value="Maybe">Maybe</option><option value="No">No (reference only)</option></select>
@@ -234,7 +237,7 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
                   </span>
                 ),
               },
-              { key: 'status', header: 'Status', cell: (o) => { const st = statusOf(o, today); return <StatusChip tone={st === 'Published' ? 'success' : st === 'Expired' ? 'muted' : 'info'}>{st}</StatusChip>; } },
+              { key: 'status', header: 'Status', cell: (o) => { const st = statusOf(o, today); return <StatusChip tone={st === 'Published' ? 'success' : st === 'Expired' ? 'muted' : st === 'Next cohort' ? 'warning' : 'info'}>{st}</StatusChip>; } },
               { key: 'futa', header: 'FUTA', className: 'whitespace-nowrap', cell: (o) => o.open_to_futa ?? '–' },
               {
                 key: 'watcher', header: 'Watcher', className: 'max-w-64', hideOnCard: true,
@@ -447,15 +450,16 @@ export default async function ScholarshipsAdmin({ searchParams }: { searchParams
 }
 
 /** Draft (not published), Published, or Expired (by status, or a deadline that has passed). */
-function statusOf(o: Opp, today: string): 'Draft' | 'Published' | 'Expired' {
-  if (o.status === 'suggested') return 'Draft';
+function statusOf(o: Opp, today: string): 'To review' | 'Published' | 'Expired' | 'Next cohort' {
+  if (o.status === 'watching_next_cohort') return 'Next cohort';
+  if (o.status === 'suggested') return 'To review';
   if (o.status === 'expired' || (!o.rolling && o.deadline && d10(o.deadline) < today)) return 'Expired';
   return 'Published';
 }
 
-/** The All opportunities filters, from the URL: type, status (draft / published / expired), open to FUTA, needs a link. */
+/** The All opportunities filters, from the URL: type, status, open to FUTA, needs a link. */
 function filterAll(opps: Opp[], sp: Record<string, string | undefined>, today: string): Opp[] {
-  const want = { draft: 'Draft', published: 'Published', expired: 'Expired' }[sp.status ?? ''];
+  const want = { draft: 'To review', published: 'Published', expired: 'Expired', watching_next_cohort: 'Next cohort' }[sp.status ?? ''];
   return opps.filter((o) => (!sp.type || o.type === sp.type) && (!want || statusOf(o, today) === want)
     && (!sp.futa || o.open_to_futa === sp.futa) && (sp.link !== 'missing' || !o.official_url));
 }

@@ -17,13 +17,14 @@ import { findDates, plainText } from '@/lib/scholarships/text';
 import type { Day } from '@/lib/automations/dates';
 
 export type Signal = 'open' | 'closed' | 'changed' | 'unreachable' | 'unknown';
-export type Verdict = { signal: Signal; detail: string; deadlineFound: Day | null };
+export type Verdict = { signal: Signal; detail: string; deadlineFound: Day | null; opensOnFound: Day | null };
 
 export const MIN_TEXT = 200;
 const STRONG_CLOSED = /\b(applications?\s+(?:are|is)\s+(?:now\s+)?closed|application\s+(?:period|window)\s+(?:has\s+)?(?:ended|closed)|no\s+longer\s+accepting(?:\s+applications)?)\b/i;
 const OPEN = /\b(applications?\s+(?:are|is)\s+(?:now\s+)?open|apply\s+now|now\s+accepting(?:\s+applications)?|application\s+portal\s+is\s+(?:now\s+)?open|submit\s+your\s+application)\b/i;
 const CLOSED_WORD = /\bclosed\b/i;
 const DEADLINE_WORD = /\b(deadline|closing\s+date|closes|apply\s+by)\b/gi;
+const OPEN_DATE_WORD = /\b(?:opens?\s+(?:on|from)|opening\s+date|applications?\s+open(?:s)?\s+(?:on|from))\b/gi;
 
 /** Visible text of a page: no scripts, styles, navigation, header or footer. */
 export function visibleText(html: string): string {
@@ -48,20 +49,32 @@ export function deadlineDates(text: string): { date: Day; at: number; word: stri
   return out;
 }
 
+function nearbyDate(text: string, words: RegExp): Day | null {
+  const dates = findDates(text);
+  for (const match of text.matchAll(words)) {
+    const at = match.index ?? 0;
+    const found = dates.find((d) => d.at >= at && d.at - at <= 80);
+    if (found) return found.date;
+  }
+  return null;
+}
+
 export function classifySignal({ text, today, hash, previousHash, minText = MIN_TEXT }: { text: string; today: Day; hash: string; previousHash?: string | null; minText?: number }): Verdict {
-  if (text.length < minText) return { signal: 'unreachable', detail: 'The page has almost no text (it may need JavaScript). Check by hand.', deadlineFound: null };
+  if (text.length < minText) return { signal: 'unreachable', detail: 'The page has almost no text (it may need JavaScript). Check by hand.', deadlineFound: null, opensOnFound: null };
   const near = deadlineDates(text);
+  const opensOnFound = nearbyDate(text, OPEN_DATE_WORD);
   const future = near.filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (future) return { signal: 'open', detail: around(text, future.at, 40), deadlineFound: future.date };
+  if (future) return { signal: 'open', detail: around(text, future.at, 40), deadlineFound: future.date, opensOnFound };
+  if (opensOnFound && opensOnFound >= today) return { signal: 'open', detail: `Next opening date: ${opensOnFound}.`, deadlineFound: null, opensOnFound };
   const strong = STRONG_CLOSED.exec(text);
-  if (strong) return { signal: 'closed', detail: around(text, strong.index, strong[0].length), deadlineFound: null };
+  if (strong) return { signal: 'closed', detail: around(text, strong.index, strong[0].length), deadlineFound: null, opensOnFound };
   const open = OPEN.exec(text);
-  if (open) return { signal: 'open', detail: around(text, open.index, open[0].length), deadlineFound: null };
-  if (near.length) return { signal: 'closed', detail: around(text, near[0].at, 40), deadlineFound: null };
+  if (open) return { signal: 'open', detail: around(text, open.index, open[0].length), deadlineFound: null, opensOnFound };
+  if (near.length) return { signal: 'closed', detail: around(text, near[0].at, 40), deadlineFound: null, opensOnFound };
   const closed = CLOSED_WORD.exec(text);
-  if (closed) return { signal: 'closed', detail: around(text, closed.index, closed[0].length), deadlineFound: null };
-  if (previousHash && previousHash !== hash) return { signal: 'changed', detail: 'The page changed since the last check, with no clear “open” or “closed” words.', deadlineFound: null };
-  return { signal: 'unknown', detail: previousHash ? 'No change since the last check.' : 'First check: no clear “open” or “closed” words.', deadlineFound: null };
+  if (closed) return { signal: 'closed', detail: around(text, closed.index, closed[0].length), deadlineFound: null, opensOnFound };
+  if (previousHash && previousHash !== hash) return { signal: 'changed', detail: 'The page changed since the last check, with no clear “open” or “closed” words.', deadlineFound: null, opensOnFound };
+  return { signal: 'unknown', detail: previousHash ? 'No change since the last check.' : 'First check: no clear “open” or “closed” words.', deadlineFound: null, opensOnFound };
 }
 
 /**

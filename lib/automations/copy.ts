@@ -60,6 +60,7 @@ export const HOLIDAY_COPY: Record<string, { subject: string; line: string; verse
   pentecost: { subject: 'Happy Pentecost', line: 'The Holy Spirit came, and the church was never the same. May He fill you afresh today.', verse: { text: 'And they were all filled with the Holy Ghost.', ref: 'Acts 2:4' } },
   independence: { subject: 'Happy Independence Day', line: 'Happy Independence Day. Today we pray for Nigeria: for peace, for justice and for those who lead.', verse: { text: 'Blessed is the nation whose God is the LORD.', ref: 'Psalm 33:12' } },
   christmas: { subject: 'Merry Christmas from JCCF FUTA', line: 'Merry Christmas. Unto us a Saviour is born. We pray this season fills your home with His peace.', verse: { text: 'For unto you is born this day in the city of David a Saviour, which is Christ the Lord.', ref: 'Luke 2:11' } },
+  'boxing-day': { subject: 'Happy Boxing Day from JCCF FUTA', line: 'We hope you are enjoying the Christmas season. May the peace of Christ stay with you and your household.', verse: { text: 'Glory to God in the highest, and on earth peace, good will toward men.', ref: 'Luke 2:14' } },
 };
 
 export const NEW_YEAR_COPY = (year: number) => ({

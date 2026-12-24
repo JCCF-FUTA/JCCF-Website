@@ -26,3 +26,4 @@ export function isAdminOnlyPath(path: string): boolean {
 }
 
 export const ADMINS_ONLY = 'Only an admin can do that. Ask one of the admins.';
+export const SUPER_ADMIN_ONLY = 'Only the super admin can manage administrator access.';

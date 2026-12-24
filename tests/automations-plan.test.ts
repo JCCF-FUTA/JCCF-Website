@@ -17,7 +17,7 @@ const reminders = (rows: ReturnType<typeof planDays>) => rows.filter((r) => r.ki
 test('Easter by the Gregorian algorithm, 2027–2030, and the holidays that follow it', () => {
   assert.deepEqual([2027, 2028, 2029, 2030].map(easterSunday), ['2027-03-28', '2028-04-16', '2029-04-01', '2030-04-21']);
   const h = Object.fromEntries(holidaysIn(2027).map((x) => [x.key, x.day]));
-  assert.deepEqual(h, { 'good-friday': '2027-03-26', easter: '2027-03-28', ascension: '2027-05-06', pentecost: '2027-05-16', independence: '2027-10-01', christmas: '2027-12-25' });
+  assert.deepEqual(h, { 'good-friday': '2027-03-26', easter: '2027-03-28', ascension: '2027-05-06', pentecost: '2027-05-16', independence: '2027-10-01', christmas: '2027-12-25', 'boxing-day': '2027-12-26' });
 });
 
 test('reminders: 50, 40, 30, 21, 14, 7, 3, 2 and 0 days before, at 7 AM Lagos', () => {

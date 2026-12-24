@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { ADMINS_ONLY } from '@/lib/admin/permissions';
+import { ADMINS_ONLY, SUPER_ADMIN_ONLY } from '@/lib/admin/permissions';
 import { loadHandover } from '@/lib/handover/data';
 import { isStepKey, STEPS } from '@/lib/handover/steps';
 import { audit } from '@/lib/lists/audit';
@@ -74,7 +74,7 @@ export async function undoStep(form: FormData) {
  */
 export async function removeAccess(form: FormData) {
   const admin = await signedIn();
-  if (!admin.isAdmin) fail(ADMINS_ONLY);
+  if (!admin.isSuperAdmin) fail(SUPER_ADMIN_ONLY);
   const emails = form.getAll('email').map((e) => String(e).trim().toLowerCase()).filter((e) => e && e !== admin.email.toLowerCase()).slice(0, 100);
   if (!emails.length) fail('Tick the accounts whose access should end. You can’t remove your own.');
   const { data, error } = await admin.sb.from('executives').update({ removed_at: new Date().toISOString(), removed_by: admin.email })
@@ -95,11 +95,35 @@ export async function removeAccess(form: FormData) {
 /** Give access back to an account removed earlier (admins only). */
 export async function restoreAccess(form: FormData) {
   const admin = await signedIn();
-  if (!admin.isAdmin) fail(ADMINS_ONLY);
+  if (!admin.isSuperAdmin) fail(SUPER_ADMIN_ONLY);
   const email = String(form.get('email') ?? '').trim().toLowerCase();
   const { error } = await admin.sb.from('executives').update({ removed_at: null, removed_by: null }).eq('email', email);
   if (error) fail(error.message);
   await audit(admin.sb, admin.email, [{ action: 'restored', area: 'access', summary: 'Gave back office access back to one account' }]);
   revalidatePath(PAGE);
   back('restored=1');
+}
+
+export async function addExecutive(form: FormData) {
+  const admin = await signedIn();
+  if (!admin.isSuperAdmin) fail(SUPER_ADMIN_ONLY);
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter a valid executive email address.');
+  const name = String(form.get('name') ?? '').trim().slice(0, 120) || null;
+  const is_admin = form.get('is_admin') === 'on';
+  const { error } = await admin.sb.from('executives').insert({ email, name, is_admin });
+  if (error) fail(error.code === '23505' ? 'That account already has access.' : error.message);
+  revalidatePath(PAGE);
+  back('added=1');
+}
+
+export async function setExecutiveAdmin(form: FormData) {
+  const admin = await signedIn();
+  if (!admin.isSuperAdmin) fail(SUPER_ADMIN_ONLY);
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  const is_admin = form.get('is_admin') === 'true';
+  const { error } = await admin.sb.from('executives').update({ is_admin }).eq('email', email).eq('is_super_admin', false);
+  if (error) fail(error.message);
+  revalidatePath(PAGE);
+  back('admin-updated=1');
 }

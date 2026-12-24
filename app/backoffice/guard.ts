@@ -25,18 +25,21 @@ export type Admin = {
   preview: boolean;
   /** An admin (executives.is_admin). Before migration 0019 there are no admins yet: everyone counts as one, as before. */
   isAdmin: boolean;
+  isSuperAdmin: boolean;
 };
 
 /** The signed-in executive, the preview user, or null (signed out, or signed in but not on the list). */
 export async function getAdmin(): Promise<Admin | null> {
-  if (PREVIEW) return { sb: null, userId: null, email: 'preview (Supabase not connected)', name: null, preview: true, isAdmin: true };
+  if (PREVIEW) return { sb: null, userId: null, email: 'preview (Supabase not connected)', name: null, preview: true, isAdmin: true, isSuperAdmin: true };
   const staff = await getStaff();
   if (!staff?.executive) return null;
   const { data, error } = await staff.sb.rpc('is_admin');
   // The function only exists after migration 0019; until then nobody is marked, so keep the old behaviour.
   const isAdmin = error ? error.code === 'PGRST202' || error.code === '42883' : data === true;
+  const superResult = await staff.sb.rpc('is_super_admin');
+  const isSuperAdmin = !superResult.error && superResult.data === true;
   const meta = (staff.user.user_metadata ?? {}) as { full_name?: string; name?: string };
-  return { sb: staff.sb, userId: staff.user.id, email: staff.user.email ?? '', name: meta.full_name ?? meta.name ?? null, preview: false, isAdmin };
+  return { sb: staff.sb, userId: staff.user.id, email: staff.user.email ?? '', name: meta.full_name ?? meta.name ?? null, preview: false, isAdmin, isSuperAdmin };
 }
 
 /** For every backoffice page and action: signed out → login; signed in but not listed → "not on the list". */

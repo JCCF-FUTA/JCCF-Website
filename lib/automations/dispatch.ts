@@ -23,6 +23,7 @@ import { renderBirthday, renderDaily, renderDigest, renderGsWeekly, renderSchola
 import { finishRun, startRun } from './runs';
 import type { AutoProgramme, BirthdayPerson } from './types';
 import { withoutDeleted } from '@/lib/soft-delete';
+import { fillEmailTemplate } from '@/lib/email-templates/variables';
 
 /**
  * THE daily dispatcher (AUTOMATIONS.md), run by /api/cron/daily between 6 and 7 AM Lagos, and by
@@ -168,12 +169,19 @@ export async function planOnly({ db: given, now = new Date(), programmes, starte
 
 /** Contacts with a birthday (for planning only: no names or addresses). */
 async function birthdayPeople(db: SupabaseClient): Promise<BirthdayPerson[]> {
+  const { data: lists, error: listError } = await db.from('contact_lists').select('id').in('slug', ['household-executives', 'committee-of-presidents']);
+  if (listError) throw new Error(`Birthday lists couldn’t be read: ${listError.message}`);
+  const ids = ((lists ?? []) as { id: string }[]).map((l) => l.id);
+  if (!ids.length) return [];
+  const { data: members, error: memberError } = await db.from('contact_list_members').select('contact_id').in('list_id', ids).eq('is_current', true).is('deleted_at', null);
+  if (memberError) throw new Error(`Birthday list members couldn’t be read: ${memberError.message}`);
+  const eligible = new Set(((members ?? []) as { contact_id: string }[]).map((m) => m.contact_id));
   const out: BirthdayPerson[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from('contacts').select('id, birthday_day, birthday_month').is('deleted_at', null).not('birthday_day', 'is', null).order('id').range(from, from + 999);
     if (error) throw new Error(`Birthdays couldn’t be read: ${error.message}`);
     const rows = (data ?? []) as { id: string; birthday_day: number | null; birthday_month: number | null }[];
-    for (const c of rows) if (c.birthday_day && c.birthday_month) out.push({ id: c.id, day: c.birthday_day, month: c.birthday_month });
+    for (const c of rows) if (eligible.has(c.id) && c.birthday_day && c.birthday_month) out.push({ id: c.id, day: c.birthday_day, month: c.birthday_month });
     if (rows.length < 1000) return out;
   }
 }
@@ -181,7 +189,9 @@ async function birthdayPeople(db: SupabaseClient): Promise<BirthdayPerson[]> {
 async function dispatchDay(db: SupabaseClient, settings: Settings & { scholarships: boolean }, today: Day, clock: Date, dry: boolean, report: DispatchReport, given?: AutoProgramme[], previewTo?: string[]) {
   // ───── What exists, and 1. Plan ─────
   const { people, contacts, members, listNames } = await loadPeople(db);
-  const birthdays = contacts.filter((c) => c.birthday_day && c.birthday_month).map((c) => ({ id: c.id, day: c.birthday_day!, month: c.birthday_month! }));
+  const { data: boxingTemplate } = await db.from('email_templates').select('subject,body,active').eq('key', 'holiday_boxingday').maybeSingle();
+  const birthdayIds = new Set(members.filter((m) => m.is_current && (m.slug === 'household-executives' || m.slug === 'committee-of-presidents')).map((m) => m.contact_id));
+  const birthdays = contacts.filter((c) => birthdayIds.has(c.id) && c.birthday_day && c.birthday_month).map((c) => ({ id: c.id, day: c.birthday_day!, month: c.birthday_month! }));
   const { programmes, programmesOk, fresh } = await planStep(db, today, dry, report, birthdays, settings.scholarships, given);
   const byId = new Map(programmes.map((p) => [p.id, p]));
 
@@ -241,16 +251,16 @@ async function dispatchDay(db: SupabaseClient, settings: Settings & { scholarshi
       audience = reminderAudience(everyone, p, m.kind === 'recap' ? 'recap' : m.offset_days);
       describe.set(m.id, `subscribers and ${describeLists(programmeLists(p))}`);
     } else {
-      audience = greetingAudience(everyone);
-      describe.set(m.id, 'subscribers and list members who get greetings');
+      audience = m.ref.startsWith('boxing-day-') ? everyone.filter((p) => p.newsletter) : greetingAudience(everyone);
+      describe.set(m.id, m.ref.startsWith('boxing-day-') ? 'active newsletter subscribers' : 'subscribers and list members who get greetings');
     }
     tally(m.id).audience = audience.length;
     items.push({ message: m, people: notYet(m, audience) });
   }
   for (const g of combineDaily(items)) {
     const msgs = g.messages as Row[];
-    const sections = msgs.map((m) => sectionFor(m, byId, programmes, settings, today)).filter(Boolean) as Section[];
-    const subject = subjectFor(msgs[0], byId, today);
+    const sections = msgs.map((m) => sectionFor(m, byId, programmes, settings, today, boxingTemplate?.active && m.ref.startsWith('boxing-day-') ? boxingTemplate : null)).filter(Boolean) as Section[];
+    const subject = subjectFor(msgs[0], byId, today, boxingTemplate?.active && msgs[0].ref.startsWith('boxing-day-') ? boxingTemplate : null);
     const others = msgs.slice(1).map((m) => m.title ?? KIND_LABEL[m.kind]);
     const preheader = others.length ? `Also in this email: ${others.join(', ')}.` : sections[0]?.kind === 'reminder' ? sections[0].line : '';
     envelopes.push({
@@ -489,7 +499,7 @@ async function sentSoFar(db: SupabaseClient, id: number) {
   return count ?? 0;
 }
 
-export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes: AutoProgramme[], settings: Settings, today: Day): Section | null {
+export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes: AutoProgramme[], settings: Settings, today: Day, boxingTemplate?: { body: unknown } | null): Section | null {
   const p = byId.get(m.ref);
   switch (m.kind) {
     case 'reminder': {
@@ -508,13 +518,15 @@ export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes:
     }
     case 'holiday': {
       const c = HOLIDAY_COPY[m.ref.replace(/-\d{4}$/, '')];
-      return c ? { kind: 'greeting', title: m.title ?? 'Greetings', line: m.body_override ?? c.line, verse: c.verse, programmes: [] } : null;
+      const templateBody = boxingTemplate?.body as { line?: unknown } | undefined;
+      const boxingLine = m.ref.startsWith('boxing-day-') && typeof templateBody?.line === 'string' ? fillEmailTemplate(templateBody.line, { first_name: 'friend' }) : null;
+      return c ? { kind: 'greeting', title: m.title ?? 'Greetings', line: m.body_override ?? boxingLine ?? c.line, verse: c.verse, programmes: [] } : null;
     }
     default: return null;
   }
 }
 
-export function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day): string {
+export function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day, boxingTemplate?: { subject: string } | null): string {
   if (m.subject_override) return m.subject_override;
   const p = byId.get(m.ref);
   switch (m.kind) {
@@ -522,7 +534,7 @@ export function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day)
     case 'recap': return p ? recapCopy(p.title).subject : 'Programme recap';
     case 'new_month': return `Happy new month: ${monthName(m.due_date)} at JCCF FUTA`;
     case 'new_year': return NEW_YEAR_COPY(Number(m.ref)).subject;
-    case 'holiday': return HOLIDAY_COPY[m.ref.replace(/-\d{4}$/, '')]?.subject ?? (m.title ?? 'Greetings from JCCF FUTA');
+    case 'holiday': return (m.ref.startsWith('boxing-day-') ? boxingTemplate?.subject : undefined) ?? HOLIDAY_COPY[m.ref.replace(/-\d{4}$/, '')]?.subject ?? (m.title ?? 'Greetings from JCCF FUTA');
     default: return m.title ?? `JCCF FUTA, ${longDay(today)}`;
   }
 }
@@ -544,7 +556,8 @@ export async function gsAnnouncements(db: SupabaseClient, today: Day): Promise<G
 /** Today's (or tomorrow's) birthdays for the executives: everyone, with or without an email. */
 export function digestPeople(contacts: ContactRow[], members: Membership[], day: Day): DigestPerson[] {
   const [year, month, d] = day.split('-').map(Number);
-  return contacts.filter((c) => isBirthdayOn(c.birthday_day, c.birthday_month, { year, month, day: d })).map((c) => ({
+  const eligible = new Set(members.filter((m) => m.is_current && (m.slug === 'household-executives' || m.slug === 'committee-of-presidents')).map((m) => m.contact_id));
+  return contacts.filter((c) => eligible.has(c.id) && isBirthdayOn(c.birthday_day, c.birthday_month, { year, month, day: d })).map((c) => ({
     name: c.full_name,
     lists: members.filter((x) => x.contact_id === c.id && x.is_current).map((x) => (x.position ? `${x.position}, ${x.listName}` : x.listName)).join('; '),
     fellowship: c.fellowship ?? '',

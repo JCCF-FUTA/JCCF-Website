@@ -7,23 +7,23 @@ import { ConfirmButton } from '../../ConfirmButton';
 import { Field, fieldClass } from '../../form-kit';
 import { requireExecutive } from '../../guard';
 import { AdminButton, Notice, PageTitle } from '../../ui';
-import { markStep, removeAccess, restoreAccess, undoStep } from './actions';
+import { addExecutive, markStep, removeAccess, restoreAccess, setExecutiveAdmin, undoStep } from './actions';
 
 export const dynamic = 'force-dynamic';
 
 const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
 
-type Exec = { email: string; name: string | null; label: string | null; is_admin: boolean; removed_at: string | null };
+type Exec = { email: string; name: string | null; label: string | null; is_admin: boolean; is_super_admin?: boolean; removed_at: string | null };
 
 /** Settings → New generation: eight steps to hand over, each recorded with who did it and when. */
 export default async function NewGenerationPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin = await requireExecutive();
-  const { sb, isAdmin } = admin;
+  const { sb, isAdmin, isSuperAdmin } = admin;
   const sp = await searchParams;
   const h = sb ? await loadHandover(sb) : null;
   const done = h?.done ?? new Map();
   const count = STEPS.filter((s) => done.has(s.key)).length;
-  const execRes = sb && isAdmin ? await sb.from('executives').select('email, name, label, is_admin, removed_at').order('email') : null;
+  const execRes = sb && isAdmin ? await sb.from('executives').select('email, name, label, is_admin, is_super_admin, removed_at').order('email') : null;
   const execs = (execRes?.data ?? []) as Exec[];
   const me = admin.email.toLowerCase();
 
@@ -75,7 +75,7 @@ export default async function NewGenerationPage({ searchParams }: { searchParams
                   </form>
                 ) : s.key === 'remove-access' ? (
                   isAdmin ? (
-                    <AccessList execs={execs} me={me} ready={!!h?.ready && !execRes?.error} error={execRes?.error?.message} />
+                    <AccessList execs={execs} me={me} ready={!!h?.ready && !execRes?.error} canManage={isSuperAdmin} error={execRes?.error?.message} />
                   ) : <p className="text-bo-body text-bo-ink-muted">Only an admin can do this step.</p>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
@@ -96,7 +96,7 @@ export default async function NewGenerationPage({ searchParams }: { searchParams
   );
 }
 
-function AccessList({ execs, me, ready, error }: { execs: Exec[]; me: string; ready: boolean; error?: string }) {
+function AccessList({ execs, me, ready, canManage, error }: { execs: Exec[]; me: string; ready: boolean; canManage: boolean; error?: string }) {
   if (error) return <p className="text-bo-body text-bo-danger">The access list couldn’t be read ({error}). Run migration 0019.</p>;
   const active = execs.filter((e) => !e.removed_at);
   const removed = execs.filter((e) => e.removed_at);
@@ -109,16 +109,24 @@ function AccessList({ execs, me, ready, error }: { execs: Exec[]; me: string; re
             const self = e.email.toLowerCase() === me;
             return (
               <label key={e.email} className={cn('flex min-h-12 items-center gap-3 text-bo-body', self && 'text-bo-ink-muted')}>
-                <input type="checkbox" name="email" value={e.email} disabled={self || !ready} className="size-5 shrink-0 accent-bo-brand" />
+                <input type="checkbox" name="email" value={e.email} disabled={self || !ready || !canManage || e.is_super_admin} className="size-5 shrink-0 accent-bo-brand" />
                 <span className="min-w-0 flex-1 break-all">{e.name ?? e.label ?? e.email}{(e.name || e.label) && <span className="block text-bo-small text-bo-ink-muted">{e.email}</span>}</span>
-                {e.is_admin && <span className="text-bo-caption font-semibold text-bo-ink-muted">Admin</span>}
+                {e.is_super_admin && <span title="Protected in the database: this account cannot be removed or demoted." className="text-bo-caption font-semibold text-bo-brand-strong">Super admin</span>}
+                {!e.is_super_admin && e.is_admin && <span className="text-bo-caption font-semibold text-bo-ink-muted">Admin</span>}
                 {self && <span className="text-bo-caption text-bo-ink-muted">You</span>}
               </label>
             );
           })}
         </fieldset>
-        <ConfirmButton question="Remove back office access for the ticked accounts? They can’t sign in until an admin gives access back." icon="person_remove" variant="danger" className="self-start">Remove access</ConfirmButton>
+        <ConfirmButton question="Remove back office access for the ticked accounts? They can’t sign in until an admin gives access back." icon="person_remove" variant="danger" className="self-start" disabled={!canManage || !ready}>Remove access</ConfirmButton>
       </form>
+      {canManage && <ul className="flex flex-col gap-1" aria-label="Administrator access">
+        {active.filter((e) => !e.is_super_admin).map((e) => <li key={`admin-${e.email}`} className="flex min-h-11 items-center gap-3 text-bo-small">
+          <span className="min-w-0 flex-1 truncate">{e.name ?? e.label ?? e.email}</span>
+          <span className="text-bo-ink-muted">{e.is_admin ? 'Admin' : 'Executive'}</span>
+          <form action={setExecutiveAdmin}><input type="hidden" name="email" value={e.email} /><input type="hidden" name="is_admin" value={String(!e.is_admin)} /><AdminButton variant="text" disabled={!ready}>{e.is_admin ? 'Remove admin' : 'Make admin'}</AdminButton></form>
+        </li>)}
+      </ul>}
       {removed.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="text-bo-nav font-semibold">Access removed</p>
@@ -126,13 +134,18 @@ function AccessList({ execs, me, ready, error }: { execs: Exec[]; me: string; re
             {removed.map((e) => (
               <li key={e.email} className="flex min-h-12 items-center gap-3 text-bo-body">
                 <span className="min-w-0 flex-1 break-all text-bo-ink-muted">{e.name ?? e.label ?? e.email} · {day(e.removed_at!)}</span>
-                <form action={restoreAccess}><input type="hidden" name="email" value={e.email} /><AdminButton variant="text" icon="undo" className="h-12">Give access back</AdminButton></form>
+                <form action={restoreAccess}><input type="hidden" name="email" value={e.email} /><AdminButton variant="text" icon="undo" className="h-12" disabled={!canManage || !ready}>Give access back</AdminButton></form>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <p className="text-bo-small text-bo-ink-muted">New access is added in the Supabase SQL editor (supabase/snippets/add_executive.sql).</p>
+      {canManage ? <form action={addExecutive} className="flex flex-col gap-3 rounded-bo-lg bg-bo-surface-muted p-4">
+        <p className="text-bo-nav font-semibold">Add an executive</p>
+        <div className="grid gap-3 medium:grid-cols-2"><Field label="Google account email"><input name="email" type="email" autoComplete="email" required className={fieldClass} /></Field><Field label="Name (optional)"><input name="name" maxLength={120} className={fieldClass} /></Field></div>
+        <label className="flex min-h-11 items-center gap-3 text-bo-body"><input type="checkbox" name="is_admin" className="size-5 accent-bo-brand" /> Give admin access</label>
+        <AdminButton icon="person_add" className="self-start" disabled={!ready}>Add executive</AdminButton>
+      </form> : <p className="text-bo-small text-bo-ink-muted">Only the super admin can add or remove access, or change administrator status.</p>}
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function easterSunday(year: number): Day {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export type HolidayKey = 'good-friday' | 'easter' | 'ascension' | 'pentecost' | 'independence' | 'christmas';
+export type HolidayKey = 'good-friday' | 'easter' | 'ascension' | 'pentecost' | 'independence' | 'christmas' | 'boxing-day';
 export type Holiday = { key: HolidayKey; name: string; day: Day };
 
 /**
@@ -70,5 +70,6 @@ export function holidaysIn(year: number): Holiday[] {
     { key: 'pentecost', name: 'Pentecost', day: addDays(easter, 49) },
     { key: 'independence', name: 'Independence Day', day: `${year}-10-01` },
     { key: 'christmas', name: 'Christmas', day: `${year}-12-25` },
+    { key: 'boxing-day', name: 'Boxing Day', day: `${year}-12-26` },
   ];
 }

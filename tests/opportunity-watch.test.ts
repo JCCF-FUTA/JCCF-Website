@@ -40,6 +40,8 @@ test('signal rules: open words, closed words, a future deadline, only past dates
   assert.equal(v('Welcome to our scholarship programme.', 'old').signal, 'changed');
   assert.equal(v('Welcome to our scholarship programme.', 'new').signal, 'unknown', 'same hash: no change');
   assert.equal(classifySignal({ text: 'Loading…', today: TODAY, hash: 'x' }).signal, 'unreachable');
+  const cohort = classifySignal({ text: pad('Applications open on 12 January 2027.'), today: TODAY, hash: 'next' });
+  assert.deepEqual([cohort.signal, cohort.opensOnFound], ['open', '2027-01-12']);
   assert.ok(v('Apply now').detail.length <= 160);
   assert.equal(visibleText('<nav>Apply now</nav><footer>closed</footer><main>Hello</main><script>apply now</script>'), 'Hello');
 });

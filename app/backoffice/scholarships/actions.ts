@@ -83,7 +83,7 @@ export async function bulkReject(form: FormData) {
 
 export async function expireOpportunity(form: FormData) {
   const a = await admin();
-  const { error } = await a.sb!.from('opportunities').update({ status: 'expired', updated_at: now() }).eq('id', id(form)).eq('status', 'approved');
+  const { error } = await a.sb!.from('opportunities').update({ status: 'watching_next_cohort', watch_enabled: true, updated_at: now() }).eq('id', id(form)).eq('status', 'approved');
   if (error) return fail('live', error.message);
   done('?tab=expired&saved=expired');
 }

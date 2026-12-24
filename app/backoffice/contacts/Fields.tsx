@@ -92,7 +92,11 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
       <Labelled label="Fellowship" hint="(optional)">
         <input name="fellowship" maxLength={LIMITS.fellowship} defaultValue={value?.fellowship ?? ''} autoComplete="off" className={field} />
       </Labelled>
-      <BirthdayFields day={value?.birthday_day} month={value?.birthday_month} error={errors.birthday} />
+      <Labelled label="Date of birth" hint="(optional, private)" error={errors.birthday}>
+        <input name="date_of_birth" type="date" defaultValue={value?.date_of_birth ?? ''} aria-invalid={!!errors.birthday || undefined} className={field} />
+        <input type="hidden" name="birthday_day" value={value?.birthday_day ?? ''} />
+        <input type="hidden" name="birthday_month" value={value?.birthday_month ?? ''} />
+      </Labelled>
       <Labelled label="Notes" hint="(optional, only executives see them)" className="medium:col-span-2">
         <textarea name="notes" rows={2} maxLength={LIMITS.notes} defaultValue={value?.notes ?? ''} className={field} />
       </Labelled>
@@ -104,5 +108,5 @@ export function ContactFields({ value, errors = {} }: { value?: Partial<Contact>
 export function contactFromValues(v?: Record<string, string>): Partial<Contact> | undefined {
   if (!v) return undefined;
   const n = (s?: string) => (s ? Number(s) : null);
-  return { title: v.title, greeting_name: v.greeting_name, full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month) };
+  return { title: v.title, greeting_name: v.greeting_name, full_name: v.full_name, email: v.email, phone: v.phone, fellowship: v.fellowship, notes: v.notes, birthday_day: n(v.birthday_day), birthday_month: n(v.birthday_month), date_of_birth: v.date_of_birth };
 }
