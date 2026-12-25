@@ -36,6 +36,7 @@ const HEADINGS: Record<Field, string[]> = {
   fellowship: ['fellowship', 'fellowship_name', 'fellowships'],
   session: ['session', 'year', 'academic_session', 'tenure'],
   generation: ['generation', 'gen', 'generation_number'],
+  generation_name: ['generation_name', 'gen_name', 'generationname', 'generation_name_label'],
   office: ['office', 'post', 'portfolio'],
   unit: ['unit', 'unit_name'],
   position: ['position', 'post', 'office', 'role'],
@@ -83,7 +84,7 @@ export function readRows(table: string[][], columns: (Field | null)[]): { rows: 
 /** The template for a list: its headings and one made-up example row. */
 export function template(slug: string): string[][] {
   const ex: Record<Column, string> = {
-    generation: '29', session: '2026/2027', office: 'General Secretary', unit: 'Drama', position: 'Vice-Chancellor', position_held: 'President, RCF',
+    generation: '29', generation_name: 'The Lord\'s Watchmen', session: '2026/2027', office: 'General Secretary', unit: 'Drama', position: 'Vice-Chancellor', position_held: 'President, RCF',
     title: 'Prof.', full_name: 'Ada Example', email: 'ada@example.com', phone: '+234 801 234 5678', fellowship: 'RCF', note: '',
     birthday_day: '14', birthday_month: 'Mar', photo_file: 'ada-example.jpg',
   };
@@ -197,6 +198,9 @@ export type PlanRow = {
   person?: Person;
   entry?: Entry;
   seat: string | null;
+  /** Review detail for alumni rows: matched generation/session and optional name from the file. */
+  generation?: number | null;
+  generationName?: string | null;
   /** “President, RCF, 2026/2027” */
   label: string;
   holder?: { contactId: string; memberId: string; name: string };
@@ -268,7 +272,26 @@ export function plan(ctx: Context, slug: string, rows: InRow[], facts: Facts, d:
     if (rule.usesSession) {
       const cell = (v.session ?? '').trim() || (v.generation ?? '').trim();
       if (fix.sessionId) session = ctx.sessions.find((s) => s.id === fix.sessionId) ?? null;
-      else if (cell) {
+      else if (slug === 'alumni' && v.generation?.trim()) {
+        const rawGeneration = v.generation.trim();
+        const generation = Number(rawGeneration);
+        if (!Number.isInteger(generation) || generation < 1 || generation > 99) {
+          problems.push(`The generation number is invalid: “${rawGeneration}”.`);
+        } else {
+          const matched = ctx.sessions.find((s) => s.generation_number === generation) ?? null;
+          if (!matched) {
+            problems.push(`generation ${generation} has no session row yet`);
+          } else {
+            const rawLabel = v.session?.trim();
+            if (rawLabel) {
+              const normalised = normaliseSession(rawLabel);
+              if (!normalised) problems.push(`The session label is invalid. ${SESSION_LABEL_EXPECTED}`);
+              else if (normalised.label !== matched.label) problems.push(`Session label disagrees: row has “${normalised.label}”, generation ${generation} is “${matched.label}”.`);
+            }
+            if (!problems.length) session = matched;
+          }
+        }
+      } else if (cell) {
         session = findSession(v.session?.trim() || v.generation, ctx.sessions);
         if (!session) {
           const years = normaliseSession(v.session);
@@ -325,7 +348,9 @@ export function plan(ctx: Context, slug: string, rows: InRow[], facts: Facts, d:
     };
     const where = rule.seatBy === 'fellowship' ? fellowship?.short ?? fellowship?.name : null;
     const label = [slug === 'jccf-unit-assistants' && unit ? `${unit.name} unit` : position, where, session?.label].filter(Boolean).join(', ');
-    Object.assign(base, { person, entry, label, seat: seatKey(slug, entry) });
+    const generation = slug === 'alumni' && v.generation?.trim() ? Number(v.generation.trim()) : null;
+    const generationName = slug === 'alumni' ? clean(v.generation_name, 100) : null;
+    Object.assign(base, { person, entry, label, seat: seatKey(slug, entry), generation: Number.isInteger(generation) ? generation : null, generationName });
 
     if (d.skip.includes(row)) return { ...base, status: 'skipped', reason: 'You chose to skip it' };
     if (problems.length) return { ...base, status: 'problem' };
@@ -382,7 +407,10 @@ export function plan(ctx: Context, slug: string, rows: InRow[], facts: Facts, d:
     }
   }
 
-  const blocking = out.filter((r) => ['clash', 'twice', 'unmatched', 'problem'].includes(r.status)).length;
+  const blocking = out.filter((r) =>
+    r.status === 'clash' || r.status === 'twice' || r.status === 'unmatched' ||
+    (r.status === 'problem' && !(slug === 'alumni' && r.problems.some((problem) => /session label disagrees|generation \d+ has no session row yet|generation number is invalid/i.test(problem))))
+  ).length;
   return { rows: out, newSessions: [...newSessions.values()], blocking };
 }
 

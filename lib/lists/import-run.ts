@@ -101,7 +101,9 @@ export async function runListImport(sb: SupabaseClient, ctx: ListContext, actor:
       if (!had) fresh.set(r.who.key, { ...r.person! });
       else for (const k of PERSON_KEYS) if (!has(had[k]) && has(r.person![k])) (had as Record<string, unknown>)[k] = r.person![k];
     }
-    const skipped: Skipped[] = p.rows.filter((r) => r.status === 'skipped' || r.status === 'dupe').map((r) => ({ row: r.row, name: r.name, reason: r.reason ?? 'Skipped' }));
+    const skipped: Skipped[] = p.rows
+      .filter((r) => r.status === 'skipped' || r.status === 'dupe' || (slug === 'alumni' && r.status === 'problem'))
+      .map((r) => ({ row: r.row, name: r.name, reason: r.reason ?? (r.problems.join('; ') || 'Skipped') }));
     for (const [key, person] of fresh) {
       const { data, error } = await sb.from('contacts').insert(person).select('id').single();
       if (error) {

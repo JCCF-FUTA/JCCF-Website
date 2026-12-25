@@ -6,7 +6,7 @@ import type { ListSlug } from '@/lib/contacts/fields';
 import type { Member } from './data';
 
 export type Column =
-  | 'generation' | 'session' | 'office' | 'unit' | 'position' | 'position_held' | 'title' | 'full_name'
+  | 'generation' | 'generation_name' | 'session' | 'office' | 'unit' | 'position' | 'position_held' | 'title' | 'full_name'
   | 'email' | 'phone' | 'fellowship' | 'note' | 'birthday_day' | 'birthday_month' | 'photo_file';
 
 export const TEMPLATES: Record<ListSlug, Column[]> = {
@@ -14,7 +14,7 @@ export const TEMPLATES: Record<ListSlug, Column[]> = {
   'committee-of-general-secretaries': ['full_name', 'email', 'phone', 'fellowship', 'session', 'birthday_day', 'birthday_month'],
   'household-executives': ['generation', 'session', 'office', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month', 'photo_file'],
   'jccf-unit-assistants': ['unit', 'session', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month'],
-  alumni: ['full_name', 'email', 'phone', 'position_held', 'session', 'fellowship', 'birthday_day', 'birthday_month'],
+  alumni: ['generation', 'generation_name', 'session', 'position_held', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month'],
   'school-officials': ['position', 'title', 'full_name', 'email', 'phone', 'birthday_day', 'birthday_month'],
   'fathers-of-the-land': ['title', 'full_name', 'email', 'phone', 'note', 'birthday_day', 'birthday_month'],
 };
@@ -31,6 +31,7 @@ export function exportColumns(slug: string, contact: boolean): Column[] {
 export function cell(m: Member, c: Column): string | number | null {
   switch (c) {
     case 'generation': return m.generation;
+    case 'generation_name': return m.generationName;
     case 'session': return m.session;
     case 'office': return m.office;
     case 'unit': return m.unit;

@@ -28,7 +28,7 @@ const first = (s: string) => s.split(/\s+/)[0] || s;
 const base = (name: string) => name.split(/[\\/]/).pop()!.trim().toLowerCase();
 
 const LABELS: Record<Field, string> = {
-  full_name: 'Full name', email: 'Email', phone: 'Phone', fellowship: 'Fellowship', session: 'Session', generation: 'Generation',
+  full_name: 'Full name', email: 'Email', phone: 'Phone', fellowship: 'Fellowship', session: 'Session', generation: 'Generation number', generation_name: 'Generation name',
   office: 'Office', unit: 'Unit', position: 'Position', position_held: 'Position held', title: 'Title', greeting_name: 'Name to greet them by', note: 'Note',
   birthday_day: 'Birthday day', birthday_month: 'Birthday month', birthday: 'Birthday (one column)', photo_file: 'Photo file name',
 };
@@ -95,6 +95,7 @@ const Names = ({ rows }: { rows: PlanRow[] }) => (
         <span className="text-bo-ink-muted tabular-nums">Row {r.row}</span>
         <span className="font-semibold">{r.name}</span>
         {r.label && <span className="text-bo-ink-muted">· {r.label}</span>}
+        {r.generation != null && <span className="text-bo-ink-muted">· Generation {r.generation}{r.entry?.session ? ` · ${r.entry.session}` : ''}{r.generationName ? ` · ${r.generationName}` : ''}</span>}
         {r.who.kind === 'existing' && <span className="text-bo-ink-muted">· already in contacts</span>}
       </li>
     ))}

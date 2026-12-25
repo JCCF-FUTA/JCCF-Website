@@ -25,7 +25,12 @@ const row = (n: number, values: InRow['values']): InRow => ({ row: n, values });
 before(async () => {
   db = await freshDb();
   sb = fakeSupabase(db);
-  await db.exec(`insert into sessions (generation_number, start_year, end_year, is_current) values (27, 2023, 2025, false), (28, 2025, 2026, false), (29, 2026, 2027, true)`);
+  await db.exec(`insert into sessions (generation_number, generation_name, start_year, end_year, is_current) values
+    (12, 'Joel Company', 2008, 2009, false),
+    (23, 'Heirs of Promise', 2019, 2021, false),
+    (27, null, 2023, 2025, false),
+    (28, null, 2025, 2026, false),
+    (29, 'The Lord''s Watchmen', 2026, 2027, true)`);
   ctx = await loadContext(sb);
   const r = await addEntry(sb, ctx, ACTOR, COP, { person: { full_name: 'Tolu Ade', email: 'tolu@example.com' } }, { sessionId: session(29), fellowshipId: 'fellowship-rcf' });
   assert.equal(r.ok, true);
@@ -35,6 +40,8 @@ test('headings: any case, other common names, unknown ones left for the executiv
   assert.deepEqual(matchHeadings(['Full Name', 'E-mail', 'FELLOWSHIP', 'Session', 'Birthday', 'Shoe size'], COP), ['full_name', 'email', 'fellowship', 'session', 'birthday', null]);
   assert.deepEqual(matchHeadings(['Position', 'Title', 'Name'], 'school-officials'), ['position', 'title', 'full_name']);
   assert.deepEqual(matchHeadings(['Position'], 'alumni'), ['position_held']);
+  assert.deepEqual(matchHeadings(['generation', 'generation_name', 'session', 'full_name'], 'alumni'), ['generation', 'generation_name', 'session', 'full_name']);
+  assert.deepEqual(template('alumni')[0], ['generation', 'generation_name', 'session', 'position_held', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month']);
   assert.deepEqual(template('household-executives')[0], ['generation', 'session', 'office', 'full_name', 'email', 'phone', 'fellowship', 'birthday_day', 'birthday_month', 'photo_file']);
   assert.deepEqual(template('fathers-of-the-land')[0], ['title', 'full_name', 'email', 'phone', 'note', 'birthday_day', 'birthday_month']);
   const { rows } = readRows([['Name', 'Birthday'], ['A', '14/03/1999'], ['', ''], ['B', '']], matchHeadings(['Name', 'Birthday'], COP));
@@ -129,6 +136,29 @@ test('invalid session labels explain the required consecutive full-year format',
   const p = await review(COP, [row(2, { full_name: 'Bad Session', fellowship: 'RCF', session: '2025-2026' })]);
   assert.equal(p.rows[0].status, 'problem');
   assert.match(p.rows[0].problems.join(' '), /Expected YYYY\/YYYY/);
+});
+
+test('alumni generation rows link to sessions and mismatches are skipped', async () => {
+  const rows = [
+    row(2, { full_name: 'Alumni Twelve', generation: '12', generation_name: 'Joel Company', session: '2008/2009', position_held: 'President' }),
+    row(3, { full_name: 'Alumni Twenty Three', generation: '23', generation_name: 'Heirs of Promise', session: '2019/2020/2021', position_held: 'General Secretary' }),
+    row(4, { full_name: 'Alumni Mismatch', generation: '12', session: '2009/2010', position_held: 'Treasurer' }),
+    row(5, { full_name: 'Alumni Missing', generation: '26', session: '2023/2024', position_held: 'Treasurer' }),
+  ];
+  const p = await review('alumni', rows);
+  assert.equal(p.rows[0].status, 'new');
+  assert.equal(p.rows[0].entry!.session_id, session(12));
+  assert.equal(p.rows[0].entry!.session, '2008/2009');
+  assert.equal(p.rows[1].status, 'new');
+  assert.equal(p.rows[1].entry!.session_id, session(23));
+  assert.equal(p.rows[1].entry!.session, '2019/2020/2021');
+  assert.equal(p.rows[2].status, 'problem');
+  assert.match(p.rows[2].problems.join(' '), /Session label disagrees/);
+  assert.equal(p.rows[3].status, 'problem');
+  assert.match(p.rows[3].problems.join(' '), /generation 26 has no session row yet/);
+  const r = await go('alumni', rows);
+  assert.equal(r.ok, true);
+  assert.equal(r.ok && r.skipped.length, 2);
 });
 
 test('people: matched by email, then name + phone; a name alone is a possible duplicate, skipped unless chosen', async () => {
