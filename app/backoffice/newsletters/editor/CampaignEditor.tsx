@@ -24,6 +24,9 @@ import { CardPicker, type PickerKind } from './CardPicker';
 import { extensions } from './extensions';
 import { uploadImage } from './upload';
 import { saveAutomaticTemplateDraft } from '@/app/backoffice/settings/emails/actions';
+import { PreviewPane } from './PreviewPane';
+import { SendPanel, type ContactListOption, type SavedList } from './SendPanel';
+import { AutomaticTestPanel } from '@/app/backoffice/messages/automatic/[key]/AutomaticTestPanel';
 
 const AUTOSAVE_MS = 10_000;
 
@@ -47,17 +50,30 @@ type Props = {
   initial: Draft;
   initialTested: boolean;
   canUpload: boolean;
-  /** Right-hand column (live preview), and what goes under the form (audience and sending) */
-  renderPreview?: (draft: Draft) => React.ReactNode;
-  renderSend?: (state: SendState) => React.ReactNode;
   /** Shown next to the save status (today's sending allowance) */
   headerExtra?: React.ReactNode;
   /** Fixed template editor for an automatic email. */
   automatic?: { key: string; name: string; when: string; audience: string; variables: readonly string[] };
+  lists?: SavedList[];
+  contactLists?: ContactListOption[];
+  subscribers?: number;
+  canSend?: boolean;
 };
 
 /** Writing a campaign: template, subject, the template's own fields, and the message body. */
-export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra, automatic }: Props) {
+export function CampaignEditor({
+  id: savedIdProp,
+  canSave: canSaveProp,
+  initial,
+  initialTested,
+  canUpload,
+  headerExtra,
+  automatic,
+  lists = [],
+  contactLists = [],
+  subscribers = 0,
+  canSend = false,
+}: Props) {
   const router = useRouter();
   const canSave = canSaveProp ?? !!savedIdProp;
   // A new message has no id until its first save creates the draft.
@@ -150,6 +166,20 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
   const setHero = (k: keyof Hero, v: string) => update((d) => ({ ...d, content: { ...d.content, hero: { ...d.content.hero!, [k]: v } } }));
   const setAnn = (k: keyof Announcement, v: string) => update((d) => ({ ...d, content: { ...d.content, announcement: { ...d.content.announcement!, [k]: v } } }));
   const [filling, setFilling] = useState(false);
+  const sendState: SendState = {
+    id,
+    draft,
+    dirty,
+    tested,
+    save: () => doSave(true),
+    // Who it goes to doesn't change the email, so it doesn't need a new test.
+    setAudience: (audience) => {
+      version.current++;
+      setDraft((d) => (draftRef.current = { ...d, audience }));
+      setDirty(true);
+    },
+    markTested: () => setTested(true),
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -283,25 +313,20 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
 
           {automatic && <Section title="Who gets it"><p className="text-bo-body text-bo-ink-muted">{automatic.audience}. The recipient list is set by the automatic email send path.</p></Section>}
 
-          {renderSend?.({
-            id, draft, dirty, tested, save: () => doSave(true),
-            // Who it goes to doesn't change the email, so it doesn't need a new test.
-            setAudience: (audience) => { version.current++; setDraft((d) => (draftRef.current = { ...d, audience })); setDirty(true); },
-            markTested: () => setTested(true),
-          })}
+          {automatic ? (
+            <AutomaticTestPanel templateKey={automatic.key} enabled={canSave} state={sendState} />
+          ) : (
+            <SendPanel id={id} lists={lists} contactLists={contactLists} subscribers={subscribers} canSend={canSend && canSave} s={sendState} />
+          )}
         </div>
 
-        {renderPreview && <div className="hidden min-w-0 large:sticky large:top-6 large:block">{renderPreview(draft)}</div>}
-        {renderPreview && (
-          <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex justify-end min-[48rem]:bottom-6 large:hidden">
-            <Button type="button" icon="visibility" onClick={() => setPreviewOpen(true)} className="shadow-bo-pop">Preview</Button>
-          </div>
-        )}
-        {renderPreview && (
-          <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" side="full" className="large:hidden">
-            {previewOpen && renderPreview(draft)}
-          </Drawer>
-        )}
+        <div className="hidden min-w-0 large:sticky large:top-6 large:block"><PreviewPane draft={draft} /></div>
+        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex justify-end min-[48rem]:bottom-6 large:hidden">
+          <Button type="button" icon="visibility" onClick={() => setPreviewOpen(true)} className="shadow-bo-pop">Preview</Button>
+        </div>
+        <Drawer open={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" side="full" className="large:hidden">
+          {previewOpen && <PreviewPane draft={draft} />}
+        </Drawer>
       </div>
     </div>
   );

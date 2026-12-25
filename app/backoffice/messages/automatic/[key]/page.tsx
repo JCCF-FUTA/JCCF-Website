@@ -5,9 +5,7 @@ import { EMPTY_DOC, normaliseDraft } from '@/lib/newsletter/content';
 import { integrations } from '@/lib/integrations';
 import { requireExecutive } from '@/app/backoffice/guard';
 import { CampaignEditor } from '@/app/backoffice/newsletters/editor/CampaignEditor';
-import { PreviewPane } from '@/app/backoffice/newsletters/editor/PreviewPane';
 import { createMissingAutomaticTemplate } from '@/app/backoffice/settings/emails/actions';
-import { AutomaticTestPanel } from './AutomaticTestPanel';
 import { AutomaticVersions } from './AutomaticVersions';
 import { Notice } from '@/app/backoffice/ui';
 
@@ -46,9 +44,7 @@ export default async function AutomaticEmailPage({ params, searchParams }: { par
     </section>}
     {!admin.sb && <Notice tone="warn" title="Preview only">Supabase is not connected, so changes cannot be saved or sent.</Notice>}
     <CampaignEditor id={key} canSave={!!admin.sb && !!data && !readError} initial={draft} initialTested={false} canUpload={integrations.cloudinaryUpload}
-      automatic={{ key, name: fallback.name, when: detail.when, audience: detail.audience, variables: EMAIL_TEMPLATE_VARIABLES[key] }}
-      renderPreview={(value) => <PreviewPane draft={value} />}
-      renderSend={(state) => <AutomaticTestPanel templateKey={key} state={state} enabled={!!admin.sb && !!data && !readError} />} />
+      automatic={{ key, name: fallback.name, when: detail.when, audience: detail.audience, variables: EMAIL_TEMPLATE_VARIABLES[key] }} />
     <AutomaticVersions templateKey={key} rows={(versions ?? []) as { version: number; created_at: string; updated_by: string | null }[]} />
   </div>;
 }
