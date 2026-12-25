@@ -12,6 +12,7 @@ import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui'
 import { isStale, STALE_HOURS, type RunRow } from '@/lib/automations/runs';
 import { editMessage, planNow, saveSwitches, saveTexts, sendTestNow, skipMessage, unskipMessage } from './actions';
 import { AutoNav } from './AutoNav';
+import { AutomaticTemplateList } from './AutomaticTemplateList';
 
 type Msg = { id: number; kind: Kind; ref: string; offset_days: number; due_date: string; send_at: string; status: string; title: string | null; subject_override: string | null; body_override: string | null; audience_size: number | null; sent_count: number; dropped_count: number; test: boolean; error: string | null };
 type SettingsRow = Record<string, boolean | string | null>;
@@ -39,7 +40,7 @@ const day10 = (v: string) => String(v).slice(0, 10);
 
 /** Automatic emails: switches, what's coming, what happened, and the day's sending room. */
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; tested?: string; day?: string; planned?: string; added?: string }> }) {
-  const { sb, preview } = await requireExecutive();
+  const { sb, preview, isAdmin } = await requireExecutive();
   const sp = await searchParams;
   const today = lagosDayOf();
   const in30 = addDays(today, 30);
@@ -55,6 +56,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     sb.from('campaigns').select('id, content').eq('template', 'automatic').gte('created_at', new Date(Date.now() - 31 * 86_400_000).toISOString()).limit(500),
     sb.from('dispatcher_runs').select('id, kind, started_at, finished_at, planned_count, sent_count, dropped_count, error, details').order('started_at', { ascending: false }).limit(20),
   ]) : [null, null, null, null, null, null, null];
+  const templateRes = sb ? await sb.from('email_templates').select('key,active,updated_at,updated_by').order('name') : null;
   const runs = (runsRes?.data ?? []) as RunRow[];
   const lastDaily = runs.find((r) => r.kind === 'daily') ?? null;
   const lastRun = runs[0] ?? null;
@@ -108,6 +110,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       {sp.tested !== undefined && <Notice title={sp.tested === '0' ? 'Nothing to test' : 'Test sent'}>{sp.tested === '0' ? 'Nothing is planned in the next 30 days.' : `${sp.tested} test email${sp.tested === '1' ? '' : 's'} sent to you, as they would go on ${longDay(sp.day ?? today)}. Nothing was recorded and nobody else got them.`}</Notice>}
       {on('test_mode') && <Notice tone="warn" title="Test mode is on">Every automatic email goes only to the executives, marked [TEST], with a line saying how many people would have got it. Turn it off below when you’re happy with them.</Notice>}
       {on('paused_all') && <Notice tone="warn" title="Paused">No automatic emails are going out. Newsletters and “Send later” messages still go.</Notice>}
+
+      <AutomaticTemplateList rows={(templateRes?.data ?? []) as { key: string; active: boolean; updated_at: string | null; updated_by: string | null }[]} canPause={!!sb && isAdmin} />
 
       <Panel title="Switches">
         <form action={saveSwitches} className="flex flex-col gap-5">

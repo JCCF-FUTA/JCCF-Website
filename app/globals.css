@@ -259,3 +259,10 @@ button.snow-capped { --snow-cap-height: 5px; }
 @media print { .season-flakes,.snow-capped::before,.season-greeting,.season-toggle { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .season-flakes,.season-greeting i { animation: none !important; } .snow-capped::before { opacity: 1; transform: none; transition: none; } }
 @media (max-width: 47.999rem) { .season-toggle-bo { position: fixed; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom)); } }
+.snow-easter-canvas { position: fixed; inset: 0; z-index: 14; width: 100%; height: 100%; pointer-events: none; }
+.snow-easter-toggle { position: fixed; z-index: 70; right: 1rem; bottom: calc(1.25rem + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 999px; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font: 700 19px/1 var(--font-jakarta); box-shadow: 0 2px 8px rgb(0 0 0 / .16); }
+.snow-easter-note { position: fixed; z-index: 70; right: 4.5rem; bottom: calc(1.6rem + env(safe-area-inset-bottom)); padding: 8px 12px; border-radius: 999px; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font: 600 12px/1.3 var(--font-jakarta); box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
+@keyframes snow-note { 0% { opacity: 0; transform: translateY(4px); } 12%,80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-3px); } }
+.snow-easter-note { animation: snow-note 3s ease both; }
+.snow-easter-toggle.reduced { width: auto; height: 44px; padding: 0 14px; font-size: 12px; }
+@media print { .snow-easter-canvas,.snow-easter-toggle,.snow-easter-note { display: none !important; } }

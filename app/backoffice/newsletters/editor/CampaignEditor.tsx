@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { NodeSelection } from '@tiptap/pm/state';
 import { Placeholder } from '@tiptap/extensions';
@@ -22,6 +23,7 @@ import { BlockDialog, field, type DialogKind, type DialogValues } from './BlockD
 import { CardPicker, type PickerKind } from './CardPicker';
 import { extensions } from './extensions';
 import { uploadImage } from './upload';
+import { saveAutomaticTemplateDraft } from '@/app/backoffice/settings/emails/actions';
 
 const AUTOSAVE_MS = 10_000;
 
@@ -50,10 +52,13 @@ type Props = {
   renderSend?: (state: SendState) => React.ReactNode;
   /** Shown next to the save status (today's sending allowance) */
   headerExtra?: React.ReactNode;
+  /** Fixed template editor for an automatic email. */
+  automatic?: { key: string; name: string; when: string; audience: string; variables: readonly string[] };
 };
 
 /** Writing a campaign: template, subject, the template's own fields, and the message body. */
-export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra }: Props) {
+export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial, initialTested, canUpload, renderPreview, renderSend, headerExtra, automatic }: Props) {
+  const router = useRouter();
   const canSave = canSaveProp ?? !!savedIdProp;
   // A new message has no id until its first save creates the draft.
   const [id, setId] = useState<string | null>(savedIdProp);
@@ -82,6 +87,15 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
     if (!canSave) return false;
     const v = version.current;
     const body = JSON.parse(JSON.stringify(draftRef.current)) as Draft;
+    if (automatic) {
+      setSave({ state: 'saving' });
+      const res = await saveAutomaticTemplateDraft(automatic.key, body, manual);
+      if (!res.ok) { setSave({ state: 'error', error: res.error }); return false; }
+      if (version.current === v) setDirty(false);
+      setSave({ state: 'saved', at: res.savedAt });
+      if (manual) router.refresh();
+      return automatic.key;
+    }
     if (!id) {
       // The first save creates the draft (once, even if autosave and the button race).
       if (creating.current) return false;
@@ -103,7 +117,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
     if (version.current === v) { setDirty(false); setTested(res.tested); }
     setSave({ state: 'saved', at: res.savedAt });
     return id;
-  }, [id, canSave]);
+  }, [id, canSave, automatic, router]);
 
   // Autosave every 10 seconds while there are unsaved changes. A new message waits for a subject or message.
   const worthSaving = !!id || hasWords(draft);
@@ -141,11 +155,12 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 medium:flex-row medium:items-end medium:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-bo-title-lg font-semibold break-words">{draft.subject.trim() || 'Untitled message'}</h1>
+          <h1 className="text-bo-title-lg font-semibold break-words">{automatic?.name ?? (draft.subject.trim() || 'Untitled message')}</h1>
+          {automatic && <><p className="text-bo-small text-bo-ink-muted"><code>{automatic.key}</code> · {automatic.when}</p><a href="/backoffice/automations" className="text-bo-small font-semibold text-bo-brand-strong underline">Back to Automatic &amp; sending</a></>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {headerExtra}
-          <CopyWhatsApp draft={draft} />
+          {!automatic && <CopyWhatsApp draft={draft} />}
           <SaveStatus canSave={canSave} saved={!!id} dirty={dirty} save={save} />
           {canSave && (
             <button type="button" onClick={() => doSave(true)} disabled={(!dirty && !!id) || save.state === 'saving'}
@@ -153,7 +168,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
               <Icon name="drafts" size={20} /> Save draft
             </button>
           )}
-          {id && (
+          {id && !automatic && (
             <RowMenu label="More for this draft">
               <form action={deleteDraft.bind(null, id)}>
                 <ConfirmButton question="Delete this draft? You can restore it from Recently deleted for 30 days." icon="delete" variant="danger-text">Delete draft</ConfirmButton>
@@ -165,7 +180,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
 
       <div className="grid gap-6 large:grid-cols-2 large:items-start">
         <div className="flex min-w-0 flex-col gap-6">
-          <Section title="Template">
+          {!automatic && <Section title="Template">
             <div role="radiogroup" aria-label="Template" className="grid gap-2 medium:grid-cols-3">
               {(Object.keys(TEMPLATES) as Template[]).map((k) => (
                 <button key={k} type="button" role="radio" aria-checked={t === k} onClick={() => update((d) => ({ ...d, template: k }))}
@@ -176,7 +191,7 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
                 </button>
               ))}
             </div>
-          </Section>
+          </Section>}
 
           <Section title="Subject and preview text">
             <Counted label="Subject" hint="[First name] works here too." value={draft.subject} warnAt={SUBJECT_WARN} warn="Long subjects get cut off on phones."
@@ -219,10 +234,16 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
                   }} />
               )}
               <div className="grid gap-4 medium:grid-cols-2">
-                <TextField label="Day" value={draft.content.announcement!.weekday} onChange={(v) => setAnn('weekday', v)} max={20} placeholder="Sunday" />
-                <TextField label="Date" value={draft.content.announcement!.date} onChange={(v) => setAnn('date', v)} max={12} placeholder="17 Jan" hint="Short, so it fits big: “17 Jan”." />
+                <TextField label="Headline, first line" value={draft.content.announcement!.title} onChange={(v) => setAnn('title', v)} max={60} placeholder="Combined Sunday Service" />
+                <TextField label="Headline, second line in red" value={draft.content.announcement!.highlight ?? ''} onChange={(v) => setAnn('highlight', v)} max={40} placeholder="One Household" />
               </div>
-              <TextField label="Programme" value={draft.content.announcement!.title} onChange={(v) => setAnn('title', v)} max={60} placeholder="Combined Sunday Service" />
+              <TextField label="Grey subtitle" value={draft.content.announcement!.subline ?? ''} onChange={(v) => setAnn('subline', v)} max={160} />
+              <HeroImage hero={{ headline: '', highlight: '', subline: '', imageUrl: draft.content.announcement!.imageUrl ?? '', imageAlt: draft.content.announcement!.imageAlt ?? '' }} canUpload={canUpload}
+                onChange={(src, alt) => { setAnn('imageUrl', src); setAnn('imageAlt', alt); }} />
+              <div className="grid gap-4 medium:grid-cols-2">
+                <TextField label="Day" value={draft.content.announcement!.weekday} onChange={(v) => setAnn('weekday', v)} max={20} placeholder="Sunday" />
+                <TextField label="Date" value={draft.content.announcement!.date} onChange={(v) => setAnn('date', v)} max={30} placeholder="17 January" />
+              </div>
               <div className="grid gap-4 medium:grid-cols-3">
                 <TextField label="Time" value={draft.content.announcement!.time} onChange={(v) => setAnn('time', v)} max={30} placeholder="4:00 PM" />
                 <TextField label="Venue" value={draft.content.announcement!.venue} onChange={(v) => setAnn('venue', v)} max={60} />
@@ -237,17 +258,12 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
 
           <Section title={t === 'announcement' ? 'A few words about it' : 'Message'} intro={`${t === 'letter' ? 'A letter is text only: no photos or cards, so it reads like a real letter. ' : t === 'announcement' ? 'One short paragraph works best. ' : ''}Type [First name] or [Full name] (or use “Name”) to greet each person by name.`}>
             <div className="nl-editor overflow-hidden rounded-bo-md border border-bo-line-strong">
-              {editor && <Toolbar editor={editor} template={t} canUpload={canUpload} />}
+              {editor && <Toolbar editor={editor} template={t} canUpload={canUpload} variableTokens={automatic?.variables} />}
               <EditorContent editor={editor} />
             </div>
           </Section>
 
-          <Section title="Attached files" intro="Optional. A memo, form or programme booklet people can download.">
-            <AttachFiles files={draft.content.files ?? []} onChange={(files) => update((d) => ({ ...d, content: { ...d.content, files } }))} />
-          </Section>
-
-          {t !== 'announcement' && (
-            <Section title="Signed by">
+          <Section title="Signed by">
               <div className={cn('grid gap-4', t === 'letter' && 'medium:grid-cols-2')}>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-bo-nav font-semibold">Office</span>
@@ -259,8 +275,13 @@ export function CampaignEditor({ id: savedIdProp, canSave: canSaveProp, initial,
                   <TextField label="Name" value={draft.content.signerName ?? ''} onChange={(v) => update((d) => ({ ...d, content: { ...d.content, signerName: v } }))} max={80} hint="The person signing, e.g. the President’s full name." />
                 )}
               </div>
-            </Section>
-          )}
+          </Section>
+
+          <Section title="Attached files" intro="Optional. A memo, form or programme booklet people can download.">
+            <AttachFiles files={draft.content.files ?? []} onChange={(files) => update((d) => ({ ...d, content: { ...d.content, files } }))} />
+          </Section>
+
+          {automatic && <Section title="Who gets it"><p className="text-bo-body text-bo-ink-muted">{automatic.audience}. The recipient list is set by the automatic email send path.</p></Section>}
 
           {renderSend?.({
             id, draft, dirty, tested, save: () => doSave(true),
@@ -373,7 +394,7 @@ type Dialog = { kind: DialogKind; initial: DialogValues; editing: boolean } | nu
 const BLOCK_KIND: Record<string, DialogKind> = { emailButton: 'button', scripture: 'scripture', image: 'image' };
 const CARD_KIND: Record<string, PickerKind> = { programmeCard: 'programme', sermonCard: 'sermon' };
 
-export function Toolbar({ editor, template, canUpload, showNameMenu = true }: { editor: Editor; template: Template; canUpload: boolean; showNameMenu?: boolean }) {
+export function Toolbar({ editor, template, canUpload, showNameMenu = true, variableTokens }: { editor: Editor; template: Template; canUpload: boolean; showNameMenu?: boolean; variableTokens?: readonly string[] }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [picker, setPicker] = useState<{ kind: PickerKind; editing: boolean } | null>(null);
   const s = useEditorState({
@@ -450,6 +471,8 @@ export function Toolbar({ editor, template, canUpload, showNameMenu = true }: { 
       <Tool icon="format_underlined" label="Underline" active={s.underline} onClick={() => c().toggleUnderline().run()} />
       <Tool icon="link" label={s.link ? 'Edit link' : 'Link'} active={s.link} onClick={openLink} />
       {showNameMenu && <NameMenu onInsert={(token) => c().insertContent(token).run()} />}
+      {variableTokens?.map((token) => <button key={token} type="button" title={`Insert {{${token}}}`} onClick={() => c().insertContent(`{{${token}}}`).run()}
+        className="state-layer inline-flex min-h-11 items-center rounded-bo-sm px-2 font-mono text-bo-caption font-semibold text-bo-ink">{'{{'}{token}{'}}'}</button>)}
       <Sep />
       <Tool icon="format_list_bulleted" label="Bulleted list" active={s.bullet} onClick={() => c().toggleBulletList().run()} />
       <Tool icon="format_list_numbered" label="Numbered list" active={s.ordered} onClick={() => c().toggleOrderedList().run()} />

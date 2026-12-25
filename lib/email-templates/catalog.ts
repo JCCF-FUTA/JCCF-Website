@@ -21,3 +21,19 @@ export const EMAIL_TEMPLATES: { key: EmailTemplateKey; name: string; subject: st
 ];
 
 export const templateDefaults = (key: string) => EMAIL_TEMPLATES.find((t) => t.key === key);
+
+export const EMAIL_TEMPLATE_DETAILS = {
+  opportunities_digest: { when: 'Daily at 07:00 Lagos time when opportunities need review', audience: 'Executives of the current generation' },
+  exec_alert_prayer: { when: 'When a prayer request is submitted', audience: 'Executives of the current generation' },
+  exec_alert_counselling: { when: 'When a counselling request is submitted', audience: 'Executives of the current generation' },
+  exec_alert_report: { when: 'When a report is submitted', audience: 'Executives of the current generation' },
+  subscriber_confirm: { when: 'Immediately after newsletter sign-up', audience: 'The person who signed up' },
+  contact_reply: { when: 'After a contact form is submitted', audience: 'The person who sent the contact form' },
+  testimony_received: { when: 'When a testimony is submitted', audience: 'Executives of the current generation' },
+  testimony_approved: { when: 'When an executive approves a testimony', audience: 'The person who submitted the testimony' },
+  holiday_christmas: { when: 'Every 25 December at 08:00 Lagos time', audience: 'Subscribers, executives, holiday contact lists, advisers and patrons' },
+  holiday_boxingday: { when: 'Every 26 December at 08:00 Lagos time', audience: 'Active newsletter subscribers' },
+  holiday_newyear: { when: 'Every 1 January at 08:00 Lagos time', audience: 'Subscribers, executives, holiday contact lists, advisers and patrons' },
+  birthday_greeting: { when: 'On the person’s birthday at 07:00 Lagos time', audience: 'The person whose birthday it is' },
+  home_birthday_banner: { when: 'On the person’s birthday, shown on the home page', audience: 'Visitors to the public home page' },
+} as const satisfies Record<EmailTemplateKey, { when: string; audience: string }>;

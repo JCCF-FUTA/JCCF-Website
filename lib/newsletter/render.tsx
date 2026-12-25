@@ -383,33 +383,59 @@ function Letter({ d, date }: { d: Draft; date: Date }) {
   );
 }
 
-function AnnouncementEmail({ d }: { d: Draft }) {
+function AnnouncementEmail({ d, date, socials }: { d: Draft; date: Date; socials: Socials }) {
   const a = d.content.announcement!;
   const button = safeUrl(a.buttonUrl);
+  const heroImg = safeUrl(a.imageUrl, { image: true });
+  const links = [
+    { href: SITE.url, label: 'jccffuta.org' },
+    socials.youtube && { href: socials.youtube, label: 'YouTube' },
+    socials.instagram && { href: socials.instagram, label: 'Instagram' },
+    socials.whatsapp && { href: socials.whatsapp, label: 'WhatsApp' },
+  ].filter(Boolean) as { href: string; label: string }[];
   const rows = [['Time', a.time], ['Venue', a.venue], ['Live', a.live]].filter(([, v]) => v?.trim());
   return (
-    <Shell preheader={d.preheader} bg={C.dark}>
-      <tr><td style={{ padding: '24px 28px 0' }}><Wordmark size={20} color={C.white} /></td></tr>
-      <tr><td style={{ padding: '36px 28px 0' }}>
-        {a.weekday && <div style={{ fontFamily: TEXT, fontSize: 13, lineHeight: '18px', letterSpacing: '1.5px', color: C.grey, textTransform: 'uppercase', fontWeight: 700 }}>{clean(a.weekday)}</div>}
-        {a.date && <div style={{ fontFamily: DISPLAY, fontSize: 88, lineHeight: '86px', color: C.redOnDark, textTransform: 'uppercase', paddingTop: 4 }}>{clean(a.date)}</div>}
-        {a.title && <div style={{ fontFamily: DISPLAY, fontSize: 36, lineHeight: '40px', color: C.white, textTransform: 'uppercase', paddingTop: 14 }}>{clean(a.title)}</div>}
+    <Shell preheader={d.preheader} bg={C.white}>
+      <tr><td style={{ background: C.dark, padding: '22px 28px' }}>
+        <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0}><tbody><tr>
+          <td><Wordmark size={22} color={C.white} /></td>
+          <td align="right" style={{ fontFamily: TEXT, fontSize: 12, lineHeight: '16px', color: C.grey }}>Announcement · {dateLong(date)}</td>
+        </tr></tbody></table>
       </td></tr>
-      {rows.length > 0 && (
-        <tr><td style={{ padding: '20px 28px 0' }}>
-          <table role="presentation" cellPadding={0} cellSpacing={0} border={0} style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.white }}>
-            <tbody>{rows.map(([k, v]) => (
-              <tr key={k}><td style={{ padding: '4px 14px 4px 0', color: C.grey, width: 64 }}>{k}</td><td style={{ padding: '4px 0' }}>{clean(v)}</td></tr>
-            ))}</tbody>
+      <tr><td style={{ background: C.dark, padding: '8px 28px 32px' }}>
+        <div style={{ fontFamily: DISPLAY, fontSize: 40, lineHeight: '42px', color: C.white, textTransform: 'uppercase' }}>
+          {say(a.title)}{a.highlight?.trim() && <><br /><span style={{ color: C.redOnDark }}>{say(a.highlight)}</span></>}
+        </div>
+        {a.subline?.trim() && <div style={{ fontFamily: TEXT, fontSize: 16, lineHeight: '24px', color: C.lightGrey, paddingTop: 14 }}>{say(a.subline)}</div>}
+      </td></tr>
+      {heroImg && <tr><td style={{ padding: 0 }}><img src={heroImg} width={600} alt={clean(a.imageAlt ?? '')} style={{ display: 'block', width: '100%', height: 'auto', border: 0 }} /></td></tr>}
+      {(a.date || a.weekday || rows.length > 0) && (
+        <tr><td style={{ padding: '24px 28px 4px' }}>
+          <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} style={{ fontFamily: TEXT, fontSize: 15, lineHeight: '23px', color: C.ink, background: C.page, borderRadius: 16 }}>
+            <tbody><tr><td style={{ padding: '14px 18px', borderBottom: `1px solid ${C.line}` }}>
+              {a.weekday && <span style={{ display: 'block', color: C.muted, fontSize: 12, lineHeight: '17px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px' }}>{clean(a.weekday)}</span>}
+              <strong style={{ display: 'block', fontFamily: DISPLAY, fontSize: 32, lineHeight: '36px', color: C.ink, textTransform: 'uppercase' }}>{clean(a.date)}</strong>
+            </td></tr>
+            {rows.map(([k, v]) => <tr key={k}><td style={{ padding: '7px 18px', borderBottom: `1px solid ${C.line}` }}><strong style={{ color: C.muted }}>{k}: </strong>{clean(v)}</td></tr>)}
+            </tbody>
           </table>
         </td></tr>
       )}
-      <tr><td style={{ height: 18, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
-      <Blocks doc={d.content.doc} tone="dark" />
-      <Files files={d.content.files} tone="dark" />
-      {button && a.buttonLabel?.trim() && <tr><td style={{ padding: '12px 28px 40px' }}><PillButton label={a.buttonLabel} href={button} tone="dark" /></td></tr>}
-      <tr><td style={{ padding: '22px 28px 26px', borderTop: `1px solid ${C.darkRule}`, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.footGrey }}>
-        <a href={SITE.url} style={{ color: C.white, textDecoration: 'underline' }}>jccffuta.org</a> · {REASON_PARAM} <Unsubscribe color={C.unsubOnDark} />
+      <tr><td style={{ height: 24, fontSize: 0, lineHeight: 0 }}>&nbsp;</td></tr>
+      <Blocks doc={d.content.doc} tone="light" />
+      <Files files={d.content.files} tone="light" />
+      {button && a.buttonLabel?.trim() && <tr><td style={{ padding: '4px 28px 28px' }}><PillButton label={a.buttonLabel} href={button} tone="light" /></td></tr>}
+      <tr><td style={{ padding: '8px 28px 32px', fontFamily: TEXT, fontSize: 15, lineHeight: '23px', color: C.ink }}>
+        <div style={{ borderTop: `1px solid ${C.rule}`, paddingTop: 24 }}>
+          In His service,<br /><strong>{d.signatureOffice === 'Household President' || d.signatureOffice === 'General Secretary' || d.signatureOffice === 'PRO' ? `The ${d.signatureOffice}` : 'The Household Executive'}</strong><br />
+          <span style={{ color: C.muted }}>Joint Christian Campus Fellowship, FUTA</span>
+        </div>
+      </td></tr>
+      <tr><td style={{ background: C.dark, padding: 28, fontFamily: TEXT, fontSize: 13, lineHeight: '20px', color: C.grey }}>
+        <Wordmark size={18} color={C.white} />
+        <div style={{ paddingTop: 8 }}>{SITE.fullName}, {SITE.institution}</div>
+        <div style={{ paddingTop: 12 }}>{links.map((l, i) => <span key={l.label}>{i > 0 && <>&nbsp;·&nbsp;</>}<a href={l.href} style={{ color: C.white, textDecoration: 'underline' }}>{l.label}</a></span>)}</div>
+        <div style={{ paddingTop: 16, color: C.footGrey }}>{REASON_PARAM} <Unsubscribe color={C.unsubOnDark} /></div>
       </td></tr>
     </Shell>
   );
@@ -437,7 +463,7 @@ export type Rendered = { html: string; text: string };
 /** The email as Brevo receives it: {{params.…}} placeholders left in for Brevo to fill per person. */
 export async function renderCampaign(d: Draft, { date = new Date(), socials = {} }: { date?: Date; socials?: Socials } = {}): Promise<Rendered> {
   const el = d.template === 'letter' ? <Letter d={d} date={date} />
-    : d.template === 'announcement' ? <AnnouncementEmail d={d} />
+    : d.template === 'announcement' ? <AnnouncementEmail d={d} date={date} socials={socials} />
     : <Newsletter d={d} date={date} socials={socials} />;
   const [raw, text] = await Promise.all([render(el), render(el, { plainText: true, htmlToTextOptions: TEXT_OPTIONS })]);
   // React adds <link rel="preload"> for every image: meaningless in an email, so it's dropped.

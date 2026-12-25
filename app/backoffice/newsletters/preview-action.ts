@@ -3,6 +3,7 @@
 import { getSiteSettings } from '@/lib/data';
 import { normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Draft } from '@/lib/newsletter/content';
 import { fillParams, PREVIEW_PARAMS, renderCampaign } from '@/lib/newsletter/render';
+import { SITE } from '@/lib/site';
 import { getAdmin } from '../guard';
 
 export type PreviewResult = { ok: true; html: string; text: string } | { ok: false; error: string };
@@ -15,7 +16,11 @@ export async function previewDraft(input: Draft): Promise<PreviewResult> {
   const admin = await getAdmin();
   if (!admin) return { ok: false, error: 'Signed out. Sign in again to see the preview.' };
   try {
-    const d = normaliseDraft({ ...input, signature_office: input.signatureOffice });
+    const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date());
+    const samples: Record<string, string> = { first_name: 'Ada', sender_name: 'Ada', programme: 'Household Night', year, date_without_year: '25 December', count_changed: '2', list_items: 'Example opportunity · deadline 30 January', review_link: `${SITE.url}/backoffice/scholarships`, unsubscribe_link: `${SITE.url}/unsubscribe`, programme_link: `${SITE.url}/programmes` };
+    const raw = JSON.stringify(input).replace(/{{\s*([a-z][a-z0-9_]*)\s*}}/g, (token, name: string) => name in samples ? JSON.stringify(samples[name]).slice(1, -1) : token);
+    const sampleDraft = JSON.parse(raw) as Draft;
+    const d = normaliseDraft({ ...sampleDraft, signature_office: sampleDraft.signatureOffice });
     const { socials } = await getSiteSettings();
     const { html, text } = await renderCampaign(d, { socials });
     const a = d.audience;

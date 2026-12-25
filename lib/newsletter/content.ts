@@ -18,14 +18,14 @@ export type Mark = { type: string; attrs?: Record<string, unknown> };
 export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: Mark[]; text?: string };
 
 export type Hero = { headline: string; highlight: string; subline: string; imageUrl: string; imageAlt: string };
-export type Announcement = { weekday: string; date: string; title: string; time: string; venue: string; live: string; buttonLabel: string; buttonUrl: string };
+export type Announcement = { weekday: string; date: string; title: string; highlight?: string; subline?: string; imageUrl?: string; imageAlt?: string; time: string; venue: string; live: string; buttonLabel: string; buttonUrl: string };
 
 /** Programme block: copied from Sanity when inserted (date block, title, "date · time · venue", link). */
 export type ProgrammeCard = { slug: string; title: string; day: string; month: string; line: string; url: string };
 /** Sermon block: thumbnail from YouTube, title, preacher, length, "Listen to audio" when there is audio. */
 export type SermonCard = { title: string; preacher: string; duration: string; youtubeId: string; url: string; audioUrl: string };
 /** What "Fill from a programme" puts into an announcement. */
-export type AnnouncementFill = Omit<Announcement, 'live'> & { url: string };
+export type AnnouncementFill = Omit<Announcement, 'live' | 'highlight' | 'subline' | 'imageUrl' | 'imageAlt'> & { url: string };
 
 /** YouTube's own thumbnail (the editor preview). Emails use a cropped JPG through Cloudinary when it's set up. */
 export const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
@@ -108,7 +108,7 @@ export const MAX_ONE_OFF = 50;
 export const EMPTY_DOC: DocNode = { type: 'doc', content: [{ type: 'paragraph' }] };
 export const EMPTY_HERO: Hero = { headline: '', highlight: '', subline: '', imageUrl: '', imageAlt: '' };
 export const EMPTY_ANNOUNCEMENT: Announcement = {
-  weekday: '', date: '', title: '', time: '', venue: '', live: 'youtube.com/@jccf_futa', buttonLabel: 'Add to my calendar', buttonUrl: 'https://jccffuta.org/programmes',
+  weekday: '', date: '', title: '', highlight: '', subline: '', imageUrl: '', imageAlt: '', time: '', venue: '', live: 'youtube.com/@jccf_futa', buttonLabel: 'Add to my calendar', buttonUrl: 'https://jccffuta.org/programmes',
 };
 export const DEFAULT_AUDIENCE: Audience = { subscribers: true, presidents: false, contactLists: [], lists: [], emails: [] };
 

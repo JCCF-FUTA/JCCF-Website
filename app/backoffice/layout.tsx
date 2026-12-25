@@ -12,6 +12,7 @@ import { inboxLabel } from './sections';
 import { getAdmin } from './guard';
 import { unreadCount } from './messages/data';
 import { loadHome } from './home-data';
+import { SnowEasterEgg } from '@/components/SnowEasterEgg';
 import './backoffice.css';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false, follow: false } };
@@ -64,6 +65,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
 
   return (
     <Root className="min-h-svh bg-bo-bg">
+      <SnowEasterEgg backoffice />
       <div className="flex min-h-svh bg-bo-surface">
         <SideNav badges={{ inbox }} isAdmin={admin.isAdmin} />
         <div className="flex min-w-0 flex-1 flex-col bg-bo-bg">
