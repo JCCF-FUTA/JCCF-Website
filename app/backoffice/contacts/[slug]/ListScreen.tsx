@@ -140,7 +140,7 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
         {active === 'generations' && <GenerationsView />}
         {active === 'offices' && <OfficeView />}
         {active === 'grid' && <GridView />}
-        {active === 'everyone' && <MembersTable groupBy={o.slug === 'alumni' ? 'position' : o.slug === 'school-officials' ? 'status' : null} />}
+        {active === 'everyone' && <MembersTable groupBy={o.slug === 'school-officials' ? 'status' : null} />}
 
         {n > 0 && (
           <div role="region" aria-label="Selected people"

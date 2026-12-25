@@ -31,14 +31,20 @@ function AddDetail({ label, onClick }: { label: string; onClick: () => void }) {
 function columns(o: ScreenOptions, edit: (m: Member) => void): Col[] {
   const s = o.slug;
   const c: Col[] = [];
+  if (s === 'alumni') {
+    c.push({ key: 'generation', label: 'Generation', show: (m) => m.generation ?? dash, sort: (a, b) => (a.generation ?? 100) - (b.generation ?? 100), wrap: false });
+    c.push({ key: 'generationName', label: 'Generation name', show: (m) => m.generationName ?? dash, sort: (a, b) => by(a.generationName, b.generationName) });
+  }
   if (s === 'household-executives') c.push({ key: 'office', label: 'Office', show: (m) => m.office ?? m.position ?? dash, sort: (a, b) => a.officeOrder - b.officeOrder });
   if (s === 'jccf-unit-assistants') c.push({ key: 'unit', label: 'Unit', show: (m) => m.unit ?? dash, sort: (a, b) => a.unitOrder - b.unitOrder });
   if (o.rule.usesPosition) c.push({ key: 'position', label: s === 'alumni' ? 'Position held' : 'Position', show: (m) => m.position ?? dash, sort: (a, b) => by(a.position, b.position) });
   if (o.rule.usesFellowship) c.push({ key: 'fellowship', label: 'Fellowship', show: (m) => m.fellowship ?? dash, sort: (a, b) => by(a.fellowship, b.fellowship) });
   if (o.rule.usesSession) c.push({ key: 'session', label: 'Session', show: (m) => m.session ?? <span className="text-bo-ink-muted">No session</span>, sort: newest, wrap: false });
-  c.push({ key: 'email', label: 'Email', show: (m) => m.email ?? <AddDetail label="Add email" onClick={() => edit(m)} />, sort: (a, b) => by(a.email, b.email), wrap: false });
-  c.push({ key: 'phone', label: 'Phone', show: (m) => m.phone ?? <AddDetail label="Add phone" onClick={() => edit(m)} />, sort: (a, b) => by(a.phone, b.phone), wrap: false });
-  c.push({ key: 'birthday', label: 'Birthday', show: (m) => m.birthday || dash, sort: (a, b) => birthdayKey(a.birthdayDay, a.birthdayMonth) - birthdayKey(b.birthdayDay, b.birthdayMonth), wrap: false });
+  if (s !== 'alumni') {
+    c.push({ key: 'email', label: 'Email', show: (m) => m.email ?? <AddDetail label="Add email" onClick={() => edit(m)} />, sort: (a, b) => by(a.email, b.email), wrap: false });
+    c.push({ key: 'phone', label: 'Phone', show: (m) => m.phone ?? <AddDetail label="Add phone" onClick={() => edit(m)} />, sort: (a, b) => by(a.phone, b.phone), wrap: false });
+    c.push({ key: 'birthday', label: 'Birthday', show: (m) => m.birthday || dash, sort: (a, b) => birthdayKey(a.birthdayDay, a.birthdayMonth) - birthdayKey(b.birthdayDay, b.birthdayMonth), wrap: false });
+  }
   c.push({ key: 'status', label: 'Status', show: (m) => <Status m={m} />, sort: (a, b) => Number(b.isCurrent) - Number(a.isCurrent) });
   return c;
 }
@@ -69,10 +75,12 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
   const [fellowship, setFellowship] = useState('');
   const [seat, setSeat] = useState('');
   const [position, setPosition] = useState('');
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: groupBy ? 'session' : 'name', dir: 1 });
+  const [generations, setGenerations] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>(() => o.slug === 'alumni' ? { key: 'generation', dir: -1 } : { key: groupBy ? 'session' : 'name', dir: 1 });
   const [page, setPage] = useState(0);
 
   const positions = useMemo(() => [...new Set(members.map((m) => m.position).filter(Boolean) as string[])].sort(by), [members]);
+  const generationOptions = useMemo(() => [...new Set(members.map((m) => m.generation).filter((g): g is number => g != null))].sort((a, b) => b - a), [members]);
   const fellowships = useMemo(() => [...new Set(members.map((m) => m.fellowship).filter(Boolean) as string[])].sort(by), [members]);
   const seats = o.slug === 'household-executives' ? o.offices : o.slug === 'jccf-unit-assistants' ? o.units : [];
   const seatOf = (m: Member) => (o.slug === 'household-executives' ? m.officeId : m.unitId);
@@ -85,21 +93,26 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
       && (!fellowship || (fellowship === NONE ? !m.fellowship : m.fellowship === fellowship))
       && (!seat || seatOf(m) === seat)
       && (!position || m.position === position)
-      && (!needle || [m.name, m.title, m.email, m.phone, m.fellowship, m.fellowshipName, m.position, m.session, m.office, m.unit].some((v) => v?.toLowerCase().includes(needle))));
+      && (!generations.size || (m.generation == null ? generations.has(NONE) : generations.has(String(m.generation))))
+      && (!needle || [m.name, m.title, ...(o.slug === 'alumni' ? [] : [m.email, m.phone]), m.fellowship, m.fellowshipName, m.position, m.session, m.office, m.unit, m.generationName].some((v) => v?.toLowerCase().includes(needle))));
     const col = cols.find((c) => c.key === sort.key);
-    const cmp = (a: Member, b: Member) => (sort.key === 'name' ? by(a.name, b.name) * sort.dir : col ? col.sort(a, b) * sort.dir : 0) || newest(a, b) || by(a.name, b.name);
+    const cmp = (a: Member, b: Member) => (sort.key === 'name'
+      ? by(a.name, b.name) * sort.dir
+      : sort.key === 'generation' && (a.generation == null) !== (b.generation == null)
+        ? (a.generation == null ? 1 : -1)
+        : col ? col.sort(a, b) * sort.dir : 0) || newest(a, b) || by(a.name, b.name);
     return groupBy
       ? out.sort((a, b) => by(groupOf(groupBy, a), groupOf(groupBy, b)) || newest(a, b) || by(a.position, b.position) || by(a.name, b.name))
       : out.sort(cmp);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seatOf only reads o.slug
-  }, [members, q, status, session, fellowship, seat, position, sort, cols, groupBy]);
+  }, [members, q, status, session, fellowship, seat, position, generations, sort, cols, groupBy, o.slug]);
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const at = Math.min(page, pages - 1);
   const shown = rows.slice(at * PAGE, at * PAGE + PAGE);
   const pageTicked = shown.length > 0 && shown.every((m) => selected.has(m.id));
   const allTicked = rows.length > 0 && rows.every((m) => selected.has(m.id));
-  const filtered = !!(q || status !== 'all' || session || fellowship || seat || position);
+  const filtered = !!(q || status !== 'all' || session || fellowship || seat || position || generations.size);
   const reset = (fn: () => void) => { fn(); setPage(0); };
 
   const head = (
@@ -132,7 +145,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
       <div className="grid gap-3 medium:grid-cols-2 expanded:grid-cols-4">
         <label className="flex flex-col gap-1 text-bo-nav font-semibold expanded:col-span-2">
           Search
-          <input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder="Name, email, phone, fellowship…" autoComplete="off" className={field} />
+          <input type="search" value={q} onChange={(e) => reset(() => setQ(e.target.value))} placeholder={o.slug === 'alumni' ? 'Name, generation, position or fellowship…' : 'Name, email, phone, fellowship…'} autoComplete="off" className={field} />
         </label>
         <label className="flex flex-col gap-1 text-bo-nav font-semibold">
           Show
@@ -151,6 +164,26 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
               {members.some((m) => !m.sessionId) && <option value={NONE}>No session</option>}
             </select>
           </label>
+        )}
+        {o.slug === 'alumni' && (
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-bo-nav font-semibold">Generation</legend>
+            <details className="group relative">
+              <summary className={`${field} flex cursor-pointer list-none items-center justify-between gap-2`}>
+                <span>{generations.size ? `${generations.size} selected` : 'Any generation'}</span>
+                <Icon name="expand_more" size={20} />
+              </summary>
+              <div className="absolute z-20 mt-1 max-h-64 w-full min-w-56 overflow-y-auto rounded-bo-md border border-bo-line bg-bo-surface p-2 shadow-bo-pop">
+                {[...generationOptions.map(String), ...(members.some((m) => m.generation == null) ? [NONE] : [])].map((value) => {
+                  const label = value === NONE ? 'No generation recorded' : `Generation ${value}`;
+                  return <label key={value} className="flex min-h-11 items-center gap-2 px-2 text-bo-body font-normal">
+                    <input type="checkbox" checked={generations.has(value)} onChange={(e) => reset(() => setGenerations((old) => { const next = new Set(old); if (e.target.checked) next.add(value); else next.delete(value); return next; }))} className="size-5 accent-bo-brand" />
+                    {label}
+                  </label>;
+                })}
+              </div>
+            </details>
+          </fieldset>
         )}
         {seats.length > 0 && (
           <label className="flex flex-col gap-1 text-bo-nav font-semibold">
@@ -189,7 +222,7 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
         <span className="text-bo-ink-muted">
           {rows.length === members.length ? `${members.length} ${members.length === 1 ? 'entry' : 'entries'}` : `${rows.length} of ${members.length} match`}
           {filtered && (
-            <button type="button" onClick={() => reset(() => { setQ(''); setStatus('all'); setSession(''); setFellowship(''); setSeat(''); setPosition(''); })}
+            <button type="button" onClick={() => reset(() => { setQ(''); setStatus('all'); setSession(''); setFellowship(''); setSeat(''); setPosition(''); setGenerations(new Set()); })}
               className="state-layer ml-2 inline-flex min-h-11 items-center rounded-bo-pill px-2 font-semibold text-bo-brand-strong">Clear filters</button>
           )}
         </span>
@@ -221,9 +254,9 @@ export function MembersTable({ groupBy = null }: { groupBy?: GroupBy }) {
                     {cols.filter((c) => !['email', 'phone', 'birthday', 'status'].includes(c.key)).map((c) => (
                       <span key={c.key} className="text-bo-ink-muted"><span className="sr-only">{c.label}: </span>{c.show(m)}</span>
                     ))}
-                    {m.email && <span className="break-all text-bo-ink-muted">{m.email}</span>}
-                    {m.phone && <span className="text-bo-ink-muted">{m.phone}</span>}
-                    {m.birthday && <span className="flex items-center gap-1 text-bo-ink-muted"><Icon name="cake" size={16} /> {m.birthday}</span>}
+                    {o.slug !== 'alumni' && m.email && <span className="break-all text-bo-ink-muted">{m.email}</span>}
+                    {o.slug !== 'alumni' && m.phone && <span className="text-bo-ink-muted">{m.phone}</span>}
+                    {o.slug !== 'alumni' && m.birthday && <span className="flex items-center gap-1 text-bo-ink-muted"><Icon name="cake" size={16} /> {m.birthday}</span>}
                     <Status m={m} />
                   </div>
                   <ChangeButton m={m} />
