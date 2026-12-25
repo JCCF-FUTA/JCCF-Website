@@ -9,6 +9,7 @@ import type { BulkChange } from '@/lib/lists/members';
 import { field } from '../Fields';
 import { changeSelected } from '../list-actions';
 import { closeModal, Modal } from '../Modal';
+import { FellowshipPicker } from '../FellowshipPicker';
 import type { ScreenUI, ScreenOptions } from './shared';
 
 const KEEP = '__keep__';
@@ -92,14 +93,14 @@ export function BulkChangeDialog({ o, chosen, onClose, say, onDone }: { o: Scree
           </label>
         )}
         {r.usesFellowship && (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-bo-nav font-semibold">Fellowship</span>
-            <select value={fellowship} onChange={(e) => setFellowship(e.target.value)} className={field}>
-              <option value={KEEP}>Leave as it is</option>
-              {fellowshipOptions.map((f) => <option key={f.id} value={f.id}>{f.short === f.name ? f.name : `${f.short} · ${f.name}`}</option>)}
-              {r.seatBy !== 'fellowship' && <option value={NONE}>No fellowship</option>}
-            </select>
-          </label>
+          <FellowshipPicker
+            value={fellowship === KEEP ? '' : fellowshipOptions.find((f) => f.id === fellowship)?.name ?? fellowship}
+            options={fellowshipOptions.map((f) => ({ id: f.id, name: f.name }))}
+            onChange={(name) => {
+              const known = fellowshipOptions.find((f) => f.name.localeCompare(name.trim(), undefined, { sensitivity: 'base' }) === 0);
+              setFellowship(known?.id ?? name);
+            }}
+          />
         )}
         {r.usesPosition && !r.fixedPosition && (
           <label className="flex flex-col gap-1.5">

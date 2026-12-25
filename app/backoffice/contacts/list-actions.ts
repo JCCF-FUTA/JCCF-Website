@@ -118,7 +118,19 @@ export async function changeSelected(slug: string, memberIds: string[], raw: Bul
     if (raw.sessionId != null && !isId(raw.sessionId)) return { ok: false, error: 'That session doesn’t exist.' };
     change.sessionId = raw.sessionId ?? null;
   }
-  if (rule.usesFellowship && 'fellowshipId' in raw) change.fellowshipId = text(raw.fellowshipId, 120);
+  if (rule.usesFellowship && 'fellowshipId' in raw) {
+    const fellowship = text(raw.fellowshipId, 120);
+    if (fellowship) {
+      if (isId(fellowship)) change.fellowshipId = fellowship;
+      else {
+        change.fellowshipId = null;
+        change.fellowshipName = fellowship;
+      }
+    } else {
+      change.fellowshipId = null;
+      change.fellowshipName = null;
+    }
+  }
   if (rule.usesPosition && !rule.fixedPosition && 'position' in raw) change.position = text(raw.position, 120);
   if (rule.ownCurrentFlag && 'isCurrent' in raw) change.isCurrent = raw.isCurrent !== false;
   if (!Object.keys(change).length) return { ok: false, error: 'Choose what to change.' };

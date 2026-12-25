@@ -78,7 +78,7 @@ export async function updateContact(contactId: string, _: FormState, form: FormD
   return { ok: 'Saved.' };
 }
 
-export type DetailsInput = { title?: string; greeting_name?: string; full_name: string; email?: string; phone?: string; birthday_day?: string; birthday_month?: string; notes?: string };
+export type DetailsInput = { title?: string; greeting_name?: string; full_name: string; email?: string; phone?: string; fellowship?: string; birthday_day?: string; birthday_month?: string; notes?: string };
 export type DetailsResult = { ok: true; changed: boolean } | { ok: false; error?: string; fields?: Record<string, string> };
 
 /**
@@ -91,8 +91,10 @@ export async function updateContactDetails(contactId: string, d: DetailsInput): 
   if (!isId(contactId)) return { ok: false, error: 'That person doesn’t exist.' };
   const { data: cur } = await c.sb.from('contacts').select('fellowship').eq('id', contactId).maybeSingle();
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const typed = str(d.fellowship, 120).trim().replace(/\s+/g, ' ');
+  const normalized = typed ? typed.toLocaleLowerCase('en-NG').replace(/(^|\s|-|’|')([a-z])/g, (_: string, prefix: string, letter: string) => prefix + letter.toLocaleUpperCase('en-NG')) : null;
   const res = await writeContact(c, contactId, {
-    full_name: str(d.full_name, 200), email: str(d.email, 300), phone: str(d.phone, 60), fellowship: cur?.fellowship ?? null,
+    full_name: str(d.full_name, 200), email: str(d.email, 300), phone: str(d.phone, 60), fellowship: d.fellowship !== undefined ? normalized : cur?.fellowship ?? null,
     birthday_day: str(d.birthday_day, 2), birthday_month: str(d.birthday_month, 2), notes: str(d.notes, 2000), title: str(d.title, 40), greeting_name: str(d.greeting_name, 80),
   });
   if (res.ok && res.changed) refresh();

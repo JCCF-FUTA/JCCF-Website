@@ -17,6 +17,7 @@ import { tidyFirstName } from '@/lib/newsletter/greeting';
 export type EntryInput = {
   sessionId?: string | null;
   fellowshipId?: string | null;
+  fellowshipName?: string | null;
   officeId?: string | null;
   unitId?: string | null;
   position?: string | null;
@@ -38,7 +39,10 @@ export function entryRow(ctx: ListContext, rule: ListRule, input: EntryInput): {
   const session = input.sessionId ? ctx.sessions.find((s) => s.id === input.sessionId) : null;
   const office = input.officeId ? ctx.offices.find((o) => o.id === input.officeId) : null;
   const unit = input.unitId ? ctx.units.find((u) => u.id === input.unitId) : null;
-  const fellowship = input.fellowshipId === HOUSEHOLD.id ? HOUSEHOLD : input.fellowshipId ? ctx.fellowships.find((f) => f.id === input.fellowshipId) : null;
+  const typedFellowship = String(input.fellowshipName ?? '').trim().replace(/\s+/g, ' ');
+  const normalizedTyped = typedFellowship.toLocaleLowerCase('en-NG').replace(/(^|\s|-|’|')([a-z])/g, (_, prefix: string, letter: string) => prefix + letter.toLocaleUpperCase('en-NG'));
+  const knownByName = normalizedTyped ? ctx.fellowships.find((f) => f.name.localeCompare(normalizedTyped, undefined, { sensitivity: 'base' }) === 0) : null;
+  const fellowship = input.fellowshipId === HOUSEHOLD.id ? HOUSEHOLD : input.fellowshipId ? ctx.fellowships.find((f) => f.id === input.fellowshipId) : knownByName ?? null;
   if (rule.usesSession && rule.seatBy && !session) fields.session = 'Choose the session.';
   if (rule.usesSession && !rule.seatBy && input.sessionId && !session) fields.session = 'That session doesn’t exist.';
   if (rule.seatBy === 'fellowship' && !fellowship) fields.fellowship = 'Choose the fellowship.';
@@ -51,7 +55,7 @@ export function entryRow(ctx: ListContext, rule: ListRule, input: EntryInput): {
   const position = rule.fixedPosition ?? office?.name ?? (unit ? `Assistant Coordinator, ${unit.name}` : typed);
   const fellowshipName = fellowship
     ? fellowship.id === HOUSEHOLD.id ? HOUSEHOLD.name : ctx.aliases.find((a) => a.fellowship_id === fellowship.id)?.fellowship_name ?? fellowship.name
-    : null;
+    : normalizedTyped || null;
   const row = {
     session_id: rule.usesSession ? session?.id ?? null : null,
     session: rule.usesSession ? session?.label ?? null : null,
@@ -171,7 +175,7 @@ export async function changeEntry(sb: SupabaseClient, ctx: ListContext, actor: s
 }
 
 /** What “Change selected” sets on every ticked entry. A field left out stays as each entry has it. */
-export type BulkChange = { sessionId?: string | null; fellowshipId?: string | null; position?: string | null; isCurrent?: boolean };
+export type BulkChange = { sessionId?: string | null; fellowshipId?: string | null; fellowshipName?: string | null; position?: string | null; isCurrent?: boolean };
 export type BulkResult = { changed: number; unchanged: number; skipped: { name: string; why: string }[] };
 
 /**
@@ -197,6 +201,7 @@ export async function changeEntries(sb: SupabaseClient, ctx: ListContext, actor:
     const input: EntryInput = {
       sessionId: 'sessionId' in change ? change.sessionId : m.session_id,
       fellowshipId: 'fellowshipId' in change ? change.fellowshipId : m.fellowship_id,
+      fellowshipName: 'fellowshipName' in change ? change.fellowshipName : m.fellowship_name,
       officeId: m.office_id,
       unitId: m.unit_id,
       position: 'position' in change ? change.position : m.position,

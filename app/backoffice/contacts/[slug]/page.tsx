@@ -14,7 +14,7 @@ const ABOUT: Record<string, string> = {
   'committee-of-general-secretaries': 'One General Secretary per fellowship per session.',
   'household-executives': 'One person per office per session. The current generation is shown on the public Leadership page, with photos.',
   'jccf-unit-assistants': 'One assistant per unit per session. The current assistants are named on the public Leadership page (no photos).',
-  alumni: 'Filter by one or more generations, or sort by generation and name. To bring people here from another list, tick them there and choose “Copy to Alumni”.',
+  alumni: 'Spreadsheet by position. Edit details in place. To bring people here from another list, tick them there and choose “Copy to Alumni”.',
   'school-officials': 'One current holder per position. Past holders are kept below.',
   'fathers-of-the-land': 'Title and name. No seats.',
 };

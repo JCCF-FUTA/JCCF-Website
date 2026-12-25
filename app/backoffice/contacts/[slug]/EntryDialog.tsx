@@ -10,6 +10,7 @@ import type { EntryInput, Holder } from '@/lib/lists/members';
 import { updateContactDetails } from '../actions';
 import { saveEntry } from '../list-actions';
 import { BirthdayFields, Err, field } from '../Fields';
+import { FellowshipPicker } from '../FellowshipPicker';
 import { closeModal, Modal } from '../Modal';
 import { displayName, type ScreenOptions } from './shared';
 
@@ -279,12 +280,14 @@ export function EntryDialog({ o, mode, onClose, onSaved }: { o: ScreenOptions; m
             </Labelled>
           )}
           {r.usesFellowship && (
-            <Labelled label="Fellowship" hint={r.seatBy === 'fellowship' ? undefined : '(optional)'} error={errors.fellowship}>
-              <select value={input.fellowshipId ?? ''} onChange={set('fellowshipId')} aria-invalid={!!errors.fellowship || undefined} className={field}>
-                <option value="">{r.seatBy === 'fellowship' ? 'Choose the fellowship' : 'No fellowship'}</option>
-                {fellowshipOptions.map((f) => <option key={f.id} value={f.id}>{f.short === f.name ? f.name : `${f.short} · ${f.name}`}</option>)}
-              </select>
-            </Labelled>
+            <FellowshipPicker
+              value={fellowshipOptions.find((f) => f.id === input.fellowshipId)?.name ?? ''}
+              options={fellowshipOptions.map((f) => ({ id: f.id, name: f.name }))}
+              onChange={(name) => {
+                const known = fellowshipOptions.find((f) => f.name.localeCompare(name.trim(), undefined, { sensitivity: 'base' }) === 0);
+                setInput((x) => ({ ...x, fellowshipId: known?.id ?? null, fellowshipName: name }));
+              }}
+            />
           )}
           {r.ownCurrentFlag && (
             <label className="flex min-h-12 items-center gap-3 self-end text-bo-body">

@@ -12,6 +12,7 @@ import { copyEntriesToAlumni, noteListExport, type ActionResult } from '../list-
 import { closeModal, Modal } from '../Modal';
 import { BulkChangeDialog } from './BulkChange';
 import { EntryDialog, type EntryMode } from './EntryDialog';
+import { AlumniSpreadsheet } from '../AlumniSpreadsheet';
 import { ExportDialog } from './ExportDialog';
 import { MembersTable } from './MembersTable';
 import { CurrentView, GenerationsView, GridView, OfficeView, PastView } from './SeatViews';
@@ -140,7 +141,9 @@ export function ListScreen({ o, members, view }: { o: ScreenOptions; members: Me
         {active === 'generations' && <GenerationsView />}
         {active === 'offices' && <OfficeView />}
         {active === 'grid' && <GridView />}
-        {active === 'everyone' && <MembersTable groupBy={o.slug === 'school-officials' ? 'status' : null} />}
+        {active === 'everyone' && (o.slug === 'alumni'
+          ? <AlumniSpreadsheet members={members} fellowships={o.fellowships.map((f) => ({ id: f.id, name: f.name }))} />
+          : <MembersTable groupBy={o.slug === 'school-officials' ? 'status' : null} />)}
 
         {n > 0 && (
           <div role="region" aria-label="Selected people"

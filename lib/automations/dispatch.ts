@@ -555,7 +555,7 @@ export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes:
       const c = NEW_YEAR_COPY(Number(m.ref));
       const t = emailTemplates?.get('holiday_newyear');
       const templateBody = t ? emailTemplateText(t.body) : '';
-      const templateLine = t?.active && templateBody ? fillEmailTemplate(templateBody, { first_name: '{{params.first_name}}', year: Number(m.ref) - 1 }) : null;
+      const templateLine = t?.active && templateBody ? fillEmailTemplate(templateBody, { first_name: '{{first_name}}', year: Number(m.ref) - 1 }) : null;
       return { kind: 'greeting', title: `Happy new year`, line: m.body_override ?? templateLine ?? c.line, verse: c.verse, programmes: monthProgrammes(programmes, m.due_date, today) };
     }
     case 'holiday': {
@@ -563,7 +563,7 @@ export function sectionFor(m: Row, byId: Map<string, AutoProgramme>, programmes:
       const templateKey = m.ref.startsWith('boxing-day-') ? 'holiday_boxingday' : m.ref.startsWith('christmas-') ? 'holiday_christmas' : '';
       const t = templateKey ? emailTemplates?.get(templateKey) : null;
       const templateBody = t ? emailTemplateText(t.body) : '';
-      const templateLine = t?.active && templateBody ? fillEmailTemplate(templateBody, { first_name: '{{params.first_name}}' }) : null;
+      const templateLine = t?.active && templateBody ? fillEmailTemplate(templateBody, { first_name: '{{first_name}}' }) : null;
       return c ? { kind: 'greeting', title: m.title ?? 'Greetings', line: m.body_override ?? templateLine ?? c.line, verse: c.verse, programmes: [] } : null;
     }
     default: return null;
@@ -629,7 +629,7 @@ async function ensureTokens(db: SupabaseClient, list: Person[]) {
 const versionFor = (env: Envelope, p: Person, token: string): Version => ({
   email: p.email,
   name: p.name,
-  params: { greeting: getGreeting(p.greet), manage_url: MANAGE(token), unsubscribe_url: `${MANAGE(token)}#everything`, first_name: greetingName(p.greet), full_name: p.name ?? '' },
+  params: { greeting: getGreeting(p.greet), manage_url: MANAGE(token), unsubscribe_url: `${MANAGE(token)}#everything`, first_name: greetingName(p.greet) === 'friend' ? 'Friend' : greetingName(p.greet), full_name: p.name ?? '' },
   ...(env.subjectFor ? { subject: env.subjectFor(p) } : {}),
 });
 
@@ -708,7 +708,7 @@ async function sendTestCopy(db: SupabaseClient, env: Envelope, execs: string[], 
   const sample = env.people[0];
   const res = await brevoSend({
     subject: `[TEST] ${env.subjectFor ? env.subjectFor(sample) : env.subject}`, html, text, tags: ['automatic', 'test'],
-    versions: execs.map((email) => ({ email, params: { greeting: getGreeting(sample.greet), manage_url: `${SITE.url}/unsubscribe?t=test`, unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, first_name: greetingName(sample.greet), full_name: sample.name ?? '' } })),
+    versions: execs.map((email) => ({ email, params: { greeting: getGreeting(sample.greet), manage_url: `${SITE.url}/unsubscribe?t=test`, unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, first_name: greetingName(sample.greet) === 'friend' ? 'Friend' : greetingName(sample.greet), full_name: sample.name ?? '' } })),
   });
   if (!res.ok) { await db.rpc('newsletter_release_budget', { p_n: execs.length }); return { ok: false, error: res.error }; }
   return { ok: true };
