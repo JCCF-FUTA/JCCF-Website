@@ -18,9 +18,14 @@ export const MAX_VERSIONS_PER_CALL = 50;
 /** One person. params: their values for the placeholders. subject: their own subject line, else the shared one. */
 export type Version = { email: string; name?: string | null; params: Record<string, string>; subject?: string };
 
-const PLACEHOLDER = /\{\{\s*params\.([a-z_]+)\s*\}\}/g;
-/** Fill {{params.x}} with this person's values (unknown ones become empty). */
-export const fillPlaceholders = (s: string, params: Record<string, string>) => s.replace(PLACEHOLDER, (_, k: string) => params[k] ?? '');
+const PLACEHOLDER = /\{\{\s*(?:params\.([a-z_]+)|(first_name|full_name|unsubscribe_link|manage_url|unsubscribe_url|review_link|sender_name|programme|year|date_without_year|count_changed|list_items))\s*\}\}/g;
+/** Fill the standard merge tags with this recipient's values. Unknown tags are left visible for the send guard. */
+export const fillPlaceholders = (s: string, params: Record<string, string>) => s.replace(PLACEHOLDER, (token, paramsName: string | undefined, plainName: string | undefined) => {
+  const k = paramsName ?? plainName;
+  if (!k) return token;
+  if (k === 'first_name') return params[k] || 'Friend';
+  return Object.hasOwn(params, k) ? params[k] : token;
+});
 /** Does anything that looks like a template placeholder remain? */
 export const hasPlaceholder = (s: string) => s.includes('{{');
 export type SendResult =

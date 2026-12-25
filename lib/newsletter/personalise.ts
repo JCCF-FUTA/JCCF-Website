@@ -11,7 +11,7 @@ import { FRIEND, greetingName, type Greetable } from './greeting';
  */
 
 export const FALLBACK = FRIEND;
-export const FIRST_NAME_PARAM = '{{params.first_name}}';
+export const FIRST_NAME_PARAM = '{{first_name}}';
 export const FULL_NAME_PARAM = '{{params.full_name}}';
 
 /** [First name], [Firstname], [first_name], [FIRST NAME]; [Full name], [Fullname]; [Name] = full name. */

@@ -64,11 +64,22 @@ export async function skipMessage(form: FormData) {
   done('?saved=skipped#upcoming');
 }
 
-export async function unskipMessage(form: FormData) {
+export async function resendMessage(form: FormData) {
   const admin = await getAdmin();
   if (!admin?.sb) return back('');
-  await admin.sb.from('scheduled_messages').update({ status: 'planned', error: null, updated_at: new Date().toISOString() })
-    .eq('id', Number(form.get('id'))).eq('status', 'skipped').gte('due_date', lagosDayOf());
+  const date = String(form.get('date') ?? '').trim();
+  const time = String(form.get('time') ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
+    return back('?error=' + encodeURIComponent('Choose a date and time in Africa/Lagos.'));
+  }
+  const local = new Date(`${date}T${time}:00+01:00`);
+  if (!Number.isFinite(local.getTime()) || local.getTime() <= Date.now()) {
+    return back('?error=' + encodeURIComponent('The resend time must be in the future.'));
+  }
+  const { error } = await admin.sb.from('scheduled_messages').update({
+    due_date: date, send_at: time, status: 'planned', error: null, updated_at: new Date().toISOString(),
+  }).eq('id', Number(form.get('id'))).eq('status', 'skipped');
+  if (error) return back(`?error=${encodeURIComponent(error.message)}#upcoming`);
   done('?saved=unskipped#upcoming');
 }
 

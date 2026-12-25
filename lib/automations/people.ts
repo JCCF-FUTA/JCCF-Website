@@ -24,7 +24,7 @@ export const GS_LIST = 'committee-of-general-secretaries';
 
 export type SubscriberRow = { id: number; email: string; status: string; on_newsletter: boolean; first_name: string | null; name: string | null; unsubscribe_token: string | null; reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; scholarships_opt_in?: boolean | null };
 export type ContactRow = {
-  id: string; full_name: string; title: string | null; greeting_name: string | null; email: string | null; phone: string | null; fellowship: string | null;
+  id: string; full_name: string; title: string | null; greeting_name: string | null; first_name?: string | null; email: string | null; phone: string | null; fellowship: string | null;
   birthday_day: number | null; birthday_month: number | null; date_of_birth?: string | null; unsubscribed_at: string | null;
   reminder_pref?: Pref | null; greetings_opt_in?: boolean | null; birthday_email?: boolean | null; scholarships_opt_in?: boolean | null;
 };
@@ -77,7 +77,7 @@ export function mergePeople(subs: SubscriberRow[], contacts: ContactRow[], membe
     if (optedOut.has(email)) continue;
     const lists = listsOf.get(c.id) ?? [];
     const was = out.get(email);
-    const greet: Greetable = { first_name: was?.greet.first_name ?? null, greeting_name: c.greeting_name, title: c.title, full_name: c.full_name };
+    const greet: Greetable = { first_name: c.first_name ?? was?.greet.first_name ?? null, greeting_name: c.first_name ?? c.greeting_name, title: c.title, full_name: c.full_name };
     out.set(email, {
       email, name: c.full_name || was?.name || null, greet,
       subscriberId: was?.subscriberId ?? null, token: was?.token ?? null, newsletter: was?.newsletter ?? false,
@@ -130,7 +130,7 @@ export type PeopleData = { people: Map<string, Person>; contacts: ContactRow[]; 
 /** Everyone, with the server's key. */
 export async function loadPeople(db: SupabaseClient): Promise<PeopleData> {
   const SUBS = 'id, email, status, on_newsletter, first_name, name, unsubscribe_token, reminder_pref, greetings_opt_in';
-  const CONTACTS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, date_of_birth, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email';
+  const CONTACTS = 'id, full_name, title, greeting_name, first_name, email, phone, fellowship, birthday_day, birthday_month, date_of_birth, unsubscribed_at, reminder_pref, greetings_opt_in, birthday_email';
   // scholarships_opt_in arrived with migration 0014: without it, nobody gets the Monday scholarships email.
   const optional = async <T,>(cols: string, read: (cols: string) => Promise<T[]>) => {
     let query = `${cols}, scholarships_opt_in`;

@@ -193,9 +193,13 @@ const rule = <tr><td style={{ padding: '8px 28px 24px' }}><div style={{ borderTo
 
 /** The one automatic email a person gets for the day: day-of, reminders, recap, greeting, in that order. */
 export function renderDaily({ sections, preheader, testNote }: { sections: Section[]; preheader: string; testNote?: string }): Promise<Rendered> {
-  const label = sections.length === 1
-    ? sections[0].kind === 'reminder' ? (sections[0].offset === 0 ? 'Today' : 'Reminder') : sections[0].kind === 'recap' ? 'Recap' : 'Greeting'
-    : 'From the Household';
+  const greeting = sections.find((s) => s.kind === 'greeting');
+  const month = greeting?.title.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}/)?.[0];
+  const label = greeting
+    ? `${greeting.title.includes('Holiday') ? 'Holiday greeting' : 'Greeting'}${month ? ` · ${month}` : ''}`
+    : sections.length === 1
+      ? sections[0].kind === 'reminder' ? (sections[0].offset === 0 ? 'Today' : 'Reminder') : sections[0].kind === 'recap' ? 'Recap' : 'From the Household'
+      : 'From the Household';
   return renderElement(
     <Frame label={label} preheader={preheader} testNote={testNote}>
       {sections.map((s, i) => (

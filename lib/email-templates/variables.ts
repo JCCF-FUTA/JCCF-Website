@@ -33,7 +33,10 @@ export function validateEmailTemplate(key: string, body: unknown, declared: read
 }
 
 export function fillEmailTemplate(text: string, values: Record<string, string | number>) {
-  return text.replace(VARIABLE, (_token, key: string) => String(values[key] ?? ''));
+  return text.replace(VARIABLE, (_token, key: string) => {
+    if (key === 'first_name') return String(values[key] ?? 'Friend');
+    return String(values[key] ?? '');
+  });
 }
 
 /** Read text nodes from the newsletter editor's JSON document (or legacy plain text rows). */

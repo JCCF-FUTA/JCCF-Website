@@ -10,9 +10,10 @@ import { Budget } from '../newsletters/Budget';
 import { EMPTY_STATS, pct, STATS_COLUMNS, type Stats } from '../newsletters/status';
 import { AdminButton, Empty, Notice, PageTitle, Panel, StatusPill } from '../ui';
 import { isStale, STALE_HOURS, type RunRow } from '@/lib/automations/runs';
-import { editMessage, planNow, saveSwitches, saveTexts, sendTestNow, skipMessage, unskipMessage } from './actions';
+import { editMessage, planNow, resendMessage, saveSwitches, saveTexts, sendTestNow, skipMessage } from './actions';
 import { AutoNav } from './AutoNav';
 import { AutomaticTemplateList } from './AutomaticTemplateList';
+import { QueueList, type QueueRow } from './QueueList';
 
 type Msg = { id: number; kind: Kind; ref: string; offset_days: number; due_date: string; send_at: string; status: string; title: string | null; subject_override: string | null; body_override: string | null; audience_size: number | null; sent_count: number; dropped_count: number; test: boolean; error: string | null };
 type SettingsRow = Record<string, boolean | string | null>;
@@ -111,7 +112,6 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       {on('test_mode') && <Notice tone="warn" title="Test mode is on">Every automatic email goes only to the executives, marked [TEST], with a line saying how many people would have got it. Turn it off below when you’re happy with them.</Notice>}
       {on('paused_all') && <Notice tone="warn" title="Paused">No automatic emails are going out. Newsletters and “Send later” messages still go.</Notice>}
 
-      <AutomaticTemplateList rows={(templateRes?.data ?? []) as { key: string; active: boolean; updated_at: string | null; updated_by: string | null }[]} canPause={!!sb && isAdmin} />
 
       <Panel title="Switches">
         <form action={saveSwitches} className="flex flex-col gap-5">
@@ -132,44 +132,31 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         <Link href="/backoffice/sending" className="mt-3 inline-flex h-11 items-center gap-1 text-bo-nav font-semibold text-bo-brand-strong">Open the Sending room <Icon name="arrow_forward" size={20} /></Link>
       </Panel>
 
-      <Panel title="Next 30 days" className="scroll-mt-8">
-        <span id="upcoming" />
-        {!upcoming.length ? <Empty>Nothing planned yet. The daily job plans the next 30 days each morning; press Plan now to do it straight away.</Empty> : (
-          <ul className="flex flex-col divide-y divide-bo-line">
-            {upcoming.map((m) => (
-              <li key={m.id} className="flex flex-col gap-2 py-3">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="w-28 shrink-0 font-semibold tabular-nums">{shortDay(m.due_date)} · {timeOf(m.send_at)}</span>
-                  <span className="min-w-0 flex-1">{KIND_LABEL[m.kind]}{m.kind === 'reminder' ? ` (${m.offset_days === 0 ? 'on the day' : `${m.offset_days} days before`})` : ''}{m.title ? <>: <span className="font-semibold">{m.title}</span></> : null}</span>
-                  {m.status === 'skipped' && <StatusPill tone="off">Skipped</StatusPill>}
-                  {(m.subject_override || m.body_override) && <StatusPill tone="neutral">Edited</StatusPill>}
-                </div>
-                {m.status !== 'skipped' && m.kind !== 'custom' && (
-                  <div className="flex flex-wrap items-center gap-1 pl-0 medium:pl-[8.5rem]">
-                    <AdminButton href={`/backoffice/automations/preview/${m.id}`} variant="text" icon="visibility">Preview</AdminButton>
-                    {m.kind !== 'birthday_admin_digest' && (
-                      <details className="group">
-                        <summary className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-bo-pill px-4 text-bo-nav font-semibold text-bo-brand-strong">Edit</summary>
-                        <form action={editMessage} className="mt-2 flex w-full max-w-xl flex-col gap-3">
-                          <input type="hidden" name="id" value={m.id} />
-                          <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">Subject</span>
-                            <input name="subject" defaultValue={m.subject_override ?? ''} maxLength={150} placeholder="Leave empty for the usual subject" className={fieldClass} /></label>
-                          <label className="flex flex-col gap-1.5"><span className="text-bo-nav font-semibold">{m.kind === 'gs_weekly' ? 'This week’s note' : 'Opening words'}</span>
-                            <textarea name="body" rows={3} defaultValue={m.body_override ?? ''} maxLength={4000} placeholder="Leave empty for the usual words" className={fieldClass} /></label>
-                          <div><AdminButton icon="check">Save</AdminButton></div>
-                        </form>
-                      </details>
-                    )}
-                    <form action={skipMessage}><input type="hidden" name="id" value={m.id} /><ConfirmButton question="Don’t send this one?" icon="cancel">Skip</ConfirmButton></form>
-                  </div>
-                )}
-                {m.status === 'skipped' && <form action={unskipMessage} className="medium:pl-[8.5rem]"><input type="hidden" name="id" value={m.id} /><AdminButton variant="text" icon="undo">Send it after all</AdminButton></form>}
-                {m.kind === 'custom' && <p className="text-bo-small text-bo-ink-muted medium:pl-[8.5rem]">A “Send later” message. <Link className="font-semibold text-bo-brand-strong underline" href={`/backoffice/newsletters/${m.ref}`}>Open it in Newsletters</Link> to change it.</p>}
-              </li>
-            ))}
-          </ul>
+      <section className="flex flex-col gap-3" aria-labelledby="queue-next">
+        <h2 id="queue-next" className="text-bo-title-lg font-semibold">Next 30 days</h2>
+        {!upcoming.filter((m) => m.status !== 'skipped').length ? <Empty>Nothing planned yet. Press Plan now to add the next 30 days.</Empty> : (
+          <QueueList rows={upcoming as QueueRow[]} label={(m) => m.title || KIND_LABEL[m.kind]} timeOf={(value) => timeOf(value)} shortDay={shortDay} />
         )}
-      </Panel>
+        {upcoming.some((m) => m.status === 'skipped') && (
+          <details className="rounded-bo-md border border-bo-line bg-bo-surface">
+            <summary className="min-h-11 cursor-pointer px-3 py-3 text-bo-body-strong font-semibold">Skipped</summary>
+            <ul className="divide-y divide-bo-line border-t border-bo-line">
+              {upcoming.filter((m) => m.status === 'skipped').map((m) => (
+                <li key={m.id} className="grid gap-2 px-3 py-2 medium:grid-cols-[10rem_minmax(0,1fr)_auto] medium:items-center">
+                  <time className="text-bo-small font-semibold">{shortDay(m.due_date)} · {timeOf(`${m.due_date}T${m.send_at}:00+01:00`)}</time>
+                  <span className="text-bo-body-strong font-semibold">{m.title || KIND_LABEL[m.kind]}</span>
+                  <form action={resendMessage} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={m.id}/>
+                    <label className="text-bo-small font-semibold">Date<input required type="date" name="date" className={fieldClass}/></label>
+                    <label className="text-bo-small font-semibold">Lagos time<input required type="time" name="time" className={fieldClass}/></label>
+                    <AdminButton icon="redo">Resend</AdminButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
 
       <Panel title="Your words">
         <span id="texts" />
