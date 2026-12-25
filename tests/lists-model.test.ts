@@ -34,18 +34,22 @@ const member = (list: string, contact: string, m: Record<string, unknown>) =>
      values ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9, true), $10) returning id, seat, is_current, session`,
     [contact, ids[list], m.session_id ?? null, m.fellowship_id ?? null, m.fellowship_name ?? null, m.office_id ?? null, m.unit_id ?? null, m.position ?? null, m.is_current ?? null, m.photo_url ?? null]).then((r) => r.rows[0]);
 
-test('session labels: short and long spellings, two- and three-year sessions; the SQL twin agrees', async () => {
+test('session labels: short years expand, labels contain consecutive years, and the SQL twin agrees', async () => {
   const cases: [string, string | null][] = [
-    ['2026/27', '2026/2027'], ['2026-2027', '2026/2027'], ['2026 / 2027', '2026/2027'], ['2019/2021', '2019/2021'],
-    ['2019/21', '2019/2021'], ['2018/2021', '2018/2021'], ['2017/2021', null], ['2027/2026', null], ['1999/00', '1999/2000'],
-    ['2026/2027 session', '2026/2027'], ['2026', null], ['next year', null], ['', null],
+    ['2026/27', '2026/2027'], ['2026/2027', '2026/2027'], ['2019/2020/2021', '2019/2020/2021'],
+    ['2019/2021', null], ['2018/2021', null], ['2027/2026', null], ['1999/00', '1999/2000'],
+    ['2026-2027', null], ['2026 / 2027', null], ['2026/2027 session', null],
+    ['2026', null], ['next year', null], ['', null],
   ];
   for (const [raw, want] of cases) {
     assert.equal(normaliseSession(raw)?.label ?? null, want, raw);
     assert.equal((await one<{ v: string | null }>('select public.normalise_session_label($1) as v', [raw])).v, want, `SQL ${raw}`);
   }
   assert.equal(nextSession({ end_year: 2027 }).label, '2027/2028');
-  assert.equal(nextSession({ end_year: 2027 }, 2).label, '2027/2029');
+  assert.equal(nextSession({ end_year: 2027 }, 2).label, '2027/2028/2029');
+  assert.equal(normaliseSession('2019/2020/2021')?.end, 2021);
+  assert.equal(normaliseSession('2022/2024'), null);
+  assert.equal(normaliseSession('2022/23')?.label, '2022/2023');
   const sessions = [{ id: 'a', generation_number: 29, label: '2026/2027' }] as SessionRow[];
   assert.equal(findSession('2026/27', sessions)?.id, 'a');
   assert.equal(findSession('29th', sessions)?.id, 'a');

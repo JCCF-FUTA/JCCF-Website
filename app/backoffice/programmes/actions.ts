@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { signedUpload, type SignedUpload } from '@/lib/cloudinary';
 import { slugify } from '@/lib/content/fellowship-sheet';
 import { audit } from '@/lib/lists/audit';
+import { SESSION_LABEL_EXPECTED } from '@/lib/lists/sessions';
 import { buildSlots, isDay, isUnlocked, normaliseSession, type Slot } from '@/lib/programmes/programme-types';
 import { getProgrammeTypes } from '@/lib/programmes/types-data';
 import { sanityWriteClient } from '@/lib/sanity/write';
@@ -78,7 +79,7 @@ export async function saveProgramme(_: FormState, form: FormData): Promise<FormS
 
   const errors: string[] = [];
   if (!type) errors.push('Choose the programme type.');
-  if (!session) errors.push('Write the session like 2026/2027.');
+  if (!session) errors.push(SESSION_LABEL_EXPECTED);
   if (!title) errors.push('Give the programme a title.');
   if (!isDay(start)) errors.push('Choose the start date.');
   if (!isDay(end) || end < start) errors.push('The end date must be on or after the start date.');

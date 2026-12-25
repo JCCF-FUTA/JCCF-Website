@@ -9,6 +9,7 @@
  */
 import { parseCsv } from '@/lib/content/fellowship-sheet';
 import { youtubeIdFrom } from '@/lib/sermons/audio-rules';
+import { SESSION_LABEL_EXPECTED } from '@/lib/lists/sessions';
 import { dayDate, findType, isDay, normaliseSession, type ProgrammeTypeDef } from './programme-types';
 
 export const IMPORT_COLUMNS = ['programme_type', 'session', 'programme_title', 'start_date', 'end_date', 'venue', 'day_number', 'sermon_date', 'minister_name', 'minister_title', 'sermon_title', 'youtube_url', 'telegram_url', 'audio_url', 'notes'] as const;
@@ -64,7 +65,7 @@ export function checkRows(rows: ImportRow[], types: ProgrammeTypeDef[], skip: Se
     if (isExample(r)) return { index, line: index + 2, status: 'example', messages: ['Example row from the template: it will be skipped. Delete it from the file.'], programmeKey: key, slotKey: null };
     const type = findType(r.programme_type, types);
     if (!type) messages.push(`Unknown programme type “${r.programme_type || '(empty)'}”. Use one of: ${types.map((t) => t.name).join(', ')}.`);
-    if (!normaliseSession(r.session)) messages.push(`The session “${r.session || '(empty)'}” should look like 2023/2024.`);
+    if (!normaliseSession(r.session)) messages.push(`The session label “${r.session || '(empty)'}” is invalid. ${SESSION_LABEL_EXPECTED}`);
     if (!r.programme_title) messages.push('The programme title is empty.');
     const okStart = isDay(r.start_date);
     const okEnd = isDay(r.end_date || r.start_date);

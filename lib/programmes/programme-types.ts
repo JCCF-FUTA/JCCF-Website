@@ -145,11 +145,8 @@ export const slotLabel = (type: ProgrammeTypeDef, slot: Slot, index: number) =>
 export const sermonPlace = (programmeTitle: string | null | undefined, day: number | null | undefined) =>
   [programmeTitle, day ? `Day ${day}` : null].filter(Boolean).join(' · ');
 
-/** "2026/2027" from "2026/27", "2026-2027" or "2026/2027". Null when it isn't a session. */
+/** Programme forms and uploads use the same strict session-label validation as list imports. */
 export function normaliseSession(s: string | null | undefined): string | null {
-  const m = /^\s*(\d{4})\s*[/-]\s*(\d{2}|\d{4})\s*$/.exec(String(s ?? ''));
-  if (!m) return null;
-  const a = Number(m[1]);
-  const b = m[2].length === 2 ? Math.floor(a / 100) * 100 + Number(m[2]) : Number(m[2]);
-  return b === a + 1 ? `${a}/${b}` : null;
+  return normaliseGenerationSession(s)?.label ?? null;
 }
+import { normaliseSession as normaliseGenerationSession } from '@/lib/lists/sessions';

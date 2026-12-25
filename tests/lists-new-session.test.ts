@@ -43,7 +43,7 @@ test('the next session is suggested, and mistakes are explained in plain words',
   assert.deepEqual(checkNewSession(input({ end: 2029 }), ctx.sessions), {}, 'a two-year session is fine');
   assert.match(checkNewSession(input({ number: 29 }), ctx.sessions).number, /current generation is the 29th/);
   assert.match(checkNewSession(input({ start: 2026, end: 2027 }), ctx.sessions).start, /has to start after 2026/);
-  assert.match(checkNewSession(input({ end: 2031 }), ctx.sessions).end, /1 to 3 years/);
+  assert.match(checkNewSession(input({ end: 2031 }), ctx.sessions).end, /1 to 2 years/);
   assert.match(checkNewSession(input({ name: 'x'.repeat(121) }), ctx.sessions).name, /120/);
   const sessions = [...ctx.sessions, { ...ctx.sessions[0], id: 'x', generation_number: 31, start_year: 2028, end_year: 2029, label: '2028/2029', is_current: false }];
   assert.match(checkNewSession(input({ number: 31 }), sessions).number, /31st generation is already 2028\/2029/);

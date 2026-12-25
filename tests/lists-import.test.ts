@@ -43,14 +43,14 @@ test('headings: any case, other common names, unknown ones left for the executiv
 
 test('birthdays (one column, year dropped; months as 3, March or Mar), sessions incl. two-year, fellowship aliases', async () => {
   const p = await review(COP, [
-    row(2, { full_name: 'A One', fellowship: 'ALF (CACSA)', session: '2023/25', birthday: '14/03/1999' }),
-    row(3, { full_name: 'B Two', fellowship: 'Baptist Students Fellowship', session: '2025-2026', birthday_day: '2', birthday_month: '3' }),
+    row(2, { full_name: 'A One', fellowship: 'ALF (CACSA)', session: '2023/2024/2025', birthday: '14/03/1999' }),
+    row(3, { full_name: 'B Two', fellowship: 'Baptist Students Fellowship', session: '2025/2026', birthday_day: '2', birthday_month: '3' }),
     row(4, { full_name: 'C Three', fellowship: 'gsf', session: '2026/2027', birthday_day: '5', birthday_month: 'March' }),
     row(5, { full_name: 'D Four', fellowship: 'ASF', session: '29th', birthday_day: '6', birthday_month: 'mar' }),
     row(6, { full_name: 'E Five', fellowship: 'RCF', session: '2026/27', birthday: '31 Feb' }),
   ]);
   const [a, b, c, d, e] = p.rows;
-  assert.deepEqual([a.status, a.entry!.fellowship_id, a.entry!.session, a.person!.birthday_day, a.person!.birthday_month], ['new', 'fellowship-alf', '2023/2025', 14, 3]);
+  assert.deepEqual([a.status, a.entry!.fellowship_id, a.entry!.session, a.person!.birthday_day, a.person!.birthday_month], ['new', 'fellowship-alf', '2023/2024/2025', 14, 3]);
   assert.deepEqual([b.entry!.fellowship_id, b.entry!.session, b.person!.birthday_month], ['fellowship-bsf', '2025/2026', 3]);
   assert.deepEqual([c.person!.birthday_month, d.person!.birthday_month, d.entry!.session], [3, 3, '2026/2027']);
   assert.equal(e.status, 'problem');
@@ -123,6 +123,12 @@ test('couldn’t match: choose, skip, or tick “Create session”', async () =>
   const made = await one<{ generation_number: number; is_current: boolean }>(`select generation_number, is_current from sessions where label = '2027/2028'`);
   assert.deepEqual([made!.generation_number, made!.is_current], [30, false]);
   ctx = await loadContext(sb);
+});
+
+test('invalid session labels explain the required consecutive full-year format', async () => {
+  const p = await review(COP, [row(2, { full_name: 'Bad Session', fellowship: 'RCF', session: '2025-2026' })]);
+  assert.equal(p.rows[0].status, 'problem');
+  assert.match(p.rows[0].problems.join(' '), /Expected YYYY\/YYYY/);
 });
 
 test('people: matched by email, then name + phone; a name alone is a possible duplicate, skipped unless chosen', async () => {

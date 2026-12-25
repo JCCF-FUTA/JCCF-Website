@@ -100,12 +100,11 @@ export type Member = {
   listCount: number;
 };
 
-export const MEMBER_FIELDS = 'id, contact_id, list_id, position, session, session_id, generation_number, generation_name, fellowship_id, fellowship_name, office_id, unit_id, is_current, photo_url, photo_public_id, created_at, deleted_at, deleted_by, seat';
+export const MEMBER_FIELDS = 'id, contact_id, list_id, position, session, session_id, fellowship_id, fellowship_name, office_id, unit_id, is_current, photo_url, photo_public_id, created_at, deleted_at, deleted_by, seat';
 export const PERSON_FIELDS = 'id, full_name, title, greeting_name, email, phone, fellowship, birthday_day, birthday_month, notes, unsubscribed_at, deleted_at, deleted_by';
 
 export type RawMember = {
   id: string; contact_id: string; list_id: string; position: string | null; session: string | null; session_id: string | null;
-  generation_number?: number | null; generation_name?: string | null;
   fellowship_id: string | null; fellowship_name: string | null; office_id: string | null; unit_id: string | null;
   is_current: boolean; photo_url: string | null; photo_public_id: string | null; created_at: string;
   deleted_at: string | null; deleted_by: string | null; seat: string | null;
@@ -139,7 +138,6 @@ export async function listCounts(sb: SupabaseClient): Promise<Map<string, number
 
 export function toMember(ctx: ListContext, m: RawMember, p: RawPerson, counts?: Map<string, number>): Member {
   const s = m.session_id ? ctx.sessions.find((x) => x.id === m.session_id) : null;
-  const isAlumni = ctx.lists.find((list) => list.id === m.list_id)?.slug === 'alumni';
   const o = m.office_id ? ctx.offices.find((x) => x.id === m.office_id) : null;
   const u = m.unit_id ? ctx.units.find((x) => x.id === m.unit_id) : null;
   return {
@@ -147,8 +145,7 @@ export function toMember(ctx: ListContext, m: RawMember, p: RawPerson, counts?: 
     birthdayDay: p.birthday_day, birthdayMonth: p.birthday_month, birthday: formatBirthday(p.birthday_day, p.birthday_month),
     notes: p.notes, unsubscribed: !!p.unsubscribed_at,
     sessionId: m.session_id, session: s?.label ?? m.session,
-    generation: m.generation_number ?? (isAlumni ? null : s?.generation_number ?? null),
-    generationName: m.generation_name ?? (isAlumni ? null : s?.generation_name ?? null),
+    generation: s?.generation_number ?? null, generationName: s?.generation_name ?? null,
     fellowshipId: m.fellowship_id, fellowship: fellowshipLabel(ctx, m.fellowship_id, m.fellowship_name) ?? (m.fellowship_id ? null : p.fellowship),
     fellowshipName: m.fellowship_name,
     officeId: m.office_id, office: o?.name ?? null, officeOrder: o?.sort_order ?? 999,

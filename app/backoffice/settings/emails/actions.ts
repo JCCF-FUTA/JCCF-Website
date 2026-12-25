@@ -88,6 +88,40 @@ export async function sendTemplateTest(form: FormData) {
   destination(`?key=${key}&${result.ok ? 'tested=1' : `error=${encodeURIComponent(result.error ?? 'Test email failed')}`}`);
 }
 
+export async function createMissingAutomaticTemplate(key: string) {
+  const admin = await getAdmin();
+  if (!admin?.sb) return redirect('/backoffice/settings/emails?error=Sign%20in%20again');
+  const fallback = templateDefaults(key);
+  if (!fallback) return redirect('/backoffice/settings/emails?error=Unknown%20automatic%20email');
+
+  const path = `/backoffice/messages/automatic/${key}`;
+  const { data: existing, error: readError } = await admin.sb.from('email_templates').select('key').eq('key', key).maybeSingle();
+  if (readError) return redirect(`${path}?error=${encodeURIComponent(readError.message)}`);
+  if (existing) return redirect(path);
+
+  const variables = EMAIL_TEMPLATE_VARIABLES[key as EmailTemplateKey];
+  const body = { text: fallback.text };
+  const checked = validateEmailTemplate(key, `${fallback.subject}\n${fallback.text}`, variables);
+  if (!checked.ok) return redirect(`${path}?error=${encodeURIComponent(checked.error)}`);
+  const { error: insertError } = await admin.sb.from('email_templates').insert({
+    key, name: fallback.name, subject: fallback.subject, body, variables: checked.variables,
+    version: 1, active: false, updated_by: null,
+  });
+  if (insertError) {
+    if (insertError.code === '23505') return redirect(path);
+    return redirect(`${path}?error=${encodeURIComponent(insertError.message)}`);
+  }
+  const { error: historyError } = await admin.sb.from('email_template_versions').insert({
+    template_key: key, version: 1, subject: fallback.subject, body, variables: checked.variables, updated_by: null,
+  });
+  if (historyError) return redirect(`${path}?error=${encodeURIComponent(`Template created, but its first version could not be recorded: ${historyError.message}`)}`);
+
+  revalidatePath('/backoffice/automations');
+  revalidatePath('/backoffice/settings/emails');
+  revalidatePath(path);
+  return redirect(path);
+}
+
 /** Save the shared newsletter-editor draft shape into an automatic template. Autosaves update in place. */
 export async function saveAutomaticTemplateDraft(key: string, draft: Draft, manual: boolean) {
   const admin = await getAdmin();

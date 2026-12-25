@@ -10,7 +10,7 @@ const MIGRATIONS = path.join(process.cwd(), 'supabase/migrations');
  * and service_role roles, auth.identities and auth.uid()), then every migration in supabase/migrations
  * run in order, as in the SQL Editor.
  */
-export async function freshDb() {
+export async function freshDb({ keepSessionHistory = false }: { keepSessionHistory?: boolean } = {}) {
   const db = new PGlite({ extensions: { citext } });
   await db.exec(`
     create role anon nologin;
@@ -25,8 +25,19 @@ export async function freshDb() {
     grant usage on schema public to anon, authenticated, service_role;
   `);
   for (const f of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort()) {
-    await db.exec(readFileSync(path.join(MIGRATIONS, f), 'utf8'));
+    const sql = readFileSync(path.join(MIGRATIONS, f), 'utf8');
+    if (f === '0020_group11.sql') {
+      const designatedAccount = /where email = '([^']+)'::citext/.exec(sql)?.[1];
+      if (!designatedAccount) throw new Error('Group 11 migration is missing its designated executive account.');
+      await db.query('insert into public.executives (email) values ($1) on conflict do nothing', [designatedAccount]);
+    }
+    if (f === '20261225032000_group15_session_history.sql' && !(await db.query('select 1 from public.sessions limit 1')).rows.length) {
+      await db.exec(`insert into public.sessions (generation_number, generation_name, start_year, end_year, is_current)
+        values (29, null, 2026, 2027, true)`);
+    }
+    await db.exec(sql);
   }
+  if (!keepSessionHistory) await db.exec('delete from public.sessions');
   return db;
 }
 

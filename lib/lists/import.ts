@@ -16,7 +16,7 @@ import { tidyFirstName } from '@/lib/newsletter/greeting';
 import { isEmail } from '@/lib/validate';
 import { HOUSEHOLD, matchFellowship, matchNamed, type Alias, type FellowshipRef, type Named } from './catalog';
 import { ruleFor, seatKey } from './rules';
-import { findSession, normaliseSession, type SessionRow } from './sessions';
+import { findSession, normaliseSession, SESSION_LABEL_EXPECTED, type SessionRow } from './sessions';
 import { TEMPLATES, type Column } from './templates';
 
 export const MAX_ROWS = 2000;
@@ -272,6 +272,7 @@ export function plan(ctx: Context, slug: string, rows: InRow[], facts: Facts, d:
         session = findSession(v.session?.trim() || v.generation, ctx.sessions);
         if (!session) {
           const years = normaliseSession(v.session);
+          if (v.session?.trim() && !years) problems.push(`The session label is invalid. ${SESSION_LABEL_EXPECTED}`);
           let offer: NewSession | undefined;
           if (years) {
             const generation = guessGeneration(years, ctx.sessions, v.generation);

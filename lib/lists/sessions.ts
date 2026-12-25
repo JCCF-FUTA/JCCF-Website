@@ -3,35 +3,40 @@
  * the migration script and the tests read session labels the same way. The SQL twin is
  * public.normalise_session_label() in migration 0009.
  *
- * A session usually spans one year ("2026/2027"), but some ran two or three because of strikes
- * ("2019/2021"), so the end year may be 1, 2 or 3 after the start.
+ * A session usually spans one year ("2026/2027"); a two-year span is written as all three years,
+ * for example "2019/2020/2021".
  */
 
 export type SessionYears = { start: number; end: number; label: string };
 
-export const MAX_SPAN = 3;
+export const MAX_SPAN = 2;
+export const SESSION_LABEL_EXPECTED = 'Expected YYYY/YYYY with consecutive years (for example 2022/2023), or YYYY/YYYY/YYYY with consecutive years (for example 2019/2020/2021). Short forms such as 2022/23 are expanded.';
 
 /**
- * "2026/27", "2026-2027", "2026 / 2027", "2019/2021", "2026/2027 session" → { 2026, 2027, "2026/2027" }.
- * null when it isn't a session (no years, end before start, more than three years).
+ * "2026/27" and "2019/2020/2021" → normalized year sequences.
+ * Other separators and non-consecutive years are rejected.
  */
 export function normaliseSession(raw: unknown): SessionYears | null {
-  const s = String(raw ?? '').replace(/session|academic|year/gi, ' ').replace(/[–—]/g, '-').trim();
-  const m = /^(\d{4})\s*[/\-\\ ]\s*(\d{2}|\d{4})$/.exec(s);
-  if (!m) return null;
-  const start = Number(m[1]);
-  let end = Number(m[2]);
-  if (m[2].length === 2) {
-    end = Math.floor(start / 100) * 100 + end;
-    if (end <= start) end += 100; // 1999/00
+  const value = String(raw ?? '').trim();
+  const short = /^(\d{4})\/(\d{2})$/.exec(value);
+  let labels: string[];
+  if (short) {
+    const start = Number(short[1]);
+    let end = Math.floor(start / 100) * 100 + Number(short[2]);
+    if (end <= start) end += 100;
+    labels = [String(start), String(end)];
+  } else if (/^\d{4}\/\d{4}(?:\/\d{4})?$/.test(value)) {
+    labels = value.split('/');
+  } else {
+    return null;
   }
-  if (start < 1990 || start > 2100) return null;
-  const span = end - start;
-  if (span < 1 || span > MAX_SPAN) return null;
-  return { start, end, label: `${start}/${end}` };
+  const years = labels.map(Number);
+  if (years[0] < 1990 || years.some((year, i) => year > 2100 || (i > 0 && year !== years[i - 1] + 1))) return null;
+  return { start: years[0], end: years.at(-1)!, label: years.join('/') };
 }
 
-export const sessionLabel = (start: number, end: number) => `${start}/${end}`;
+export const sessionLabel = (start: number, end: number) =>
+  Array.from({ length: end - start + 1 }, (_, i) => String(start + i)).join('/');
 
 /** The session after this one, a one-year span by default ("2026/2027" → "2027/2028"). */
 export function nextSession(current: { end_year: number } | null, span = 1): SessionYears {
@@ -90,6 +95,7 @@ export function checkNewSession(input: NewSessionInput, sessions: SessionRow[]):
   if (!errors.start && (!Number.isInteger(end) || end - start < 1 || end - start > MAX_SPAN)) {
     errors.end = `The session ends 1 to ${MAX_SPAN} years after it starts (${start + 1} to ${start + MAX_SPAN}).`;
   }
+  if (!errors.start && !errors.end && !normaliseSession(sessionLabel(start, end))) errors.end = SESSION_LABEL_EXPECTED;
   if (input.name.length > 120) errors.name = 'Keep the name under 120 characters.';
   if (input.theme.length > 300) errors.theme = 'Keep the theme under 300 characters.';
   if (!errors.number && !errors.start && !errors.end) {

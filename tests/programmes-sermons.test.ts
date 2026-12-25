@@ -18,7 +18,10 @@ test('types: names, aliases, “&” and apostrophes all find the right type', (
   assert.equal(findType('Workers’ Retreat', DEFAULT_TYPES)?.slug, 'workers-retreat');
   assert.equal(findType('Change of Pulpit', DEFAULT_TYPES)?.slug, 'pulpit-rotation');
   assert.equal(findType('COP Retreat', DEFAULT_TYPES), null);
-  assert.deepEqual([normaliseSession('2023/24'), normaliseSession('2026-2027'), normaliseSession('2026/2028')], ['2023/2024', '2026/2027', null]);
+  assert.deepEqual(
+    [normaliseSession('2023/24'), normaliseSession('2026-2027'), normaliseSession('2026/2028'), normaliseSession('2019/2020/2021')],
+    ['2023/2024', null, null, '2019/2020/2021'],
+  );
 });
 
 test('slots: PPW gets days 1–5 and 7 (6 is evangelism), dated from the start; Teaching Week skips 5 and 6', () => {
