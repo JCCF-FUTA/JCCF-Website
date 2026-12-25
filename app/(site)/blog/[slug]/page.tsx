@@ -72,7 +72,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       <header className="theme-stage">
         <div className="container-page flex flex-col gap-5 hero-top pb-12 expanded:pb-16">
           <Crumbs items={[{ label: 'Blog', href: '/blog' }, { label: cat.plural, href: `/blog?category=${p.category}` }]} />
-          <h1 className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{p.title}</h1>
+          <h1 data-snow="heading" className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{p.title}</h1>
           <p data-hero-item style={{ '--d': 2 } as React.CSSProperties} className="flex flex-wrap gap-x-2 text-body-lg text-on-stage-variant">
             {p.author && <span>{p.author}{p.authorRole ? `, ${p.authorRole}` : ''}</span>}
             {p.author && <span aria-hidden="true">·</span>}

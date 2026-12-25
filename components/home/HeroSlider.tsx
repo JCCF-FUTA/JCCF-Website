@@ -85,6 +85,7 @@ export function HeroSlider({ slides, initial = 0, interval = 7000, label }: { sl
               <button
                 key={step}
                 type="button"
+                data-snow="button"
                 onClick={() => go(step)}
                 aria-controls={`${id}-slides`}
                 aria-label={name}

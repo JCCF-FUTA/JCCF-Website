@@ -1,6 +1,6 @@
 /** Seasonal windows use Lagos calendar dates. End dates are inclusive. */
 export const SEASONS = {
-  snow: { start: '12-01', end: '01-01' },
+  snow: { start: '12-01', end: '01-06' },
   newYear: { start: '01-01', end: '01-03' },
 } as const;
 

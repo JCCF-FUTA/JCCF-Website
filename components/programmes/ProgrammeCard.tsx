@@ -43,7 +43,7 @@ export function ProgrammeCard({ p, tone = 'light', now }: { p: Programme; tone?:
   const stage = tone === 'stage';
   const status = past ? <StatusChip kind={p.flyer?.url ? 'image' : stage ? 'stage' : 'past'}>Past</StatusChip> : <Countdown variant="chip" title={p.title} start={p.start} end={p.end} dateLine="" now={now} />;
   return (
-    <article className={cn('group relative flex flex-col overflow-hidden rounded-xl transition-transform duration-300 ease-standard hover:-translate-y-1', stage ? 'bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest')}>
+    <article data-snow="card" className={cn('group relative flex flex-col overflow-hidden rounded-xl transition-transform duration-300 ease-standard hover:-translate-y-1', stage ? 'bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest')}>
       {p.flyer?.url ? (
         <div className="relative aspect-[4/3] overflow-hidden" data-reveal="image">
           {/* A landscape crop of the (portrait) flyer from the top, where its headline is, keeps the card short */}
@@ -95,7 +95,7 @@ export function FeaturedProgramme({ p, tone = 'stage', now, backdrop }: { p: Pro
   const hasFlyer = Boolean(p.flyer?.url);
   const photo = !hasFlyer && stage && backdrop?.url ? backdrop : null;
   return (
-    <article className={cn('relative isolate grid overflow-hidden rounded-2xl', hasFlyer && 'expanded:grid-cols-12', stage ? 'theme-stage bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest', photo && 'rounded-3xl expanded:min-h-[440px]')}>
+    <article data-snow="card" className={cn('relative isolate grid overflow-hidden rounded-2xl', hasFlyer && 'expanded:grid-cols-12', stage ? 'theme-stage bg-stage-container' : 'border border-outline-variant bg-surface-container-lowest', photo && 'rounded-3xl expanded:min-h-[440px]')}>
       {photo && (
         <>
           <div className="absolute inset-0 -z-10" data-reveal="image">

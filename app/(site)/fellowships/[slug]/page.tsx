@@ -82,7 +82,7 @@ export default async function FellowshipPage({ params }: { params: Promise<{ slu
               {f.logo?.url ? <Image src={f.logo.url} alt={`${f.name} logo`} fill sizes="96px" className="object-contain p-1" /> : f.shortName ?? f.name.slice(0, 3)}
             </span>
             <div className="flex flex-col gap-4">
-              <h1 className="type-display text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{f.name}</h1>
+              <h1 data-snow="heading" className="type-display text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{f.name}</h1>
               <div data-hero-item className="flex flex-wrap gap-2">
                 <StatusChip kind="stage">{f.type === 'group' ? 'Christian group' : 'Fellowship'}</StatusChip>
                 {dayChips.map((c) => (

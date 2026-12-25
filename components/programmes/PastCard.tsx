@@ -13,7 +13,7 @@ export function PastCard({ p, headingLevel = 'h3' }: { p: Programme; headingLeve
   const series = SERIES[seriesOf(p)];
   const image = p.flyer?.url ? p.flyer : p.firstPhoto;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest transition-transform duration-300 ease-standard hover:-translate-y-1">
+    <article data-snow="card" className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest transition-transform duration-300 ease-standard hover:-translate-y-1">
       {image?.url ? (
         <div className="relative aspect-[4/3] overflow-hidden">
           <SmartImage

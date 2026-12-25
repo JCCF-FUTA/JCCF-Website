@@ -85,7 +85,7 @@ function Welcome({ live, fellowshipCount, priority }: { live: LiveStatus; fellow
       priority={priority}
       aside={live.live ? <LiveTeaser live={live} /> : (
         <div className="theme-light rounded-2xl p-6 shadow-elev-3">
-          <h2 className="text-title-lg font-semibold">Know the fellowship’s name?</h2>
+          <h2 data-snow="heading" className="text-title-lg font-semibold">Know the fellowship’s name?</h2>
           <p className="mt-1 mb-4 text-body-md text-on-surface-variant">Search all {fellowshipCount} fellowships and Christian groups by name or abbreviation.</p>
           <FinderBar flat />
         </div>

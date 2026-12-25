@@ -50,7 +50,7 @@ export default async function SermonPage({ params }: { params: Promise<{ slug: s
       <header className="theme-stage">
         <div className="container-page flex flex-col gap-5 hero-top pb-12 expanded:pb-16">
           <Crumbs items={[{ label: 'Sermons', href: '/media' }, ...(s.series ? [{ label: s.series }] : [])]} />
-          <h1 className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{s.title}</h1>
+          <h1 data-snow="heading" className="type-display max-w-[22ch] text-display-lg text-balance" data-hero-item style={{ '--d': 1 } as React.CSSProperties}>{s.title}</h1>
           <p data-hero-item className="text-body-lg text-on-stage-variant">
             <time dateTime={s.date}>{formatLongDate(s.date)}</time>
             {minister && <> · {minister}</>}

@@ -80,13 +80,13 @@ export function LinkButton({ href, external, variant, size, tone, icon, trailing
   if (isExternal) {
     const newTab = /^https?:/.test(href);
     return (
-      <a href={href} className={cls} {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...rest}>
+      <a href={href} className={cls} data-snow="button" {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...rest}>
         <Content icon={icon} trailingIcon={trailingIcon}>{children}</Content>
       </a>
     );
   }
   return (
-    <Link href={href} className={cls} {...rest}>
+    <Link href={href} className={cls} data-snow="button" {...rest}>
       <Content icon={icon} trailingIcon={trailingIcon}>{children}</Content>
     </Link>
   );
@@ -96,7 +96,7 @@ type ButtonProps = Common & Omit<ComponentProps<'button'>, 'className' | 'childr
 
 export function Button({ variant, size, tone, icon, trailingIcon, loading, className, children, type = 'button', ...rest }: ButtonProps) {
   return (
-    <button type={type} className={buttonClasses({ variant, size, tone, className })} aria-busy={loading || undefined} {...rest}>
+    <button type={type} className={buttonClasses({ variant, size, tone, className })} data-snow="button" aria-busy={loading || undefined} {...rest}>
       <Content icon={icon} trailingIcon={trailingIcon} loading={loading}>{children}</Content>
     </button>
   );
@@ -136,13 +136,13 @@ export function IconButton({ icon, label, variant = 'standard', tone = 'light', 
   if (href) {
     const external = /^https?:/.test(href);
     return external ? (
-      <a href={href} className={cls} aria-label={label} title={label} target="_blank" rel="noopener noreferrer"><Icon name={icon} /></a>
+      <a href={href} className={cls} data-snow="button" aria-label={label} title={label} target="_blank" rel="noopener noreferrer"><Icon name={icon} /></a>
     ) : (
-      <Link href={href} className={cls} aria-label={label} title={label}><Icon name={icon} /></Link>
+      <Link href={href} className={cls} data-snow="button" aria-label={label} title={label}><Icon name={icon} /></Link>
     );
   }
   return (
-    <button type={type} className={cls} aria-label={label} title={label} {...rest}>
+    <button type={type} className={cls} data-snow="button" aria-label={label} title={label} {...rest}>
       <Icon name={icon} />
     </button>
   );

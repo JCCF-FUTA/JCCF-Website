@@ -15,7 +15,7 @@ export function GiveCta({ image, give }: { image: Img; give: GiveSettings }) {
       </div>
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/90 via-black/75 to-black/45" aria-hidden="true" />
       <div className="container-page flex min-h-[420px] flex-col items-start justify-center gap-5 py-16 expanded:min-h-[480px]">
-        <h2 id="home-give-title" className="type-display max-w-[18ch] text-display-md text-white">Support the work of the Household</h2>
+        <h2 data-snow="heading" id="home-give-title" className="type-display max-w-[18ch] text-display-md text-white">Support the work of the Household</h2>
         <p className="max-w-[48ch] text-body-lg text-white">
           Your giving pays for our combined programmes, care for students and outreach on campus. Give by bank transfer to the Household’s account.
         </p>

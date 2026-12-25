@@ -29,7 +29,7 @@ export function whatsappHref(f: Fellowship) {
 /** Photo card for the Home row (DESIGN §C11 `photo`). */
 export function FellowshipPhotoCard({ f }: { f: Fellowship }) {
   return (
-    <Link href={`/fellowships/${f.slug}`} className="group relative block aspect-[3/4] overflow-hidden rounded-xl text-white transition-transform duration-300 ease-standard hover:-translate-y-1">
+    <Link href={`/fellowships/${f.slug}`} data-snow="card" className="group relative block aspect-[3/4] overflow-hidden rounded-xl text-white transition-transform duration-300 ease-standard hover:-translate-y-1">
       <SmartImage image={f.image} sizes="(min-width: 1200px) 20vw, (min-width: 600px) 33vw, 75vw" fallbackLabel={f.shortName} labelPosition="top" imgClassName="transition-transform duration-500 group-hover:scale-105" />
       <div className="overlay-card absolute inset-0" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-5">
@@ -53,7 +53,7 @@ export function FellowshipListingCard({ f }: { f: Fellowship }) {
   ].filter(Boolean) as { icon: string; text: string }[];
 
   return (
-    <article className="group relative flex h-full flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5 transition-[transform,box-shadow] duration-300 ease-standard hover:-translate-y-1 hover:shadow-elev-2 has-[a.card-link:focus-visible]:outline-3 has-[a.card-link:focus-visible]:outline-primary">
+    <article data-snow="card" className="group relative flex h-full flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5 transition-[transform,box-shadow] duration-300 ease-standard hover:-translate-y-1 hover:shadow-elev-2 has-[a.card-link:focus-visible]:outline-3 has-[a.card-link:focus-visible]:outline-primary">
       {f.image?.url && (
         <div className="relative -mx-5 -mt-5 mb-4 aspect-[16/10] overflow-hidden rounded-t-xl">
           <SmartImage image={f.image} sizes="(min-width: 840px) 33vw, (min-width: 600px) 50vw, 100vw" imgClassName="transition-transform duration-500 group-hover:scale-105" />

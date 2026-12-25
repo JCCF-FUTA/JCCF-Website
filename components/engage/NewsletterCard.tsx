@@ -16,7 +16,7 @@ export function NewsletterCard({
   className?: string;
 }) {
   const card = (
-    <div className={cn('grid gap-8 rounded-3xl bg-on-primary-container px-6 py-10 text-white medium:px-10 expanded:grid-cols-12 expanded:items-center expanded:gap-12 expanded:px-14 expanded:py-14', variant === 'band' && 'shadow-elev-3')}>
+    <div data-snow="card" className={cn('grid gap-8 rounded-3xl bg-on-primary-container px-6 py-10 text-white medium:px-10 expanded:grid-cols-12 expanded:items-center expanded:gap-12 expanded:px-14 expanded:py-14', variant === 'band' && 'shadow-elev-3')}>
       <div className="flex flex-col gap-4 expanded:col-span-6">
         <h2 id={`newsletter-${source}`} className="type-headline text-headline-lg text-white">Subscribe to our newsletter</h2>
         <p className="max-w-[46ch] text-body-lg text-white/85">

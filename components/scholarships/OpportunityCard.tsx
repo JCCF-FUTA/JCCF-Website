@@ -43,7 +43,7 @@ export function OpportunityCard({ o, today }: { o: PublicOpportunity; today: str
     ['Notes', o.eligibility_notes?.trim() || null],
   ].filter((f): f is [string, string] => !!f[1]);
   return (
-    <article className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
+    <article data-snow="card" className="flex flex-col gap-4 rounded-2xl border border-outline-variant bg-surface p-5 medium:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <StatusChip kind="neutral">{TYPE_LABEL[o.type]}</StatusChip>
         <Countdown o={o} today={today} />
