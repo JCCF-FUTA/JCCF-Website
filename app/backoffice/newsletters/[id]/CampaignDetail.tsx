@@ -143,9 +143,9 @@ export async function CampaignDetail({ c, sb, search }: { c: CampaignRow; sb: Su
         </Notice>
       )}
 
-      {c.last_error && sending && (
-        <Notice tone="warn" title="The last batch didn’t go out">
-          {c.last_error}. The emails are still queued and will be tried again at the next run.
+      {c.last_error && (
+        <Notice tone={c.status === 'failed' ? 'error' : 'warn'} title={c.status === 'failed' ? 'Sending stopped' : 'The last batch didn’t go out'}>
+          {c.last_error}{sending ? ' The emails still queued will be tried again at the next run.' : ''}
         </Notice>
       )}
 

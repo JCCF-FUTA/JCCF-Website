@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { getSiteSettings } from '@/lib/data';
 import { executiveAccounts } from '@/lib/email';
 import { daysToSend, parseOneOffs, resolveAudience, type Tally } from '@/lib/newsletter/audience';
@@ -8,7 +9,7 @@ import { brevoSend } from '@/lib/newsletter/brevo-send';
 import { docText, normaliseDraft, PRESIDENTS_LIST, REASON_TEXT, type Audience } from '@/lib/newsletter/content';
 import { draftHash } from '@/lib/newsletter/hash';
 import { greetablesByEmail } from '@/lib/newsletter/greetables';
-import { hasGreetingName } from '@/lib/newsletter/greeting';
+import { hasGreetingName, tidyFirstName } from '@/lib/newsletter/greeting';
 import { fillNames, hasNameToken, nameParams } from '@/lib/newsletter/personalise';
 import { budgetLeft, finishIfDone, processNewsletterQueue } from '@/lib/newsletter/queue';
 import { renderCampaign } from '@/lib/newsletter/render';
@@ -85,13 +86,23 @@ export async function sendTest(id: string): Promise<TestResult> {
     subject: `[TEST] ${d.subject}`,
     html,
     text,
+    templateKey: `campaign-test:${d.template}:${id}`,
     tags: [`campaign:${id}`, 'test'],
     versions: to.map((email) => {
       const name = greet.get(email.toLowerCase()) ?? null;
+      const firstName = tidyFirstName(name?.first_name) ?? 'Friend';
+      const manageUrl = `${SITE.url}/unsubscribe?t=test`;
       return {
         email,
-        params: { unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, reason: reasonFor(d.audience), ...nameParams(name) },
-        ...(hasNameToken(d.subject) ? { subject: `[TEST] ${fillNames(d.subject, name)}` } : {}),
+        params: {
+          ...nameParams({ ...name, first_name: firstName, greeting_name: null, title: null }),
+          first_name: firstName,
+          greeting: `Dear ${firstName},`,
+          manage_url: manageUrl,
+          unsubscribe_url: `${manageUrl}#everything`,
+          reason: reasonFor(d.audience),
+        },
+        ...(hasNameToken(d.subject) ? { subject: `[TEST] ${fillNames(d.subject, { ...name, first_name: firstName, greeting_name: null, title: null })}` } : {}),
       };
     }),
   });
@@ -179,8 +190,15 @@ export async function cancelCampaign(id: string) {
   const admin = await getAdmin();
   const db = supabaseAdmin();
   if (!admin || !db) return;
-  await db.from('campaigns').update({ status: 'cancelled' }).eq('id', id).in('status', ['sending', 'scheduled']);
-  await db.from('campaign_recipients').update({ status: 'cancelled' }).eq('campaign_id', id).eq('status', 'queued');
+  const { error: campaignError } = await db.from('campaigns')
+    .update({ status: 'cancelled', sent_finished_at: new Date().toISOString() })
+    .eq('id', id).in('status', ['sending', 'scheduled']);
+  if (campaignError) return backToCampaign(id, campaignError.message);
+  const { error: recipientError } = await db.from('campaign_recipients')
+    .update({ status: 'cancelled' }).eq('campaign_id', id).eq('status', 'queued');
+  if (recipientError) return backToCampaign(id, recipientError.message);
   await finishIfDone(db, id);
   refresh(id);
 }
+
+const backToCampaign = (id: string, error: string): never => redirect(`/backoffice/newsletters/${id}?error=${encodeURIComponent(error)}`);

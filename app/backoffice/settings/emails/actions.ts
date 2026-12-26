@@ -5,12 +5,13 @@ import { redirect } from 'next/navigation';
 import { adminExecutiveEmails } from '@/lib/email';
 import { EMAIL_TEMPLATES, templateDefaults } from '@/lib/email-templates/catalog';
 import { EMAIL_TEMPLATE_VARIABLES, emailTemplateHtml, emailTemplateText, fillEmailTemplate, validateEmailTemplate, type EmailTemplateKey } from '@/lib/email-templates/variables';
+import { fillMergeTagDocument, fillMergeTags } from '@/lib/email-templates/merge-tags';
 import { sendNotification } from '@/lib/notify';
 import { getAdmin } from '../../guard';
 import { lagosDayOf } from '@/lib/automations/dates';
 import { REASON_TEXT, type Draft } from '@/lib/newsletter/content';
 import { getSiteSettings } from '@/lib/data';
-import { PREVIEW_PARAMS, fillParams, renderCampaign } from '@/lib/newsletter/render';
+import { renderCampaign } from '@/lib/newsletter/render';
 import { SITE } from '@/lib/site';
 
 const destination = (query: string): never => redirect(`/backoffice/settings/emails${query}`);
@@ -160,14 +161,27 @@ export async function sendAutomaticTemplateTest(key: string, input: Draft) {
   const checked = validateEmailTemplate(key, JSON.stringify(input), EMAIL_TEMPLATE_VARIABLES[key as EmailTemplateKey] ?? []);
   if (!checked.ok) return { ok: false as const, error: checked.error };
   const samples: Record<string, string> = { first_name: 'Ada', sender_name: 'Ada', programme: 'Household Night', year: lagosDayOf().slice(0, 4), date_without_year: '25 December', count_changed: '2', list_items: 'Example opportunity — deadline 30 January', review_link: `${SITE.url}/backoffice/scholarships`, unsubscribe_link: `${SITE.url}/unsubscribe`, programme_link: `${SITE.url}/programmes` };
-  const raw = JSON.stringify(input).replace(/{{\s*([a-z][a-z0-9_]*)\s*}}/g, (token, name: string) => name in samples ? JSON.stringify(samples[name]).slice(1, -1) : token);
-  let draft: Draft;
-  try { draft = JSON.parse(raw) as Draft; } catch { return { ok: false as const, error: 'The draft could not be prepared for preview.' }; }
+  const draft = fillMergeTagDocument(input, samples) as Draft;
   const { socials } = await getSiteSettings();
   const rendered = await renderCampaign(draft, { socials });
   const to = await adminExecutiveEmails();
   if (!to.length) return { ok: false as const, error: 'No admin addresses are configured for test sends.' };
-  const result = await sendNotification({ kind: `template-test:${key}`, to, subject: `[TEST] ${fillEmailTemplate(input.subject, samples)}`, text: fillParams(rendered.text, { ...PREVIEW_PARAMS, reason: REASON_TEXT.direct }), html: fillParams(rendered.html, { ...PREVIEW_PARAMS, reason: REASON_TEXT.direct }) });
+  const firstName = String(samples.first_name ?? 'Friend');
+  const mergeValues = {
+    ...samples,
+    first_name: firstName,
+    full_name: firstName,
+    greeting: `Dear ${firstName},`,
+    manage_url: String(samples.manage_url ?? samples.unsubscribe_link ?? `${SITE.url}/unsubscribe`),
+    unsubscribe_url: String(samples.unsubscribe_url ?? samples.unsubscribe_link ?? `${SITE.url}/unsubscribe`),
+    reason: REASON_TEXT.direct,
+  };
+  const result = await sendNotification({
+    kind: `template-test:${key}`, to,
+    subject: `[TEST] ${fillEmailTemplate(input.subject, samples)}`,
+    text: fillMergeTags(rendered.text, mergeValues),
+    html: fillMergeTags(rendered.html, mergeValues),
+  });
   return result.ok ? { ok: true as const } : { ok: false as const, error: result.error ?? 'Test email failed.' };
 }
 

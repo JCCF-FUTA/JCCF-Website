@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brevoSend } from '@/lib/newsletter/brevo-send';
+import { brevoSend, fillPlaceholders, remainingPlaceholders } from '@/lib/newsletter/brevo-send';
 import { getGreeting, greetingName, mergeGreetables, surnameOf, tidyFirstName } from '@/lib/newsletter/greeting';
 import { nameParams } from '@/lib/newsletter/personalise';
 import { fillParams, renderCampaign } from '@/lib/newsletter/render';
@@ -60,7 +60,7 @@ test('no "{{" reaches Brevo: every person’s email is filled in before it is se
       const d = normaliseDraft({
         template, subject: 'Hello [First name]', preheader: 'For [Full name]',
         content: {
-          doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Dear [First name], someone typed {{ params.evil }} and {% if %} here.' }] }] },
+          doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Dear [First name], someone typed {% if %} here.' }] }] },
           letter: { greeting: 'Dear [First name],' },
           announcement: { title: 'Prayer Walk', date: '12', weekday: 'Saturday', time: '6 AM', venue: 'South Gate' },
         },
@@ -73,7 +73,7 @@ test('no "{{" reaches Brevo: every person’s email is filled in before it is se
           { email: 'prof@example.com', params: { unsubscribe_url: 'https://www.jccffuta.org/unsubscribe?t=b', reason: 'You subscribed.', ...nameParams({ title: 'Prof.', full_name: 'E. O. Laseinde' }) } },
         ],
       });
-      assert.equal(res.ok, true, template);
+      assert.equal(res.ok, true, `${template}: ${res.ok ? '' : res.error}`);
       for (const m of [sent!, ...sent!.messageVersions]) {
         for (const part of [m.subject, m.htmlContent, m.textContent]) assert.doesNotMatch(part, /\{\{/, `${template}: ${part.slice(0, 80)}`);
       }
@@ -93,9 +93,78 @@ test('a send that would still contain a placeholder is refused, not sent', async
   captureBrevo();
   sent = null;
   try {
-    const res = await brevoSend({ subject: 'Hi', html: '<p>{{ contact.FIRSTNAME }}</p>', text: 'x', versions: [{ email: 'a@example.com', params: {} }] });
+    const res = await brevoSend({
+      subject: 'Hi', html: '<p>{{ missing_tag }}</p>', text: 'x',
+      templateKey: 'bad-template',
+      versions: [{ email: 'a@example.com', params: {}, recipientId: 'contact-1' }],
+    });
     assert.equal(res.ok, false);
+    if (!res.ok) {
+      assert.match(res.error, /bad-template/);
+      assert.match(res.error, /missing_tag/);
+      assert.match(res.error, /contact-1/);
+      assert.doesNotMatch(res.error, /a@example\.com/);
+    }
     assert.equal(sent, null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('spaced and params merge tags are refused before Brevo when they have no value', async () => {
+  captureBrevo();
+  sent = null;
+  try {
+    const res = await brevoSend({
+      subject: 'Hello { {missing} }',
+      html: '<p>{{params.bad}}</p>',
+      text: 'Hello',
+      templateKey: 'newsletter:test',
+      versions: [{ email: 'a@example.com', params: {}, recipientId: 'recipient-test-1' }],
+    });
+    assert.equal(res.ok, false);
+    if (!res.ok) {
+      assert.match(res.error, /missing/);
+      assert.match(res.error, /params\.bad/);
+      assert.match(res.error, /newsletter:test/);
+      assert.match(res.error, /recipient-test-1/);
+      assert.doesNotMatch(res.error, /a@example\.com/);
+    }
+    assert.equal(sent, null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('canonical merge tags render and fill per recipient, with Friend as the missing-name fallback', async () => {
+  captureBrevo();
+  sent = null;
+  try {
+    const d = normaliseDraft({
+      template: 'newsletter',
+      subject: 'Hello {{first_name}} from {{fellowship_name}}',
+      content: {
+        doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Dear {{first_name}}, welcome to {{fellowship_name}}.' }] }] },
+      },
+    });
+    const { html, text } = await renderCampaign(d);
+    assert.match(html, /\{\{first_name\}\}/);
+    const res = await brevoSend({
+      subject: d.subject, html, text,
+      versions: [
+        { email: 'tolu@example.com', params: { first_name: 'Tolu', fellowship_name: 'Rhema Campus Fellowship', reason: 'A test message.', unsubscribe_url: 'https://example.org/unsubscribe' }, recipientId: 'contact-1' },
+        { email: 'friend@example.com', params: { first_name: '', fellowship_name: 'Grace Fellowship', reason: 'A test message.', unsubscribe_url: 'https://example.org/unsubscribe' }, recipientId: 'contact-2' },
+      ],
+      templateKey: 'test:merge-tags',
+    });
+    assert.equal(res.ok, true, res.ok ? '' : res.error);
+    assert.match(sent!.messageVersions[0].subject, /Hello Tolu from Rhema Campus Fellowship/);
+    assert.match(sent!.messageVersions[1].subject, /Hello Friend from Grace Fellowship/);
+    assert.match(sent!.messageVersions[1].textContent, /Dear Friend, welcome to Grace Fellowship/);
+    for (const m of [sent!, ...sent!.messageVersions]) {
+      for (const part of [m.subject, m.htmlContent, m.textContent]) assert.deepEqual(remainingPlaceholders(part), []);
+    }
+    assert.equal(fillPlaceholders('{{first_name}}', {}), 'Friend');
   } finally {
     globalThis.fetch = realFetch;
   }

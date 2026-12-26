@@ -6,7 +6,8 @@ import { isBirthdayOn } from '@/lib/contacts/birthday';
 import { brevoSend, MAX_VERSIONS_PER_CALL, type Version } from '@/lib/newsletter/brevo-send';
 import { subscribersByEmail } from '@/lib/newsletter/by-email';
 import { sendingAllowance, type Allowance } from '@/lib/newsletter/allowance';
-import { getGreeting, greetingName, hasGreetingName } from '@/lib/newsletter/greeting';
+import { greetingName, hasGreetingName, tidyFirstName } from '@/lib/newsletter/greeting';
+import { EMAIL_FRIEND } from '@/lib/email-templates/merge-tags';
 import { processNewsletterQueue, type QueueRun } from '@/lib/newsletter/queue';
 import { sendNotification } from '@/lib/notify';
 import { SITE } from '@/lib/site';
@@ -300,7 +301,7 @@ async function dispatchDay(db: SupabaseClient, settings: Settings & { scholarshi
     envelopes.push({
       label: msgs.map((m) => KIND_LABEL[m.kind]).join(' + '), messages: msgs, people: g.people, priority: priorityOfGroup(g), carries: groupCarriesOver(g),
       sendAt: earliest(msgs), audienceText: [...new Set(msgs.map((m) => describe.get(m.id)!))].join('; '), subject,
-      ...(dynamicGreetingTemplate?.active ? { subjectFor: (p: Person) => fillEmailTemplate(dynamicGreetingTemplate.subject, { first_name: greetingName(p.greet) || p.name?.split(/\s+/)[0] || 'friend', year: Number(msgs[0].ref) }) } : {}),
+      ...(dynamicGreetingTemplate?.active ? { subjectFor: (p: Person) => fillEmailTemplate(dynamicGreetingTemplate.subject, { first_name: tidyFirstName(p.greet.first_name) ?? EMAIL_FRIEND, year: Number(msgs[0].ref) }) } : {}),
       render: (testNote) => renderDaily({ sections, preheader, testNote }),
     });
   }
@@ -319,12 +320,12 @@ async function dispatchDay(db: SupabaseClient, settings: Settings & { scholarshi
     const msg = birthdayMessage(c.id, year);
     const birthdayTemplate = emailTemplates.get('birthday_greeting');
     const birthdayBody = birthdayTemplate ? emailTemplateText(birthdayTemplate.body) : '';
-    const firstName = greetingName(person.greet) || person.name?.split(/\s+/)[0] || 'friend';
+    const firstName = tidyFirstName(person.greet.first_name) ?? EMAIL_FRIEND;
     const birthdayLine = birthdayTemplate?.active && birthdayBody ? fillEmailTemplate(birthdayBody, { first_name: firstName }) : msg.line;
     envelopes.push({
       label: KIND_LABEL.birthday, messages: [m], people: notYet(m, [person]), priority: m.priority, carries: false, sendAt: m.send_at,
       audienceText: 'the person whose birthday it is', subject: m.subject_override ?? (birthdayTemplate?.active ? fillEmailTemplate(birthdayTemplate.subject, { first_name: firstName }) : 'Happy birthday from JCCF FUTA'),
-      subjectFor: (p) => m.subject_override ?? (birthdayTemplate?.active ? fillEmailTemplate(birthdayTemplate.subject, { first_name: greetingName(p.greet) || p.name?.split(/\s+/)[0] || 'friend' }) : hasGreetingName(p.greet) ? `Happy birthday, ${greetingName(p.greet)}` : 'Happy birthday from JCCF FUTA'),
+      subjectFor: (p) => m.subject_override ?? (birthdayTemplate?.active ? fillEmailTemplate(birthdayTemplate.subject, { first_name: tidyFirstName(p.greet.first_name) ?? EMAIL_FRIEND }) : hasGreetingName(p.greet) ? `Happy birthday, ${greetingName(p.greet)}` : 'Happy birthday from JCCF FUTA'),
       render: (testNote) => renderBirthday({ line: m.body_override ?? birthdayLine, verse: msg.verse, testNote }),
     });
   }
@@ -577,7 +578,7 @@ export function subjectFor(m: Row, byId: Map<string, AutoProgramme>, today: Day,
     case 'reminder': return p ? reminderCopy(m.offset_days, p.title, startDay(p)).subject : 'Programme reminder';
     case 'recap': return p ? recapCopy(p.title).subject : 'Programme recap';
     case 'new_month': return `Happy new month: ${monthName(m.due_date)} at JCCF FUTA`;
-    case 'new_year': { const t = emailTemplates?.get('holiday_newyear'); return t?.active ? fillEmailTemplate(t.subject, { first_name: 'friend', year: Number(m.ref) }) : NEW_YEAR_COPY(Number(m.ref)).subject; }
+    case 'new_year': { const t = emailTemplates?.get('holiday_newyear'); return t?.active ? fillEmailTemplate(t.subject, { first_name: EMAIL_FRIEND, year: Number(m.ref) }) : NEW_YEAR_COPY(Number(m.ref)).subject; }
     case 'holiday': { const key = m.ref.startsWith('boxing-day-') ? 'holiday_boxingday' : m.ref.startsWith('christmas-') ? 'holiday_christmas' : ''; const t = key ? emailTemplates?.get(key) : null; return t?.active ? t.subject : HOLIDAY_COPY[m.ref.replace(/-\d{4}$/, '')]?.subject ?? (m.title ?? 'Greetings from JCCF FUTA'); }
     default: return m.title ?? `JCCF FUTA, ${longDay(today)}`;
   }
@@ -626,10 +627,23 @@ async function ensureTokens(db: SupabaseClient, list: Person[]) {
   return list.filter((p) => p.token);
 }
 
+const mergeValuesFor = (p: Person, manageUrl: string) => {
+  const firstName = tidyFirstName(p.greet.first_name) ?? EMAIL_FRIEND;
+  return {
+    greeting: `Dear ${firstName},`,
+    manage_url: manageUrl,
+    unsubscribe_url: `${manageUrl}#everything`,
+    first_name: firstName,
+    full_name: p.name ?? '',
+    fellowship_name: p.fellowship?.trim() || 'your fellowship',
+  };
+};
+
 const versionFor = (env: Envelope, p: Person, token: string): Version => ({
   email: p.email,
   name: p.name,
-  params: { greeting: getGreeting(p.greet), manage_url: MANAGE(token), unsubscribe_url: `${MANAGE(token)}#everything`, first_name: greetingName(p.greet) === 'friend' ? 'Friend' : greetingName(p.greet), full_name: p.name ?? '' },
+  recipientId: p.contactId ?? (p.subscriberId ? String(p.subscriberId) : undefined),
+  params: mergeValuesFor(p, MANAGE(token)),
   ...(env.subjectFor ? { subject: env.subjectFor(p) } : {}),
 });
 
@@ -674,7 +688,11 @@ async function sendEnvelope(db: SupabaseClient, env: Envelope, going: Person[], 
       if (sent.length) await db.from('scheduled_deliveries').upsert(env.messages.flatMap((m) => sent.map((p) => ({ message_id: m.id, email: p.email, campaign_id: campaignId }))), { onConflict: 'message_id,email', ignoreDuplicates: true });
     };
     if (room !== true) { await unclaim(); error = 'Today’s limit was reached.'; break; }
-    const res = await brevoSend({ subject: env.subject, html, text, versions: batch.map((p) => versionFor(env, p, p.token!)), tags: ['automatic', ...new Set(env.messages.map((m) => `auto:${m.kind}`))], scheduledAt: later });
+    const res = await brevoSend({
+      subject: env.subject, html, text, versions: batch.map((p) => versionFor(env, p, p.token!)),
+      tags: ['automatic', ...new Set(env.messages.map((m) => `auto:${m.kind}`))], scheduledAt: later,
+      templateKey: env.messages.map((m) => `${m.kind}:${m.ref}`).join(','),
+    });
     if (!res.ok) {
       await unclaim();
       await db.rpc('newsletter_release_budget', { p_n: batch.length });
@@ -706,11 +724,15 @@ async function sendTestCopy(db: SupabaseClient, env: Envelope, execs: string[], 
   const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: Math.max(0, allowance.limit - BACKUP_RESERVE), p_n: execs.length });
   if (room !== true) return { ok: false, error: 'Today’s limit was reached.' };
   const sample = env.people[0];
+  const params = mergeValuesFor(sample, `${SITE.url}/unsubscribe?t=test`);
   const res = await brevoSend({
     subject: `[TEST] ${env.subjectFor ? env.subjectFor(sample) : env.subject}`, html, text, tags: ['automatic', 'test'],
-    versions: execs.map((email) => ({ email, params: { greeting: getGreeting(sample.greet), manage_url: `${SITE.url}/unsubscribe?t=test`, unsubscribe_url: `${SITE.url}/unsubscribe?t=test`, first_name: greetingName(sample.greet) === 'friend' ? 'Friend' : greetingName(sample.greet), full_name: sample.name ?? '' } })),
+    templateKey: env.messages.map((m) => `${m.kind}:${m.ref}`).join(','),
+    versions: execs.map((email) => ({
+      email,
+      params,
+    })),
   });
   if (!res.ok) { await db.rpc('newsletter_release_budget', { p_n: execs.length }); return { ok: false, error: res.error }; }
   return { ok: true };
 }
-

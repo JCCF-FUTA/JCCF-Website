@@ -2,6 +2,7 @@ import 'server-only';
 import { Resend } from 'resend';
 import { isEmail } from './api';
 import { brevoSend } from './newsletter/brevo-send';
+import { fillMergeTags, remainingMergeTags } from './email-templates/merge-tags';
 import { sendingAllowance } from './newsletter/allowance';
 import { supabaseAdmin } from './supabase/admin';
 
@@ -15,7 +16,7 @@ import { supabaseAdmin } from './supabase/admin';
  * text (a subject can carry a sender's name). The rules on WHAT an email may say live with the callers:
  * prayer requests are never emailed; counselling and report alerts carry the sender's name only.
  */
-export type Notification = { kind: string; to: string[]; subject: string; text: string; html?: string; replyTo?: string };
+export type Notification = { kind: string; to: string[]; subject: string; text: string; html?: string; replyTo?: string; recipientIds?: string[] };
 export type NotifyResult = { ok: boolean; provider: 'resend' | 'brevo' | null; error?: string };
 
 export const RESEND_DAILY = () => Math.max(1, Number(process.env.RESEND_DAILY_LIMIT) || 100);
@@ -89,6 +90,20 @@ export async function sendNotification(n: Notification, { retryDelayMs = 800 }: 
     await log(n.kind, null, false);
     return { ok: false, provider: null, error: 'No address to send it to.' };
   }
+  const message = {
+    ...n,
+    subject: fillMergeTags(n.subject, { first_name: 'Friend' }),
+    text: fillMergeTags(n.text, { first_name: 'Friend' }),
+    html: n.html ? fillMergeTags(n.html, { first_name: 'Friend' }) : undefined,
+  };
+  const tags = remainingMergeTags(message.subject, message.text, message.html ?? '');
+  if (tags.length) {
+    const ids = [...new Set(n.recipientIds ?? [])];
+    const error = `Template ${n.kind} has unfilled merge tag(s): ${tags.map((tag) => `{{${tag}}}`).join(', ')}.${ids.length ? ` Recipient ID(s): ${ids.join(', ')}.` : ''}`;
+    console.error(`[notify] blocked ${error}`);
+    await log(n.kind, null, false);
+    return { ok: false, provider: null, error };
+  }
   const db = supabaseAdmin();
   let why = '';
 
@@ -97,7 +112,7 @@ export async function sendNotification(n: Notification, { retryDelayMs = 800 }: 
   if (r && usage && !usage.full) {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt) await sleep(retryDelayMs * attempt);
-      const res = await tryResend(r, n, to);
+      const res = await tryResend(r, message, to);
       if (res.ok) {
         await db?.rpc('resend_usage_add', { p_n: to.length });
         await log(n.kind, 'resend', true);
@@ -119,10 +134,13 @@ export async function sendNotification(n: Notification, { retryDelayMs = 800 }: 
     const { data: room } = await db.rpc('newsletter_use_budget', { p_cap: cap, p_n: to.length });
     if (room === true) {
       const res = await brevoSend({
-        subject: n.subject, html: n.html ?? textToHtml(n.text), text: n.text,
-        versions: to.map((email) => ({ email, params: {} })),
+        subject: message.subject, html: message.html ?? textToHtml(message.text), text: message.text,
+        versions: to.map((email, index) => ({
+          email, params: {}, ...(n.recipientIds?.[index] ? { recipientId: n.recipientIds[index] } : {}),
+        })),
         tags: [`notification:${n.kind}`.slice(0, 60)],
         ...(n.replyTo ? { replyTo: n.replyTo } : {}),
+        templateKey: n.kind,
       });
       if (res.ok) {
         await log(n.kind, 'brevo', true);

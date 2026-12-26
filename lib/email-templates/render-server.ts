@@ -1,5 +1,6 @@
 import 'server-only';
 import { emailTemplateHtml, emailTemplateText, escapeEmailHtml, fillEmailTemplate, type EmailTemplateKey } from './variables';
+import { fillMergeTagDocument, fillMergeTags } from './merge-tags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { fillParams, renderCampaign } from '@/lib/newsletter/render';
 import { normaliseDraft } from '@/lib/newsletter/content';
@@ -12,26 +13,35 @@ export async function renderActiveEmail(key: EmailTemplateKey, fallback: { subje
   if (!db) return { subject: fillEmailTemplate(fallback.subject, values), text: fillEmailTemplate(fallback.text, values), html: fillEmailTemplate(emailTemplateHtml(fallbackBody), safeValues), active: false };
   const { data } = await db.from('email_templates').select('subject,body,active').eq('key', key).maybeSingle();
   if (!data?.active) return { subject: fillEmailTemplate(fallback.subject, values), text: fillEmailTemplate(fallback.text, values), html: fillEmailTemplate(emailTemplateHtml(fallbackBody), safeValues), active: false };
-  const body = data.body && typeof data.body === 'object' ? data.body as Record<string, unknown> : {};
+  const filledBody = fillMergeTagDocument(data.body, values);
+  const body = filledBody && typeof filledBody === 'object' ? filledBody as Record<string, unknown> : {};
   if (key === 'home_birthday_banner') {
-    const text = emailTemplateText(data.body) || fallback.text;
-    return { subject: fillEmailTemplate(data.subject || fallback.subject, values), text: fillEmailTemplate(text, values), html: fillEmailTemplate(emailTemplateHtml(data.body), safeValues), active: true };
+    const text = emailTemplateText(filledBody) || fallback.text;
+    return { subject: fillEmailTemplate(data.subject || fallback.subject, values), text, html: emailTemplateHtml(filledBody), active: true };
   }
   if (body.doc && typeof body.doc === 'object') {
-    const serialized = JSON.stringify(body).replace(/{{\s*([a-z][a-z0-9_]*)\s*}}/g, (token, name: string) => Object.hasOwn(values, name) ? JSON.stringify(String(values[name])).slice(1, -1) : token);
-    const populated = JSON.parse(serialized) as Record<string, unknown>;
+    const populated = body;
     const draft = normaliseDraft({
       template: 'newsletter', subject: data.subject || fallback.subject, preheader: typeof populated.preheader === 'string' ? populated.preheader : '',
       signature_office: typeof populated.signatureOffice === 'string' ? populated.signatureOffice : 'Household Executive',
       content: { doc: populated.doc, hero: populated.hero, files: populated.files },
     });
     const rendered = await renderCampaign(draft);
-    const firstName = String(values.first_name ?? values.sender_name ?? 'friend');
+    const firstName = String(values.first_name ?? 'Friend');
     const fullName = String(values.full_name ?? firstName);
-    const html = fillParams(rendered.html, { unsubscribe_url: String(values.unsubscribe_link ?? `${SITE.url}/unsubscribe`), reason: 'You’re receiving this email from JCCF FUTA.', first_name: firstName, full_name: fullName });
-    const text = fillParams(rendered.text, { unsubscribe_url: String(values.unsubscribe_link ?? `${SITE.url}/unsubscribe`), reason: 'You’re receiving this email from JCCF FUTA.', first_name: firstName, full_name: fullName });
+    const mergeValues = {
+      ...values,
+      first_name: firstName,
+      full_name: fullName,
+      greeting: String(values.greeting ?? `Dear ${firstName},`),
+      manage_url: String(values.manage_url ?? values.unsubscribe_link ?? `${SITE.url}/unsubscribe`),
+      unsubscribe_url: String(values.unsubscribe_url ?? values.unsubscribe_link ?? `${SITE.url}/unsubscribe`),
+      reason: String(values.reason ?? 'You’re receiving this email from JCCF FUTA.'),
+    };
+    const html = fillMergeTags(rendered.html, mergeValues);
+    const text = fillMergeTags(rendered.text, mergeValues);
     return { subject: fillEmailTemplate(data.subject || fallback.subject, values), text, html, active: true };
   }
-  const text = emailTemplateText(data.body) || fallback.text;
-  return { subject: fillEmailTemplate(data.subject || fallback.subject, values), text: fillEmailTemplate(text, values), html: fillEmailTemplate(emailTemplateHtml(data.body), safeValues), active: true };
+  const text = emailTemplateText(filledBody) || fallback.text;
+  return { subject: fillEmailTemplate(data.subject || fallback.subject, values), text, html: emailTemplateHtml(filledBody), active: true };
 }

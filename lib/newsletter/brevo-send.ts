@@ -1,5 +1,6 @@
 import 'server-only';
 import { newsletterConfig } from './config';
+import { fillMergeTags, remainingMergeTags } from '@/lib/email-templates/merge-tags';
 
 /**
  * Brevo transactional API: one call per batch, one recipient per message version.
@@ -16,25 +17,46 @@ import { newsletterConfig } from './config';
 export const MAX_VERSIONS_PER_CALL = 50;
 
 /** One person. params: their values for the placeholders. subject: their own subject line, else the shared one. */
-export type Version = { email: string; name?: string | null; params: Record<string, string>; subject?: string };
+export type Version = { email: string; name?: string | null; params: Record<string, string>; subject?: string; recipientId?: string };
 
-const PLACEHOLDER = /\{\{\s*(?:params\.([a-z_]+)|(first_name|full_name|unsubscribe_link|manage_url|unsubscribe_url|review_link|sender_name|programme|year|date_without_year|count_changed|list_items))\s*\}\}/g;
-/** Fill the standard merge tags with this recipient's values. Unknown tags are left visible for the send guard. */
-export const fillPlaceholders = (s: string, params: Record<string, string>) => s.replace(PLACEHOLDER, (token, paramsName: string | undefined, plainName: string | undefined) => {
-  const k = paramsName ?? plainName;
-  if (!k) return token;
-  if (k === 'first_name') return params[k] || 'Friend';
-  return Object.hasOwn(params, k) ? params[k] : token;
-});
-/** Does anything that looks like a template placeholder remain? */
-export const hasPlaceholder = (s: string) => s.includes('{{');
+/** Compatibility name used by existing senders; all filling and checking lives in merge-tags.ts. */
+export const fillPlaceholders = fillMergeTags;
+export const remainingPlaceholders = remainingMergeTags;
+
+/** Does any merge tag remain? */
+export const hasPlaceholder = (s: string) => remainingPlaceholders(s).length > 0;
+
+export function placeholderError({ templateKey, versions, values, shared }: {
+  templateKey?: string;
+  versions: Pick<Version, 'email' | 'recipientId'>[];
+  values: { subject: string; htmlContent: string; textContent: string }[];
+  shared?: { subject: string; htmlContent: string; textContent: string };
+}) {
+  const tags = new Set<string>();
+  const recipientIds = new Set<string>();
+  versions.forEach((version, index) => {
+    const message = values[index];
+    if (!message) return;
+    const missing = remainingPlaceholders(message.subject, message.htmlContent, message.textContent);
+    if (!missing.length) return;
+    missing.forEach((tag) => tags.add(tag));
+    if (version.recipientId) recipientIds.add(version.recipientId);
+  });
+  for (const tag of remainingPlaceholders(shared?.subject ?? '', shared?.htmlContent ?? '', shared?.textContent ?? '')) tags.add(tag);
+  if (tags.size && !recipientIds.size) versions.forEach((version) => version.recipientId && recipientIds.add(version.recipientId));
+  if (!tags.size) return null;
+  const key = templateKey ?? 'unknown';
+  const recipients = recipientIds.size ? ` Recipient ID(s): ${[...recipientIds].join(', ')}.` : '';
+  return `Template ${key} has unfilled merge tag(s): ${[...tags].map((tag) => `{{${tag}}}`).join(', ')}.${recipients}`;
+}
+
 export type SendResult =
   | { ok: true; messageIds: string[] }
   | { ok: false; error: string; retryable: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function brevoSend({ subject, html, text, versions, tags, scheduledAt, batchId, replyTo }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string; batchId?: string; replyTo?: string }): Promise<SendResult> {
+export async function brevoSend({ subject, html, text, versions, tags, scheduledAt, batchId, replyTo, templateKey }: { subject: string; html: string; text: string; versions: Version[]; tags?: string[]; scheduledAt?: string; batchId?: string; replyTo?: string; templateKey?: string }): Promise<SendResult> {
   const key = process.env.BREVO_API_KEY;
   if (!key) return { ok: false, error: 'Brevo isn’t connected (BREVO_API_KEY is missing).', retryable: false };
   if (!versions.length) return { ok: true, messageIds: [] };
@@ -46,10 +68,18 @@ export async function brevoSend({ subject, html, text, versions, tags, scheduled
     htmlContent: fillPlaceholders(html, v.params),
     textContent: fillPlaceholders(text, v.params),
   }));
-  // The shared copy Brevo requires alongside per-person content; nobody receives it as it is.
-  const shared = { subject: fillPlaceholders(subject, {}), htmlContent: fillPlaceholders(html, {}), textContent: fillPlaceholders(text, {}) };
-  if ([shared, ...finished].some((m) => hasPlaceholder(m.subject) || hasPlaceholder(m.htmlContent) || hasPlaceholder(m.textContent))) {
-    return { ok: false, error: 'The email still contains a {{…}} placeholder, so it wasn’t sent.', retryable: false };
+  // Brevo requires shared content alongside per-recipient versions; use a recipient's values for that
+  // unused base copy, while validating every personalized version independently.
+  const sharedParams = versions[0]?.params ?? {};
+  const shared = { subject: fillPlaceholders(subject, sharedParams), htmlContent: fillPlaceholders(html, sharedParams), textContent: fillPlaceholders(text, sharedParams) };
+  const problem = placeholderError({
+    templateKey,
+    versions,
+    values: finished.map(({ subject: versionSubject, htmlContent, textContent }) => ({ subject: versionSubject, htmlContent, textContent })),
+    shared,
+  });
+  if (problem) {
+    return { ok: false, error: problem, retryable: false };
   }
   const body = JSON.stringify({
     sender: { name: cfg.fromName, email: cfg.fromEmail },

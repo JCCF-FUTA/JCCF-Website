@@ -1,5 +1,5 @@
 /**
- * How every JCCF email greets a person: "Dear Tolu", "Dear Prof. Laseinde", or "Dear friend".
+ * How JCCF greetings are formed: "Dear Tolu", "Dear Prof. Laseinde", or "Dear friend".
  * Pure: used by the senders, the templates, the previews and the tests.
  *
  * Never guesses a first name from a full name: Nigerian names are often written surname first, so the

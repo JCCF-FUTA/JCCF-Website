@@ -50,6 +50,36 @@ test('Resend works: sent by Resend, counted, logged', async () => {
   assert.deepEqual(await logRows(), [{ kind: 'alert:contact', provider: 'resend', status: 'sent' }]);
 });
 
+test('an unresolved tag is blocked before Resend or Brevo and logs only the recipient ID', async () => {
+  resendAnswers = [ok];
+  brevoAnswers = [brevoOk];
+  const result = await sendNotification({
+    ...note,
+    text: 'Hello {{missing_tag}}.',
+    recipientIds: ['contact-test-1'],
+  }, { retryDelayMs: 1 });
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? '', /{{missing_tag}}/);
+  assert.match(result.error ?? '', /contact-test-1/);
+  assert.doesNotMatch(result.error ?? '', /exec@example\.com/);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await logRows(), [{ kind: 'alert:contact', provider: null, status: 'failed' }]);
+});
+
+test('spaced and params tags are both blocked before either provider', async () => {
+  resendAnswers = [ok];
+  brevoAnswers = [brevoOk];
+  const result = await sendNotification({
+    ...note,
+    subject: 'Hello { {missing} }',
+    text: 'Unfilled: {{params.bad}}.',
+  }, { retryDelayMs: 1 });
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? '', /missing/);
+  assert.match(result.error ?? '', /params\.bad/);
+  assert.deepEqual(calls, []);
+});
+
 test('Resend at its daily limit: Brevo sends it, it counts against the allowance, and Resend is skipped after', async () => {
   resendAnswers = [{ status: 429, body: { name: 'daily_quota_exceeded', message: 'You have reached your daily email sending quota.', statusCode: 429 } }];
   brevoAnswers = [brevoOk];

@@ -3,6 +3,7 @@ import { Body, Head, Html, Preview, render } from '@react-email/components';
 import { SITE } from '@/lib/site';
 import { fileExt, fileLabel, fileSize, OFFICES, REASON_TEXT, safeUrl, youtubeThumb, type Attachment, type DocNode, type Draft, type Mark } from './content';
 import { FIRST_NAME_PARAM, FULL_NAME_PARAM, nameParams, nameTokensToParams } from './personalise';
+import { fillMergeTags, normalizeMergeTags } from '@/lib/email-templates/merge-tags';
 
 /**
  * Turns a campaign (TipTap JSON + template fields) into email HTML and plain text, matching
@@ -32,8 +33,17 @@ const FONTS = 'https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakart
 export type Socials = { youtube?: string; instagram?: string; whatsapp?: string };
 type Tone = 'light' | 'dark';
 
-/** Brevo reads {{ }} and {% %} as template code: break them up in anything a person typed. */
-export const clean = (s: string) => s.replace(/\{\{/g, '{​{').replace(/\{%/g, '{​%').replace(/%\}/g, '%​}').replace(/\}\}/g, '}​}');
+/** Preserve merge tags for the send-time filler; protect Liquid control syntax in human-written copy. */
+export const clean = (s: string) => {
+  const tags: string[] = [];
+  const normalized = normalizeMergeTags(s).replace(/\{\{[^{}]*\}\}/g, (tag) => `\uE000${tags.push(tag) - 1}\uE001`);
+  return normalized
+    .replace(/\{\{/g, '{​{')
+    .replace(/\{%/g, '{​%')
+    .replace(/%\}/g, '%​}')
+    .replace(/\}\}/g, '}​}')
+    .replace(/\uE000(\d+)\uE001/g, (_match, index: string) => tags[Number(index)]);
+};
 /** Typed text that may greet the reader: escaped, then [First name] / [Full name] become Brevo params. */
 const say = (s: string) => nameTokensToParams(clean(s));
 
@@ -479,9 +489,12 @@ export async function renderElement(el: React.ReactElement): Promise<Rendered> {
 }
 
 /** Fill the placeholders ourselves (previews in the backoffice, never sent). */
-export function fillParams(s: string, p: { unsubscribe_url: string; reason: string; first_name: string; full_name: string }) {
-  return s.replaceAll(UNSUBSCRIBE_PARAM, p.unsubscribe_url).replaceAll(REASON_PARAM, p.reason)
-    .replaceAll(FIRST_NAME_PARAM, p.first_name).replaceAll(FULL_NAME_PARAM, p.full_name);
+export function fillParams(s: string, p: { unsubscribe_url: string; reason: string; first_name: string; full_name: string; greeting?: string; manage_url?: string }) {
+  return fillMergeTags(s, {
+    ...p,
+    greeting: p.greeting ?? `Dear ${p.first_name},`,
+    manage_url: p.manage_url ?? p.unsubscribe_url,
+  });
 }
 
 /** A sample reader for previews, so [First name] visibly turns into a name. */

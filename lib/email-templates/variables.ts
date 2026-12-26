@@ -1,3 +1,5 @@
+import { fillMergeTags, normalizeMergeTags } from './merge-tags';
+
 export const EMAIL_TEMPLATE_VARIABLES = {
   opportunities_digest: ['count_changed', 'list_items', 'review_link'],
   exec_alert_prayer: ['sender_name', 'review_link'],
@@ -25,7 +27,7 @@ export function validateEmailTemplate(key: string, body: unknown, declared: read
   const allowed = EMAIL_TEMPLATE_VARIABLES[key as EmailTemplateKey] as readonly string[];
   const forbidden = declared.filter((name) => !allowed.includes(name));
   if (forbidden.length) return { ok: false as const, error: `Variable not allowed for ${key}: ${forbidden.join(', ')}.` };
-  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  const text = normalizeMergeTags(typeof body === 'string' ? body : JSON.stringify(body));
   const found = [...text.matchAll(VARIABLE)].map((m) => m[1]);
   const invalid = found.find((name) => !allowed.includes(name) || !declared.includes(name));
   if (invalid) return { ok: false as const, error: `Variable “${invalid}” is not allowed or has not been declared for ${key}.` };
@@ -33,19 +35,16 @@ export function validateEmailTemplate(key: string, body: unknown, declared: read
 }
 
 export function fillEmailTemplate(text: string, values: Record<string, string | number>) {
-  return text.replace(VARIABLE, (_token, key: string) => {
-    if (key === 'first_name') return String(values[key] ?? 'Friend');
-    return String(values[key] ?? '');
-  });
+  return fillMergeTags(text, values);
 }
 
 /** Read text nodes from the newsletter editor's JSON document (or legacy plain text rows). */
 export function emailTemplateText(body: unknown): string {
-  if (typeof body === 'string') return body;
+  if (typeof body === 'string') return normalizeMergeTags(body);
   if (!body || typeof body !== 'object') return '';
   const record = body as Record<string, unknown>;
-  if (typeof record.line === 'string') return record.line;
-  if (typeof record.text === 'string') return record.text;
+  if (typeof record.line === 'string') return normalizeMergeTags(record.line);
+  if (typeof record.text === 'string') return normalizeMergeTags(record.text);
   const root = (record.doc && typeof record.doc === 'object' ? record.doc : body) as Record<string, unknown>;
   const walk = (node: unknown): string => {
     if (!node || typeof node !== 'object') return '';
@@ -56,7 +55,7 @@ export function emailTemplateText(body: unknown): string {
     const children = Array.isArray(n.content) ? n.content.map(walk) : [];
     return children.join(n.type === 'doc' ? '\n' : '');
   };
-  return walk(root);
+  return normalizeMergeTags(walk(root));
 }
 
 export const escapeEmailHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
